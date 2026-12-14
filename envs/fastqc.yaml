@@ -1,0 +1,11 @@
+# Upstream nf-core/sarek module env (conda equivalent of the wave.seqera.io
+# community image community.wave.seqera.io/library/fastqc:0.13.0--b342db7b694c9af4).
+# bioconda ships the same 0.13.0 build (hdfd78af_0); fastqc itself pulls the
+# JDK and perl it needs. Channel NAMES only - CN users point conda at a
+# domestic mirror, international users use the defaults.
+channels:
+  - conda-forge
+  - bioconda
+  - nodefaults
+dependencies:
+  - fastqc=0.13.0

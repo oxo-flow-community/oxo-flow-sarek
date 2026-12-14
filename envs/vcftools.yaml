@@ -1,0 +1,13 @@
+# Upstream nf-core/sarek module env (conda equivalent of the upstream image
+# quay.io/biocontainers/vcftools:0.1.17--pl5321h077b44d_0). bioconda ships
+# the same 0.1.17 build (pl5321h077b44d_0); perl is pinned to 5.32.1 to
+# match the image's pl5321 build string.
+# Channel NAMES only - CN users point conda at a domestic mirror,
+# international users use the defaults.
+channels:
+  - conda-forge
+  - bioconda
+  - nodefaults
+dependencies:
+  - vcftools=0.1.17
+  - perl=5.32.1
