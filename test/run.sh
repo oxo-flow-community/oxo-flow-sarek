@@ -10,9 +10,11 @@ OXO=${OXO:-oxo-flow}
 # uncommitted user edits and failed outside a git worktree.
 PAIRS_FILE=config/somatic_pairs.tsv
 PAIRS_BACKUP=$(mktemp "${TMPDIR:-/tmp}/sarek-pairs.XXXXXX")
-cp -p "$PAIRS_FILE" "$PAIRS_BACKUP"
+PAIRS_BACKED_UP=0
 restore_pairs() {
-    cp -p "$PAIRS_BACKUP" "$PAIRS_FILE"
+    if [ "$PAIRS_BACKED_UP" = 1 ]; then
+        cp -p "$PAIRS_BACKUP" "$PAIRS_FILE"
+    fi
 }
 cleanup() {
     restore_pairs
@@ -20,6 +22,8 @@ cleanup() {
     rm -f /tmp/oxo-dryrun-$$.txt /tmp/oxo-dryrun-*-$$.txt
 }
 trap cleanup EXIT
+cp -p "$PAIRS_FILE" "$PAIRS_BACKUP"
+PAIRS_BACKED_UP=1
 
 echo "==> validate"
 "$OXO" validate main.oxoflow
@@ -235,6 +239,7 @@ if grep -qE "^  [0-9]+\. varlociraptor_[a-z_]*[^ ]*  \[run" /tmp/oxo-dryrun-$$.t
     echo "varlociraptor branch: rule scheduled with default config"; exit 1
 fi
 rm -f .var-test-tmp.oxoflow
+restore_pairs
 echo "  call_varlociraptor on (germline + tumor-only cohort fan-out); off by default"
 
 echo "==> somatic ascat/controlfreec/msisensor2 branch: dry-run with the three flags + filled pair sheet"

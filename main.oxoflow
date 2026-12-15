@@ -296,6 +296,7 @@ trap 'rm -rf "$SCRATCH"' EXIT
 export TMPDIR="$SCRATCH/tmp"
 mkdir -p "$SCRATCH/tmp" "$SCRATCH/bwa" {config.out_dir}/reference/bwa
 die() { echo "ERROR: $*" >&2; exit 1; }
+abspath() { case "$1" in /*) printf '%s' "$1" ;; *) printf '%s/%s' "$PWD" "$1" ;; esac; }
 [ -f "{config.fasta}" ] || die "reference FASTA not found: {config.fasta} (set [config] fasta or pass --arg fasta=...)"
 bwa index -p "$SCRATCH/bwa/index" {config.fasta}
 mv "$SCRATCH/bwa/index.amb" "$SCRATCH/bwa/index.ann" "$SCRATCH/bwa/index.bwt" "$SCRATCH/bwa/index.pac" "$SCRATCH/bwa/index.sa" {config.out_dir}/reference/bwa/
@@ -329,6 +330,7 @@ trap 'rm -rf "$SCRATCH"' EXIT
 export TMPDIR="$SCRATCH/tmp"
 mkdir -p "$SCRATCH/tmp" "$SCRATCH/bwamem2" {config.out_dir}/reference/bwamem2
 die() { echo "ERROR: $*" >&2; exit 1; }
+abspath() { case "$1" in /*) printf '%s' "$1" ;; *) printf '%s/%s' "$PWD" "$1" ;; esac; }
 [ -f "{config.fasta}" ] || die "reference FASTA not found: {config.fasta} (set [config] fasta or pass --arg fasta=...)"
 bwa-mem2 index -p "$SCRATCH/bwamem2/index" {config.fasta}
 mv "$SCRATCH/bwamem2/index.0123" "$SCRATCH/bwamem2/index.amb" "$SCRATCH/bwamem2/index.ann" "$SCRATCH/bwamem2/index.bwt.2bit.64" "$SCRATCH/bwamem2/index.pac" {config.out_dir}/reference/bwamem2/
@@ -356,8 +358,9 @@ trap 'rm -rf "$SCRATCH"' EXIT
 export TMPDIR="$SCRATCH/tmp"
 mkdir -p "$SCRATCH/tmp" "$SCRATCH/ref" {config.out_dir}/reference/dict
 die() { echo "ERROR: $*" >&2; exit 1; }
+abspath() { case "$1" in /*) printf '%s' "$1" ;; *) printf '%s/%s' "$PWD" "$1" ;; esac; }
 [ -f "{config.fasta}" ] || die "reference FASTA not found: {config.fasta} (set [config] fasta or pass --arg fasta=...)"
-ln -sf "{config.fasta}" "$SCRATCH/ref/reference.fasta"
+ln -sf "$(abspath "{config.fasta}")" "$SCRATCH/ref/reference.fasta"
 REF="$SCRATCH/ref/reference.fasta"
 gatk --java-options "-Xmx{effective_memory_mb}m -XX:-UsePerfData" CreateSequenceDictionary --REFERENCE "$REF" --URI $(basename "{config.fasta}") --OUTPUT "$SCRATCH/ref/reference.dict" --TMP_DIR "$SCRATCH/tmp"
 [ -s "$SCRATCH/ref/reference.dict" ] || die "GATK did not write reference.dict"
@@ -386,8 +389,9 @@ trap 'rm -rf "$SCRATCH"' EXIT
 export TMPDIR="$SCRATCH/tmp"
 mkdir -p "$SCRATCH/tmp" "$SCRATCH/ref" {config.out_dir}/reference/fai
 die() { echo "ERROR: $*" >&2; exit 1; }
+abspath() { case "$1" in /*) printf '%s' "$1" ;; *) printf '%s/%s' "$PWD" "$1" ;; esac; }
 [ -f "{config.fasta}" ] || die "reference FASTA not found: {config.fasta} (set [config] fasta or pass --arg fasta=...)"
-ln -sf "{config.fasta}" "$SCRATCH/ref/reference.fasta"
+ln -sf "$(abspath "{config.fasta}")" "$SCRATCH/ref/reference.fasta"
 samtools faidx "$SCRATCH/ref/reference.fasta"
 [ -s "$SCRATCH/ref/reference.fasta.fai" ] || die "samtools faidx did not write reference.fasta.fai"
 mv "$SCRATCH/ref/reference.fasta.fai" {config.out_dir}/reference/fai/
@@ -421,10 +425,11 @@ trap 'rm -rf "$SCRATCH"' EXIT
 export TMPDIR="$SCRATCH/tmp"
 mkdir -p "$SCRATCH/tmp" "$SCRATCH/ref" "$SCRATCH/res"
 die() { echo "ERROR: $*" >&2; exit 1; }
+abspath() { case "$1" in /*) printf '%s' "$1" ;; *) printf '%s/%s' "$PWD" "$1" ;; esac; }
 mkdir -p {config.out_dir}/reports/fastqc/{sample}-{config.lane}
 rm -f {sample}-{config.lane}_1_fastqc.html {sample}-{config.lane}_1_fastqc.zip {sample}-{config.lane}_2_fastqc.html {sample}-{config.lane}_2_fastqc.zip
-ln -sf raw/{sample}_R1.fastq.gz "$SCRATCH/{sample}-{config.lane}_1.fastq.gz"
-ln -sf raw/{sample}_R2.fastq.gz "$SCRATCH/{sample}-{config.lane}_2.fastq.gz"
+ln -sf "$PWD/raw/{sample}_R1.fastq.gz" "$SCRATCH/{sample}-{config.lane}_1.fastq.gz"
+ln -sf "$PWD/raw/{sample}_R2.fastq.gz" "$SCRATCH/{sample}-{config.lane}_2.fastq.gz"
 fastqc --quiet --threads 4 --memory 1024 "$SCRATCH/{sample}-{config.lane}_1.fastq.gz" "$SCRATCH/{sample}-{config.lane}_2.fastq.gz"
 mv {sample}-{config.lane}_1_fastqc.html {sample}-{config.lane}_1_fastqc.zip {sample}-{config.lane}_2_fastqc.html {sample}-{config.lane}_2_fastqc.zip {config.out_dir}/reports/fastqc/{sample}-{config.lane}/
 """
@@ -459,8 +464,9 @@ trap 'rm -rf "$SCRATCH"' EXIT
 export TMPDIR="$SCRATCH/tmp"
 mkdir -p "$SCRATCH/tmp" "$SCRATCH/ref" "$SCRATCH/res"
 die() { echo "ERROR: $*" >&2; exit 1; }
-ln -sf raw/{sample}_R1.fastq.gz "$SCRATCH/{sample}-{config.lane}_R1.fastq.gz"
-ln -sf raw/{sample}_R2.fastq.gz "$SCRATCH/{sample}-{config.lane}_R2.fastq.gz"
+abspath() { case "$1" in /*) printf '%s' "$1" ;; *) printf '%s/%s' "$PWD" "$1" ;; esac; }
+ln -sf "$PWD/raw/{sample}_R1.fastq.gz" "$SCRATCH/{sample}-{config.lane}_R1.fastq.gz"
+ln -sf "$PWD/raw/{sample}_R2.fastq.gz" "$SCRATCH/{sample}-{config.lane}_R2.fastq.gz"
 rm -f [0-9]*.{sample}-{config.lane}_R[12].fastp.fastq.gz {sample}-{config.lane}.fastp.json {sample}-{config.lane}.fastp.html {sample}-{config.lane}.fastp.log
 fastp --in1 "$SCRATCH/{sample}-{config.lane}_R1.fastq.gz" --in2 "$SCRATCH/{sample}-{config.lane}_R2.fastq.gz" --out1 {sample}-{config.lane}_R1.fastp.fastq.gz --out2 {sample}-{config.lane}_R2.fastp.fastq.gz --json {sample}-{config.lane}.fastp.json --html {sample}-{config.lane}.fastp.html --thread 12 --detect_adapter_for_pe --disable_adapter_trimming --split_by_lines $(({config.split_fastq} * 4)) --length_required {config.length_required} 2> {sample}-{config.lane}.fastp.log
 mkdir -p {config.out_dir}/preprocessing/fastp/{sample} {config.out_dir}/reports/fastp/{sample}
@@ -498,8 +504,9 @@ trap 'rm -rf "$SCRATCH"' EXIT
 export TMPDIR="$SCRATCH/tmp"
 mkdir -p "$SCRATCH/tmp" "$SCRATCH/ref" "$SCRATCH/res"
 die() { echo "ERROR: $*" >&2; exit 1; }
-ln -sf raw/{sample}_R1.fastq.gz "$SCRATCH/{sample}-{config.lane}_R1.fastq.gz"
-ln -sf raw/{sample}_R2.fastq.gz "$SCRATCH/{sample}-{config.lane}_R2.fastq.gz"
+abspath() { case "$1" in /*) printf '%s' "$1" ;; *) printf '%s/%s' "$PWD" "$1" ;; esac; }
+ln -sf "$PWD/raw/{sample}_R1.fastq.gz" "$SCRATCH/{sample}-{config.lane}_R1.fastq.gz"
+ln -sf "$PWD/raw/{sample}_R2.fastq.gz" "$SCRATCH/{sample}-{config.lane}_R2.fastq.gz"
 rm -f [0-9]*.{sample}-{config.lane}_R[12].fastp.fastq.gz {sample}-{config.lane}.fastp.json {sample}-{config.lane}.fastp.html {sample}-{config.lane}.fastp.log
 fastp --in1 "$SCRATCH/{sample}-{config.lane}_R1.fastq.gz" --in2 "$SCRATCH/{sample}-{config.lane}_R2.fastq.gz" --out1 {sample}-{config.lane}_R1.fastp.fastq.gz --out2 {sample}-{config.lane}_R2.fastp.fastq.gz --json {sample}-{config.lane}.fastp.json --html {sample}-{config.lane}.fastp.html --thread 12 --detect_adapter_for_pe --disable_adapter_trimming --split_by_lines $(({config.split_fastq} * 4)) --length_required {config.length_required} 2> {sample}-{config.lane}.fastp.log
 mkdir -p {config.out_dir}/preprocessing/fastp/{sample} {config.out_dir}/reports/fastp/{sample}
@@ -538,6 +545,7 @@ trap 'rm -rf "$SCRATCH"' EXIT
 export TMPDIR="$SCRATCH/tmp"
 mkdir -p "$SCRATCH/tmp" "$SCRATCH/ref" "$SCRATCH/res"
 die() { echo "ERROR: $*" >&2; exit 1; }
+abspath() { case "$1" in /*) printf '%s' "$1" ;; *) printf '%s/%s' "$PWD" "$1" ;; esac; }
 mkdir -p {config.out_dir}/preprocessing/umi/{sample}
 fgbio -Xmx{effective_memory_mb}m --tmp-dir="$SCRATCH/tmp" --async-io=true FastqToBam --read-structures {config.umi_read_structure} --input raw/{sample}_R1.fastq.gz raw/{sample}_R2.fastq.gz --output {sample}-{config.lane}.bam --sample {sample}-{config.lane} --library {sample}-{config.lane}
 mv {sample}-{config.lane}.bam {config.out_dir}/preprocessing/umi/{sample}/
@@ -586,15 +594,17 @@ trap 'rm -rf "$SCRATCH"' EXIT
 export TMPDIR="$SCRATCH/tmp"
 mkdir -p "$SCRATCH/tmp" "$SCRATCH/ref" "$SCRATCH/res"
 die() { echo "ERROR: $*" >&2; exit 1; }
+abspath() { case "$1" in /*) printf '%s' "$1" ;; *) printf '%s/%s' "$PWD" "$1" ;; esac; }
 [ -f "{config.fasta}" ] || die "reference FASTA not found: {config.fasta} (set [config] fasta or pass --arg fasta=...)"
-ln -sf "{config.fasta}" "$SCRATCH/ref/reference.fasta"
+ln -sf "$(abspath "{config.fasta}")" "$SCRATCH/ref/reference.fasta"
 REF="$SCRATCH/ref/reference.fasta"
 mkdir -p {config.out_dir}/preprocessing/umi/{sample}
-[ -d "{config.bwa_index_dir}" ] || die "BWA index directory not found: {config.bwa_index_dir} (set [config] bwa_index_dir or pass --arg bwa_index_dir=...)"
-AMB_COUNT=$(find -L "{config.bwa_index_dir}" -maxdepth 1 -type f -name '*.amb' | wc -l | tr -d ' ')
+IDX_DIR="$(abspath "{config.bwa_index_dir}")"
+[ -d "$IDX_DIR" ] || die "BWA index directory not found: {config.bwa_index_dir} (set [config] bwa_index_dir or pass --arg bwa_index_dir=...)"
+AMB_COUNT=$(find -L "$IDX_DIR" -maxdepth 1 -type f -name '*.amb' | wc -l | tr -d ' ')
 [ "$AMB_COUNT" -gt 0 ] || die "no BWA index (*.amb) found in {config.bwa_index_dir} (set [config] bwa_index_dir to the directory holding the index files)"
 [ "$AMB_COUNT" -eq 1 ] || die "multiple BWA index (*.amb) sets found in {config.bwa_index_dir} ($AMB_COUNT); keep one index set per directory or point bwa_index_dir at the intended one"
-INDEX=$(find -L "{config.bwa_index_dir}" -maxdepth 1 -type f -name '*.amb' | sort | head -n 1)
+INDEX=$(find -L "$IDX_DIR" -maxdepth 1 -type f -name '*.amb' | sort | head -n 1)
 INDEX=${INDEX%.amb}
 rm -f {sample}.umi_unsorted.bam
 bwa mem -K 100000000 -p -C -Y -R "@RG\\tID:{sample}.{config.lane}\\tPU:{config.lane}\\tSM:{config.patient}_{sample}\\tLB:{sample}\\tDS:{config.fasta}\\tPL:{config.seq_platform}" -t {effective_threads} "$INDEX" {input[0]} | samtools view -bS -@ {effective_threads} -o {sample}.umi_unsorted.bam -
@@ -626,6 +636,7 @@ trap 'rm -rf "$SCRATCH"' EXIT
 export TMPDIR="$SCRATCH/tmp"
 mkdir -p "$SCRATCH/tmp" "$SCRATCH/ref" "$SCRATCH/res"
 die() { echo "ERROR: $*" >&2; exit 1; }
+abspath() { case "$1" in /*) printf '%s' "$1" ;; *) printf '%s/%s' "$PWD" "$1" ;; esac; }
 mkdir -p {config.out_dir}/preprocessing/umi/{sample} {config.out_dir}/reports/umi/{sample}
 fgbio -Xmx{effective_memory_mb}m --tmp-dir="$SCRATCH/tmp" GroupReadsByUmi -s {config.group_by_umi_strategy} -i {input[0]} -o {sample}-{config.lane}_umi-grouped.bam -f {sample}-{config.lane}_umi-grouped_histogram.txt --grouping-metrics {sample}-{config.lane}_umi-grouped_read-metrics.txt
 mv {sample}-{config.lane}_umi-grouped.bam {config.out_dir}/preprocessing/umi/{sample}/
@@ -653,6 +664,7 @@ trap 'rm -rf "$SCRATCH"' EXIT
 export TMPDIR="$SCRATCH/tmp"
 mkdir -p "$SCRATCH/tmp" "$SCRATCH/ref" "$SCRATCH/res"
 die() { echo "ERROR: $*" >&2; exit 1; }
+abspath() { case "$1" in /*) printf '%s' "$1" ;; *) printf '%s/%s' "$PWD" "$1" ;; esac; }
 mkdir -p {config.out_dir}/preprocessing/umi/{sample}
 fgbio -Xmx{effective_memory_mb}m --tmp-dir="$SCRATCH/tmp" --async-io=true --compression=1 CallMolecularConsensusReads --input {input[0]} --output {sample}-{config.lane}_umi-consensus.bam --min-reads 1 --min-input-base-quality 10 --threads {effective_threads} -S Coordinate
 mv {sample}-{config.lane}_umi-consensus.bam {config.out_dir}/preprocessing/umi/{sample}/
@@ -719,8 +731,10 @@ trap 'rm -rf "$SCRATCH"' EXIT
 export TMPDIR="$SCRATCH/tmp"
 mkdir -p "$SCRATCH/tmp" "$SCRATCH/ref" "$SCRATCH/res"
 die() { echo "ERROR: $*" >&2; exit 1; }
-ln -sf {config.out_dir}/preprocessing/umi/{sample}/{sample}-{config.lane}_1.fq.gz "$SCRATCH/{sample}-{config.lane}_R1.fastq.gz"
-ln -sf {config.out_dir}/preprocessing/umi/{sample}/{sample}-{config.lane}_2.fq.gz "$SCRATCH/{sample}-{config.lane}_R2.fastq.gz"
+abspath() { case "$1" in /*) printf '%s' "$1" ;; *) printf '%s/%s' "$PWD" "$1" ;; esac; }
+OUT="$(abspath "{config.out_dir}")"
+ln -sf "$OUT/preprocessing/umi/{sample}/{sample}-{config.lane}_1.fq.gz" "$SCRATCH/{sample}-{config.lane}_R1.fastq.gz"
+ln -sf "$OUT/preprocessing/umi/{sample}/{sample}-{config.lane}_2.fq.gz" "$SCRATCH/{sample}-{config.lane}_R2.fastq.gz"
 rm -f [0-9]*.{sample}-{config.lane}_R[12].fastp.fastq.gz {sample}-{config.lane}.fastp.json {sample}-{config.lane}.fastp.html {sample}-{config.lane}.fastp.log
 fastp --in1 "$SCRATCH/{sample}-{config.lane}_R1.fastq.gz" --in2 "$SCRATCH/{sample}-{config.lane}_R2.fastq.gz" --out1 {sample}-{config.lane}_R1.fastp.fastq.gz --out2 {sample}-{config.lane}_R2.fastp.fastq.gz --json {sample}-{config.lane}.fastp.json --html {sample}-{config.lane}.fastp.html --thread 12 --detect_adapter_for_pe --disable_adapter_trimming --split_by_lines $(({config.split_fastq} * 4)) --length_required {config.length_required} 2> {sample}-{config.lane}.fastp.log
 mkdir -p {config.out_dir}/preprocessing/fastp/{sample} {config.out_dir}/reports/fastp/{sample}
@@ -755,15 +769,17 @@ trap 'rm -rf "$SCRATCH"' EXIT
 export TMPDIR="$SCRATCH/tmp"
 mkdir -p "$SCRATCH/tmp" "$SCRATCH/ref" "$SCRATCH/res"
 die() { echo "ERROR: $*" >&2; exit 1; }
+abspath() { case "$1" in /*) printf '%s' "$1" ;; *) printf '%s/%s' "$PWD" "$1" ;; esac; }
 [ -f "{config.fasta}" ] || die "reference FASTA not found: {config.fasta} (set [config] fasta or pass --arg fasta=...)"
-ln -sf "{config.fasta}" "$SCRATCH/ref/reference.fasta"
+ln -sf "$(abspath "{config.fasta}")" "$SCRATCH/ref/reference.fasta"
 REF="$SCRATCH/ref/reference.fasta"
 mkdir -p {config.out_dir}/preprocessing/mapped/{sample}
-[ -d "{config.bwa_index_dir}" ] || die "BWA index directory not found: {config.bwa_index_dir} (set [config] bwa_index_dir or pass --arg bwa_index_dir=...)"
-AMB_COUNT=$(find -L "{config.bwa_index_dir}" -maxdepth 1 -type f -name '*.amb' | wc -l | tr -d ' ')
+IDX_DIR="$(abspath "{config.bwa_index_dir}")"
+[ -d "$IDX_DIR" ] || die "BWA index directory not found: {config.bwa_index_dir} (set [config] bwa_index_dir or pass --arg bwa_index_dir=...)"
+AMB_COUNT=$(find -L "$IDX_DIR" -maxdepth 1 -type f -name '*.amb' | wc -l | tr -d ' ')
 [ "$AMB_COUNT" -gt 0 ] || die "no BWA index (*.amb) found in {config.bwa_index_dir} (set [config] bwa_index_dir to the directory holding the index files)"
 [ "$AMB_COUNT" -eq 1 ] || die "multiple BWA index (*.amb) sets found in {config.bwa_index_dir} ($AMB_COUNT); keep one index set per directory or point bwa_index_dir at the intended one"
-INDEX=$(find -L "{config.bwa_index_dir}" -maxdepth 1 -type f -name '*.amb' | sort | head -n 1)
+INDEX=$(find -L "$IDX_DIR" -maxdepth 1 -type f -name '*.amb' | sort | head -n 1)
 INDEX=${INDEX%.amb}
 # {effective_threads} + a bounded per-thread sort buffer: the upstream
 # 24-thread label over-subscribes small machines and samtools sort's
@@ -804,15 +820,17 @@ trap 'rm -rf "$SCRATCH"' EXIT
 export TMPDIR="$SCRATCH/tmp"
 mkdir -p "$SCRATCH/tmp" "$SCRATCH/ref" "$SCRATCH/res"
 die() { echo "ERROR: $*" >&2; exit 1; }
+abspath() { case "$1" in /*) printf '%s' "$1" ;; *) printf '%s/%s' "$PWD" "$1" ;; esac; }
 [ -f "{config.fasta}" ] || die "reference FASTA not found: {config.fasta} (set [config] fasta or pass --arg fasta=...)"
-ln -sf "{config.fasta}" "$SCRATCH/ref/reference.fasta"
+ln -sf "$(abspath "{config.fasta}")" "$SCRATCH/ref/reference.fasta"
 REF="$SCRATCH/ref/reference.fasta"
 mkdir -p {config.out_dir}/preprocessing/mapped/{sample}
-[ -d "{config.bwa_index_dir}" ] || die "BWA index directory not found: {config.bwa_index_dir} (set [config] bwa_index_dir or pass --arg bwa_index_dir=...)"
-AMB_COUNT=$(find -L "{config.bwa_index_dir}" -maxdepth 1 -type f -name '*.amb' | wc -l | tr -d ' ')
+IDX_DIR="$(abspath "{config.bwa_index_dir}")"
+[ -d "$IDX_DIR" ] || die "BWA index directory not found: {config.bwa_index_dir} (set [config] bwa_index_dir or pass --arg bwa_index_dir=...)"
+AMB_COUNT=$(find -L "$IDX_DIR" -maxdepth 1 -type f -name '*.amb' | wc -l | tr -d ' ')
 [ "$AMB_COUNT" -gt 0 ] || die "no BWA index (*.amb) found in {config.bwa_index_dir} (set [config] bwa_index_dir to the directory holding the index files)"
 [ "$AMB_COUNT" -eq 1 ] || die "multiple BWA index (*.amb) sets found in {config.bwa_index_dir} ($AMB_COUNT); keep one index set per directory or point bwa_index_dir at the intended one"
-INDEX=$(find -L "{config.bwa_index_dir}" -maxdepth 1 -type f -name '*.amb' | sort | head -n 1)
+INDEX=$(find -L "$IDX_DIR" -maxdepth 1 -type f -name '*.amb' | sort | head -n 1)
 INDEX=${INDEX%.amb}
 rm -f {sample}.{part}.bam
 bwa mem -K 100000000 -Y -R "@RG\\tID:{sample}.{config.lane}\\tPU:{config.lane}\\tSM:{config.patient}_{sample}\\tLB:{sample}\\tDS:{config.fasta}\\tPL:{config.seq_platform}" -t {effective_threads} "$INDEX" {input[0]} {input[1]} | samtools sort --threads {effective_threads} -m 512M -T "$SCRATCH/sort" -o {sample}.{part}.bam -
@@ -848,15 +866,17 @@ trap 'rm -rf "$SCRATCH"' EXIT
 export TMPDIR="$SCRATCH/tmp"
 mkdir -p "$SCRATCH/tmp" "$SCRATCH/ref" "$SCRATCH/res"
 die() { echo "ERROR: $*" >&2; exit 1; }
+abspath() { case "$1" in /*) printf '%s' "$1" ;; *) printf '%s/%s' "$PWD" "$1" ;; esac; }
 [ -f "{config.fasta}" ] || die "reference FASTA not found: {config.fasta} (set [config] fasta or pass --arg fasta=...)"
-ln -sf "{config.fasta}" "$SCRATCH/ref/reference.fasta"
+ln -sf "$(abspath "{config.fasta}")" "$SCRATCH/ref/reference.fasta"
 REF="$SCRATCH/ref/reference.fasta"
 mkdir -p {config.out_dir}/preprocessing/mapped/{sample}
-[ -d "{config.bwa_mem2_index_dir}" ] || die "BWA index directory not found: {config.bwa_mem2_index_dir} (set [config] bwa_mem2_index_dir or pass --arg bwa_mem2_index_dir=...)"
-AMB_COUNT=$(find -L "{config.bwa_mem2_index_dir}" -maxdepth 1 -type f -name '*.amb' | wc -l | tr -d ' ')
+IDX_DIR="$(abspath "{config.bwa_mem2_index_dir}")"
+[ -d "$IDX_DIR" ] || die "BWA index directory not found: {config.bwa_mem2_index_dir} (set [config] bwa_mem2_index_dir or pass --arg bwa_mem2_index_dir=...)"
+AMB_COUNT=$(find -L "$IDX_DIR" -maxdepth 1 -type f -name '*.amb' | wc -l | tr -d ' ')
 [ "$AMB_COUNT" -gt 0 ] || die "no BWA index (*.amb) found in {config.bwa_mem2_index_dir} (set [config] bwa_mem2_index_dir to the directory holding the index files)"
 [ "$AMB_COUNT" -eq 1 ] || die "multiple BWA index (*.amb) sets found in {config.bwa_mem2_index_dir} ($AMB_COUNT); keep one index set per directory or point bwa_mem2_index_dir at the intended one"
-INDEX=$(find -L "{config.bwa_mem2_index_dir}" -maxdepth 1 -type f -name '*.amb' | sort | head -n 1)
+INDEX=$(find -L "$IDX_DIR" -maxdepth 1 -type f -name '*.amb' | sort | head -n 1)
 INDEX=${INDEX%.amb}
 rm -f {sample}.0001.bam
 bwa-mem2 mem -K 100000000 -Y -R "@RG\\tID:{sample}.{config.lane}\\tPU:{config.lane}\\tSM:{config.patient}_{sample}\\tLB:{sample}\\tDS:{config.fasta}\\tPL:{config.seq_platform}" -t {effective_threads} "$INDEX" {input[0]} {input[1]} | samtools sort --threads {effective_threads} -m 512M -T "$SCRATCH/sort" -o {sample}.0001.bam -
@@ -891,15 +911,17 @@ trap 'rm -rf "$SCRATCH"' EXIT
 export TMPDIR="$SCRATCH/tmp"
 mkdir -p "$SCRATCH/tmp" "$SCRATCH/ref" "$SCRATCH/res"
 die() { echo "ERROR: $*" >&2; exit 1; }
+abspath() { case "$1" in /*) printf '%s' "$1" ;; *) printf '%s/%s' "$PWD" "$1" ;; esac; }
 [ -f "{config.fasta}" ] || die "reference FASTA not found: {config.fasta} (set [config] fasta or pass --arg fasta=...)"
-ln -sf "{config.fasta}" "$SCRATCH/ref/reference.fasta"
+ln -sf "$(abspath "{config.fasta}")" "$SCRATCH/ref/reference.fasta"
 REF="$SCRATCH/ref/reference.fasta"
 mkdir -p {config.out_dir}/preprocessing/mapped/{sample}
-[ -d "{config.bwa_mem2_index_dir}" ] || die "BWA index directory not found: {config.bwa_mem2_index_dir} (set [config] bwa_mem2_index_dir or pass --arg bwa_mem2_index_dir=...)"
-AMB_COUNT=$(find -L "{config.bwa_mem2_index_dir}" -maxdepth 1 -type f -name '*.amb' | wc -l | tr -d ' ')
+IDX_DIR="$(abspath "{config.bwa_mem2_index_dir}")"
+[ -d "$IDX_DIR" ] || die "BWA index directory not found: {config.bwa_mem2_index_dir} (set [config] bwa_mem2_index_dir or pass --arg bwa_mem2_index_dir=...)"
+AMB_COUNT=$(find -L "$IDX_DIR" -maxdepth 1 -type f -name '*.amb' | wc -l | tr -d ' ')
 [ "$AMB_COUNT" -gt 0 ] || die "no BWA index (*.amb) found in {config.bwa_mem2_index_dir} (set [config] bwa_mem2_index_dir to the directory holding the index files)"
 [ "$AMB_COUNT" -eq 1 ] || die "multiple BWA index (*.amb) sets found in {config.bwa_mem2_index_dir} ($AMB_COUNT); keep one index set per directory or point bwa_mem2_index_dir at the intended one"
-INDEX=$(find -L "{config.bwa_mem2_index_dir}" -maxdepth 1 -type f -name '*.amb' | sort | head -n 1)
+INDEX=$(find -L "$IDX_DIR" -maxdepth 1 -type f -name '*.amb' | sort | head -n 1)
 INDEX=${INDEX%.amb}
 rm -f {sample}.{part}.bam
 bwa-mem2 mem -K 100000000 -Y -R "@RG\\tID:{sample}.{config.lane}\\tPU:{config.lane}\\tSM:{config.patient}_{sample}\\tLB:{sample}\\tDS:{config.fasta}\\tPL:{config.seq_platform}" -t {effective_threads} "$INDEX" {input[0]} {input[1]} | samtools sort --threads {effective_threads} -m 512M -T "$SCRATCH/sort" -o {sample}.{part}.bam -
@@ -988,14 +1010,15 @@ trap 'rm -rf "$SCRATCH"' EXIT
 export TMPDIR="$SCRATCH/tmp"
 mkdir -p "$SCRATCH/tmp" "$SCRATCH/ref" "$SCRATCH/res"
 die() { echo "ERROR: $*" >&2; exit 1; }
+abspath() { case "$1" in /*) printf '%s' "$1" ;; *) printf '%s/%s' "$PWD" "$1" ;; esac; }
 [ -f "{config.fasta}" ] || die "reference FASTA not found: {config.fasta} (set [config] fasta or pass --arg fasta=...)"
-ln -sf "{config.fasta}" "$SCRATCH/ref/reference.fasta"
+ln -sf "$(abspath "{config.fasta}")" "$SCRATCH/ref/reference.fasta"
 REF="$SCRATCH/ref/reference.fasta"
 [ -f "{config.fasta_fai}" ] || die "reference FASTA index not found: {config.fasta_fai} (set [config] fasta_fai or pass --arg fasta_fai=...)"
-ln -sf "{config.fasta_fai}" "$SCRATCH/ref/reference.fasta.fai"
+ln -sf "$(abspath "{config.fasta_fai}")" "$SCRATCH/ref/reference.fasta.fai"
 REF_FAI="$SCRATCH/ref/reference.fasta.fai"
 [ -f "{config.dict}" ] || die "reference sequence dictionary not found: {config.dict} (set [config] dict or pass --arg dict=...)"
-ln -sf "{config.dict}" "$SCRATCH/ref/reference.dict"
+ln -sf "$(abspath "{config.dict}")" "$SCRATCH/ref/reference.dict"
 rm -f {sample}.md.bam {sample}.md.metrics {sample}.md.cram {sample}.md.cram.crai
 mkdir -p {config.out_dir}/preprocessing/markduplicates/{sample} {config.out_dir}/reports/markduplicates/{sample}
 gatk --java-options "-Xmx{effective_memory_mb}m -XX:-UsePerfData" MarkDuplicates --INPUT {input[0]} --OUTPUT {sample}.md.bam --METRICS_FILE {sample}.md.metrics --TMP_DIR "$SCRATCH/tmp" --REFERENCE_SEQUENCE "$REF" --REMOVE_DUPLICATES false --VALIDATION_STRINGENCY LENIENT
@@ -1041,14 +1064,15 @@ trap 'rm -rf "$SCRATCH"' EXIT
 export TMPDIR="$SCRATCH/tmp"
 mkdir -p "$SCRATCH/tmp" "$SCRATCH/ref" "$SCRATCH/res"
 die() { echo "ERROR: $*" >&2; exit 1; }
+abspath() { case "$1" in /*) printf '%s' "$1" ;; *) printf '%s/%s' "$PWD" "$1" ;; esac; }
 [ -f "{config.fasta}" ] || die "reference FASTA not found: {config.fasta} (set [config] fasta or pass --arg fasta=...)"
-ln -sf "{config.fasta}" "$SCRATCH/ref/reference.fasta"
+ln -sf "$(abspath "{config.fasta}")" "$SCRATCH/ref/reference.fasta"
 REF="$SCRATCH/ref/reference.fasta"
 [ -f "{config.fasta_fai}" ] || die "reference FASTA index not found: {config.fasta_fai} (set [config] fasta_fai or pass --arg fasta_fai=...)"
-ln -sf "{config.fasta_fai}" "$SCRATCH/ref/reference.fasta.fai"
+ln -sf "$(abspath "{config.fasta_fai}")" "$SCRATCH/ref/reference.fasta.fai"
 REF_FAI="$SCRATCH/ref/reference.fasta.fai"
 [ -f "{config.dict}" ] || die "reference sequence dictionary not found: {config.dict} (set [config] dict or pass --arg dict=...)"
-ln -sf "{config.dict}" "$SCRATCH/ref/reference.dict"
+ln -sf "$(abspath "{config.dict}")" "$SCRATCH/ref/reference.dict"
 rm -f {sample}.md.bam {sample}.md.bai {sample}.md.bam.bai {sample}.md.metrics
 mkdir -p {config.out_dir}/preprocessing/markduplicates/{sample} {config.out_dir}/reports/markduplicates/{sample}
 gatk --java-options "-Xmx{effective_memory_mb}m -XX:-UsePerfData" MarkDuplicates --INPUT {input[0]} --OUTPUT {sample}.md.bam --METRICS_FILE {sample}.md.metrics --TMP_DIR "$SCRATCH/tmp" --REFERENCE_SEQUENCE "$REF" --REMOVE_DUPLICATES false --VALIDATION_STRINGENCY LENIENT --CREATE_INDEX true
@@ -1086,14 +1110,15 @@ trap 'rm -rf "$SCRATCH"' EXIT
 export TMPDIR="$SCRATCH/tmp"
 mkdir -p "$SCRATCH/tmp" "$SCRATCH/ref" "$SCRATCH/res"
 die() { echo "ERROR: $*" >&2; exit 1; }
+abspath() { case "$1" in /*) printf '%s' "$1" ;; *) printf '%s/%s' "$PWD" "$1" ;; esac; }
 [ -f "{config.fasta}" ] || die "reference FASTA not found: {config.fasta} (set [config] fasta or pass --arg fasta=...)"
-ln -sf "{config.fasta}" "$SCRATCH/ref/reference.fasta"
+ln -sf "$(abspath "{config.fasta}")" "$SCRATCH/ref/reference.fasta"
 REF="$SCRATCH/ref/reference.fasta"
 [ -f "{config.fasta_fai}" ] || die "reference FASTA index not found: {config.fasta_fai} (set [config] fasta_fai or pass --arg fasta_fai=...)"
-ln -sf "{config.fasta_fai}" "$SCRATCH/ref/reference.fasta.fai"
+ln -sf "$(abspath "{config.fasta_fai}")" "$SCRATCH/ref/reference.fasta.fai"
 REF_FAI="$SCRATCH/ref/reference.fasta.fai"
 [ -f "{config.dict}" ] || die "reference sequence dictionary not found: {config.dict} (set [config] dict or pass --arg dict=...)"
-ln -sf "{config.dict}" "$SCRATCH/ref/reference.dict"
+ln -sf "$(abspath "{config.dict}")" "$SCRATCH/ref/reference.dict"
 rm -f {sample}.md.mosdepth.global.dist.txt {sample}.md.mosdepth.summary.txt {sample}.md.regions.bed.gz {sample}.md.regions.bed.gz.csi
 mkdir -p {config.out_dir}/reports/mosdepth/{sample}
 MQA=""
@@ -1122,14 +1147,15 @@ trap 'rm -rf "$SCRATCH"' EXIT
 export TMPDIR="$SCRATCH/tmp"
 mkdir -p "$SCRATCH/tmp" "$SCRATCH/ref" "$SCRATCH/res"
 die() { echo "ERROR: $*" >&2; exit 1; }
+abspath() { case "$1" in /*) printf '%s' "$1" ;; *) printf '%s/%s' "$PWD" "$1" ;; esac; }
 [ -f "{config.fasta}" ] || die "reference FASTA not found: {config.fasta} (set [config] fasta or pass --arg fasta=...)"
-ln -sf "{config.fasta}" "$SCRATCH/ref/reference.fasta"
+ln -sf "$(abspath "{config.fasta}")" "$SCRATCH/ref/reference.fasta"
 REF="$SCRATCH/ref/reference.fasta"
 [ -f "{config.fasta_fai}" ] || die "reference FASTA index not found: {config.fasta_fai} (set [config] fasta_fai or pass --arg fasta_fai=...)"
-ln -sf "{config.fasta_fai}" "$SCRATCH/ref/reference.fasta.fai"
+ln -sf "$(abspath "{config.fasta_fai}")" "$SCRATCH/ref/reference.fasta.fai"
 REF_FAI="$SCRATCH/ref/reference.fasta.fai"
 [ -f "{config.dict}" ] || die "reference sequence dictionary not found: {config.dict} (set [config] dict or pass --arg dict=...)"
-ln -sf "{config.dict}" "$SCRATCH/ref/reference.dict"
+ln -sf "$(abspath "{config.dict}")" "$SCRATCH/ref/reference.dict"
 rm -f {sample}.md.{config.alignment_ext}.stats
 mkdir -p {config.out_dir}/reports/samtools/{sample}
 samtools stats --threads 1 --reference "$REF" {input[0]} > {sample}.md.{config.alignment_ext}.stats
@@ -1160,26 +1186,27 @@ trap 'rm -rf "$SCRATCH"' EXIT
 export TMPDIR="$SCRATCH/tmp"
 mkdir -p "$SCRATCH/tmp" "$SCRATCH/ref" "$SCRATCH/res"
 die() { echo "ERROR: $*" >&2; exit 1; }
+abspath() { case "$1" in /*) printf '%s' "$1" ;; *) printf '%s/%s' "$PWD" "$1" ;; esac; }
 [ -f "{config.fasta}" ] || die "reference FASTA not found: {config.fasta} (set [config] fasta or pass --arg fasta=...)"
-ln -sf "{config.fasta}" "$SCRATCH/ref/reference.fasta"
+ln -sf "$(abspath "{config.fasta}")" "$SCRATCH/ref/reference.fasta"
 REF="$SCRATCH/ref/reference.fasta"
 [ -f "{config.fasta_fai}" ] || die "reference FASTA index not found: {config.fasta_fai} (set [config] fasta_fai or pass --arg fasta_fai=...)"
-ln -sf "{config.fasta_fai}" "$SCRATCH/ref/reference.fasta.fai"
+ln -sf "$(abspath "{config.fasta_fai}")" "$SCRATCH/ref/reference.fasta.fai"
 REF_FAI="$SCRATCH/ref/reference.fasta.fai"
 [ -f "{config.dict}" ] || die "reference sequence dictionary not found: {config.dict} (set [config] dict or pass --arg dict=...)"
-ln -sf "{config.dict}" "$SCRATCH/ref/reference.dict"
+ln -sf "$(abspath "{config.dict}")" "$SCRATCH/ref/reference.dict"
 [ -f "{config.dbsnp}" ] || die "dbsnp VCF not found: {config.dbsnp} (set [config] dbsnp or pass --arg dbsnp=...)"
 [ -f "{config.dbsnp_tbi}" ] || die "dbsnp index not found: {config.dbsnp_tbi} (set [config] dbsnp_tbi or pass --arg dbsnp_tbi=...)"
-ln -sf "{config.dbsnp}" "$SCRATCH/res/$(basename "{config.dbsnp}")"
-ln -sf "{config.dbsnp_tbi}" "$SCRATCH/res/$(basename "{config.dbsnp_tbi}")"
+ln -sf "$(abspath "{config.dbsnp}")" "$SCRATCH/res/$(basename "{config.dbsnp}")"
+ln -sf "$(abspath "{config.dbsnp_tbi}")" "$SCRATCH/res/$(basename "{config.dbsnp_tbi}")"
 DBSNP="$SCRATCH/res/$(basename "{config.dbsnp}")"
 for v in $(echo {config.known_indels} | tr -d '[]"' | tr ',' ' '); do
     [ -f "$v" ] || die "known-indels VCF not found: $v (set [config] known_indels or pass --arg known_indels=...)"
-    ln -sf "$v" "$SCRATCH/res/$(basename "$v")"
+    ln -sf "$(abspath "$v")" "$SCRATCH/res/$(basename "$v")"
 done
 for v in $(echo {config.known_indels_tbi} | tr -d '[]"' | tr ',' ' '); do
     [ -f "$v" ] || die "known-indels index not found: $v (set [config] known_indels_tbi or pass --arg known_indels_tbi=...)"
-    ln -sf "$v" "$SCRATCH/res/$(basename "$v")"
+    ln -sf "$(abspath "$v")" "$SCRATCH/res/$(basename "$v")"
 done
 rm -f {sample}.recal.table
 mkdir -p {config.out_dir}/preprocessing/recal_table/{sample}
@@ -1221,14 +1248,15 @@ trap 'rm -rf "$SCRATCH"' EXIT
 export TMPDIR="$SCRATCH/tmp"
 mkdir -p "$SCRATCH/tmp" "$SCRATCH/ref" "$SCRATCH/res"
 die() { echo "ERROR: $*" >&2; exit 1; }
+abspath() { case "$1" in /*) printf '%s' "$1" ;; *) printf '%s/%s' "$PWD" "$1" ;; esac; }
 [ -f "{config.fasta}" ] || die "reference FASTA not found: {config.fasta} (set [config] fasta or pass --arg fasta=...)"
-ln -sf "{config.fasta}" "$SCRATCH/ref/reference.fasta"
+ln -sf "$(abspath "{config.fasta}")" "$SCRATCH/ref/reference.fasta"
 REF="$SCRATCH/ref/reference.fasta"
 [ -f "{config.fasta_fai}" ] || die "reference FASTA index not found: {config.fasta_fai} (set [config] fasta_fai or pass --arg fasta_fai=...)"
-ln -sf "{config.fasta_fai}" "$SCRATCH/ref/reference.fasta.fai"
+ln -sf "$(abspath "{config.fasta_fai}")" "$SCRATCH/ref/reference.fasta.fai"
 REF_FAI="$SCRATCH/ref/reference.fasta.fai"
 [ -f "{config.dict}" ] || die "reference sequence dictionary not found: {config.dict} (set [config] dict or pass --arg dict=...)"
-ln -sf "{config.dict}" "$SCRATCH/ref/reference.dict"
+ln -sf "$(abspath "{config.dict}")" "$SCRATCH/ref/reference.dict"
 rm -f {sample}.recal.{config.alignment_ext} {sample}.recal.{config.recal_index_ext}
 mkdir -p {config.out_dir}/recalibrated/{sample}
 if [ "{config.alignment_ext}" = "cram" ]; then
@@ -1277,14 +1305,15 @@ trap 'rm -rf "$SCRATCH"' EXIT
 export TMPDIR="$SCRATCH/tmp"
 mkdir -p "$SCRATCH/tmp" "$SCRATCH/ref" "$SCRATCH/res"
 die() { echo "ERROR: $*" >&2; exit 1; }
+abspath() { case "$1" in /*) printf '%s' "$1" ;; *) printf '%s/%s' "$PWD" "$1" ;; esac; }
 [ -f "{config.fasta}" ] || die "reference FASTA not found: {config.fasta} (set [config] fasta or pass --arg fasta=...)"
-ln -sf "{config.fasta}" "$SCRATCH/ref/reference.fasta"
+ln -sf "$(abspath "{config.fasta}")" "$SCRATCH/ref/reference.fasta"
 REF="$SCRATCH/ref/reference.fasta"
 [ -f "{config.fasta_fai}" ] || die "reference FASTA index not found: {config.fasta_fai} (set [config] fasta_fai or pass --arg fasta_fai=...)"
-ln -sf "{config.fasta_fai}" "$SCRATCH/ref/reference.fasta.fai"
+ln -sf "$(abspath "{config.fasta_fai}")" "$SCRATCH/ref/reference.fasta.fai"
 REF_FAI="$SCRATCH/ref/reference.fasta.fai"
 [ -f "{config.dict}" ] || die "reference sequence dictionary not found: {config.dict} (set [config] dict or pass --arg dict=...)"
-ln -sf "{config.dict}" "$SCRATCH/ref/reference.dict"
+ln -sf "$(abspath "{config.dict}")" "$SCRATCH/ref/reference.dict"
 rm -f {sample}.recal.mosdepth.global.dist.txt {sample}.recal.mosdepth.summary.txt {sample}.recal.regions.bed.gz {sample}.recal.regions.bed.gz.csi
 mkdir -p {config.out_dir}/reports/mosdepth/{sample}
 MQA=""
@@ -1313,14 +1342,15 @@ trap 'rm -rf "$SCRATCH"' EXIT
 export TMPDIR="$SCRATCH/tmp"
 mkdir -p "$SCRATCH/tmp" "$SCRATCH/ref" "$SCRATCH/res"
 die() { echo "ERROR: $*" >&2; exit 1; }
+abspath() { case "$1" in /*) printf '%s' "$1" ;; *) printf '%s/%s' "$PWD" "$1" ;; esac; }
 [ -f "{config.fasta}" ] || die "reference FASTA not found: {config.fasta} (set [config] fasta or pass --arg fasta=...)"
-ln -sf "{config.fasta}" "$SCRATCH/ref/reference.fasta"
+ln -sf "$(abspath "{config.fasta}")" "$SCRATCH/ref/reference.fasta"
 REF="$SCRATCH/ref/reference.fasta"
 [ -f "{config.fasta_fai}" ] || die "reference FASTA index not found: {config.fasta_fai} (set [config] fasta_fai or pass --arg fasta_fai=...)"
-ln -sf "{config.fasta_fai}" "$SCRATCH/ref/reference.fasta.fai"
+ln -sf "$(abspath "{config.fasta_fai}")" "$SCRATCH/ref/reference.fasta.fai"
 REF_FAI="$SCRATCH/ref/reference.fasta.fai"
 [ -f "{config.dict}" ] || die "reference sequence dictionary not found: {config.dict} (set [config] dict or pass --arg dict=...)"
-ln -sf "{config.dict}" "$SCRATCH/ref/reference.dict"
+ln -sf "$(abspath "{config.dict}")" "$SCRATCH/ref/reference.dict"
 rm -f {sample}.recal.{config.alignment_ext}.stats
 mkdir -p {config.out_dir}/reports/samtools/{sample}
 samtools stats --threads 1 --reference "$REF" {input[0]} > {sample}.recal.{config.alignment_ext}.stats
@@ -1355,18 +1385,19 @@ trap 'rm -rf "$SCRATCH"' EXIT
 export TMPDIR="$SCRATCH/tmp"
 mkdir -p "$SCRATCH/tmp" "$SCRATCH/ref" "$SCRATCH/res"
 die() { echo "ERROR: $*" >&2; exit 1; }
+abspath() { case "$1" in /*) printf '%s' "$1" ;; *) printf '%s/%s' "$PWD" "$1" ;; esac; }
 [ -f "{config.fasta}" ] || die "reference FASTA not found: {config.fasta} (set [config] fasta or pass --arg fasta=...)"
-ln -sf "{config.fasta}" "$SCRATCH/ref/reference.fasta"
+ln -sf "$(abspath "{config.fasta}")" "$SCRATCH/ref/reference.fasta"
 REF="$SCRATCH/ref/reference.fasta"
 [ -f "{config.fasta_fai}" ] || die "reference FASTA index not found: {config.fasta_fai} (set [config] fasta_fai or pass --arg fasta_fai=...)"
-ln -sf "{config.fasta_fai}" "$SCRATCH/ref/reference.fasta.fai"
+ln -sf "$(abspath "{config.fasta_fai}")" "$SCRATCH/ref/reference.fasta.fai"
 REF_FAI="$SCRATCH/ref/reference.fasta.fai"
 [ -f "{config.dict}" ] || die "reference sequence dictionary not found: {config.dict} (set [config] dict or pass --arg dict=...)"
-ln -sf "{config.dict}" "$SCRATCH/ref/reference.dict"
+ln -sf "$(abspath "{config.dict}")" "$SCRATCH/ref/reference.dict"
 [ -f "{config.dbsnp}" ] || die "dbsnp VCF not found: {config.dbsnp} (set [config] dbsnp or pass --arg dbsnp=...)"
 [ -f "{config.dbsnp_tbi}" ] || die "dbsnp index not found: {config.dbsnp_tbi} (set [config] dbsnp_tbi or pass --arg dbsnp_tbi=...)"
-ln -sf "{config.dbsnp}" "$SCRATCH/res/$(basename "{config.dbsnp}")"
-ln -sf "{config.dbsnp_tbi}" "$SCRATCH/res/$(basename "{config.dbsnp_tbi}")"
+ln -sf "$(abspath "{config.dbsnp}")" "$SCRATCH/res/$(basename "{config.dbsnp}")"
+ln -sf "$(abspath "{config.dbsnp_tbi}")" "$SCRATCH/res/$(basename "{config.dbsnp_tbi}")"
 DBSNP="$SCRATCH/res/$(basename "{config.dbsnp}")"
 rm -f {sample}.haplotypecaller.vcf.gz {sample}.haplotypecaller.vcf.gz.tbi
 mkdir -p {config.out_dir}/variant_calling/haplotypecaller/{sample}
@@ -1405,14 +1436,15 @@ trap 'rm -rf "$SCRATCH"' EXIT
 export TMPDIR="$SCRATCH/tmp"
 mkdir -p "$SCRATCH/tmp" "$SCRATCH/ref" "$SCRATCH/res"
 die() { echo "ERROR: $*" >&2; exit 1; }
+abspath() { case "$1" in /*) printf '%s' "$1" ;; *) printf '%s/%s' "$PWD" "$1" ;; esac; }
 [ -f "{config.fasta}" ] || die "reference FASTA not found: {config.fasta} (set [config] fasta or pass --arg fasta=...)"
-ln -sf "{config.fasta}" "$SCRATCH/ref/reference.fasta"
+ln -sf "$(abspath "{config.fasta}")" "$SCRATCH/ref/reference.fasta"
 REF="$SCRATCH/ref/reference.fasta"
 [ -f "{config.fasta_fai}" ] || die "reference FASTA index not found: {config.fasta_fai} (set [config] fasta_fai or pass --arg fasta_fai=...)"
-ln -sf "{config.fasta_fai}" "$SCRATCH/ref/reference.fasta.fai"
+ln -sf "$(abspath "{config.fasta_fai}")" "$SCRATCH/ref/reference.fasta.fai"
 REF_FAI="$SCRATCH/ref/reference.fasta.fai"
 [ -f "{config.dict}" ] || die "reference sequence dictionary not found: {config.dict} (set [config] dict or pass --arg dict=...)"
-ln -sf "{config.dict}" "$SCRATCH/ref/reference.dict"
+ln -sf "$(abspath "{config.dict}")" "$SCRATCH/ref/reference.dict"
 rm -f {sample}.cnn.vcf.gz {sample}.cnn.vcf.gz.tbi
 mkdir -p {config.out_dir}/variant_calling/cnnscorevariants/{sample}
 # the scoring python runs on the keras TF backend (tensorflow 1.15 in
@@ -1452,26 +1484,27 @@ trap 'rm -rf "$SCRATCH"' EXIT
 export TMPDIR="$SCRATCH/tmp"
 mkdir -p "$SCRATCH/tmp" "$SCRATCH/ref" "$SCRATCH/res"
 die() { echo "ERROR: $*" >&2; exit 1; }
+abspath() { case "$1" in /*) printf '%s' "$1" ;; *) printf '%s/%s' "$PWD" "$1" ;; esac; }
 [ -f "{config.fasta}" ] || die "reference FASTA not found: {config.fasta} (set [config] fasta or pass --arg fasta=...)"
-ln -sf "{config.fasta}" "$SCRATCH/ref/reference.fasta"
+ln -sf "$(abspath "{config.fasta}")" "$SCRATCH/ref/reference.fasta"
 REF="$SCRATCH/ref/reference.fasta"
 [ -f "{config.fasta_fai}" ] || die "reference FASTA index not found: {config.fasta_fai} (set [config] fasta_fai or pass --arg fasta_fai=...)"
-ln -sf "{config.fasta_fai}" "$SCRATCH/ref/reference.fasta.fai"
+ln -sf "$(abspath "{config.fasta_fai}")" "$SCRATCH/ref/reference.fasta.fai"
 REF_FAI="$SCRATCH/ref/reference.fasta.fai"
 [ -f "{config.dict}" ] || die "reference sequence dictionary not found: {config.dict} (set [config] dict or pass --arg dict=...)"
-ln -sf "{config.dict}" "$SCRATCH/ref/reference.dict"
+ln -sf "$(abspath "{config.dict}")" "$SCRATCH/ref/reference.dict"
 [ -f "{config.dbsnp}" ] || die "dbsnp VCF not found: {config.dbsnp} (set [config] dbsnp or pass --arg dbsnp=...)"
 [ -f "{config.dbsnp_tbi}" ] || die "dbsnp index not found: {config.dbsnp_tbi} (set [config] dbsnp_tbi or pass --arg dbsnp_tbi=...)"
-ln -sf "{config.dbsnp}" "$SCRATCH/res/$(basename "{config.dbsnp}")"
-ln -sf "{config.dbsnp_tbi}" "$SCRATCH/res/$(basename "{config.dbsnp_tbi}")"
+ln -sf "$(abspath "{config.dbsnp}")" "$SCRATCH/res/$(basename "{config.dbsnp}")"
+ln -sf "$(abspath "{config.dbsnp_tbi}")" "$SCRATCH/res/$(basename "{config.dbsnp_tbi}")"
 DBSNP="$SCRATCH/res/$(basename "{config.dbsnp}")"
 for v in $(echo {config.known_indels} | tr -d '[]"' | tr ',' ' '); do
     [ -f "$v" ] || die "known-indels VCF not found: $v (set [config] known_indels or pass --arg known_indels=...)"
-    ln -sf "$v" "$SCRATCH/res/$(basename "$v")"
+    ln -sf "$(abspath "$v")" "$SCRATCH/res/$(basename "$v")"
 done
 for v in $(echo {config.known_indels_tbi} | tr -d '[]"' | tr ',' ' '); do
     [ -f "$v" ] || die "known-indels index not found: $v (set [config] known_indels_tbi or pass --arg known_indels_tbi=...)"
-    ln -sf "$v" "$SCRATCH/res/$(basename "$v")"
+    ln -sf "$(abspath "$v")" "$SCRATCH/res/$(basename "$v")"
 done
 rm -f {sample}.haplotypecaller.filtered.vcf.gz {sample}.haplotypecaller.filtered.vcf.gz.tbi
 mkdir -p {config.out_dir}/variant_calling/haplotypecaller/{sample}
@@ -1513,14 +1546,15 @@ trap 'rm -rf "$SCRATCH"' EXIT
 export TMPDIR="$SCRATCH/tmp"
 mkdir -p "$SCRATCH/tmp" "$SCRATCH/ref" "$SCRATCH/res"
 die() { echo "ERROR: $*" >&2; exit 1; }
+abspath() { case "$1" in /*) printf '%s' "$1" ;; *) printf '%s/%s' "$PWD" "$1" ;; esac; }
 [ -f "{config.fasta}" ] || die "reference FASTA not found: {config.fasta} (set [config] fasta or pass --arg fasta=...)"
-ln -sf "{config.fasta}" "$SCRATCH/ref/reference.fasta"
+ln -sf "$(abspath "{config.fasta}")" "$SCRATCH/ref/reference.fasta"
 REF="$SCRATCH/ref/reference.fasta"
 [ -f "{config.fasta_fai}" ] || die "reference FASTA index not found: {config.fasta_fai} (set [config] fasta_fai or pass --arg fasta_fai=...)"
-ln -sf "{config.fasta_fai}" "$SCRATCH/ref/reference.fasta.fai"
+ln -sf "$(abspath "{config.fasta_fai}")" "$SCRATCH/ref/reference.fasta.fai"
 REF_FAI="$SCRATCH/ref/reference.fasta.fai"
 [ -f "{config.dict}" ] || die "reference sequence dictionary not found: {config.dict} (set [config] dict or pass --arg dict=...)"
-ln -sf "{config.dict}" "$SCRATCH/ref/reference.dict"
+ln -sf "$(abspath "{config.dict}")" "$SCRATCH/ref/reference.dict"
 mkdir -p {config.out_dir}/variant_calling/freebayes/{sample}
 freebayes -f "$REF" --min-alternate-fraction 0.1 --min-mapping-quality 1 {input[0]} > {sample}.vcf
 bgzip {sample}.vcf
@@ -1547,6 +1581,7 @@ trap 'rm -rf "$SCRATCH"' EXIT
 export TMPDIR="$SCRATCH/tmp"
 mkdir -p "$SCRATCH/tmp" "$SCRATCH/ref" "$SCRATCH/res"
 die() { echo "ERROR: $*" >&2; exit 1; }
+abspath() { case "$1" in /*) printf '%s' "$1" ;; *) printf '%s/%s' "$PWD" "$1" ;; esac; }
 mkdir -p {config.out_dir}/variant_calling/freebayes/{sample}
 bcftools sort --output {sample}.freebayes.vcf.gz --temp-dir "$SCRATCH/tmp" --output-type z {input[0]}
 mv {sample}.freebayes.vcf.gz {config.out_dir}/variant_calling/freebayes/{sample}/
@@ -1640,14 +1675,15 @@ trap 'rm -rf "$SCRATCH"' EXIT
 export TMPDIR="$SCRATCH/tmp"
 mkdir -p "$SCRATCH/tmp" "$SCRATCH/ref" "$SCRATCH/res"
 die() { echo "ERROR: $*" >&2; exit 1; }
+abspath() { case "$1" in /*) printf '%s' "$1" ;; *) printf '%s/%s' "$PWD" "$1" ;; esac; }
 [ -f "{config.fasta}" ] || die "reference FASTA not found: {config.fasta} (set [config] fasta or pass --arg fasta=...)"
-ln -sf "{config.fasta}" "$SCRATCH/ref/reference.fasta"
+ln -sf "$(abspath "{config.fasta}")" "$SCRATCH/ref/reference.fasta"
 REF="$SCRATCH/ref/reference.fasta"
 [ -f "{config.fasta_fai}" ] || die "reference FASTA index not found: {config.fasta_fai} (set [config] fasta_fai or pass --arg fasta_fai=...)"
-ln -sf "{config.fasta_fai}" "$SCRATCH/ref/reference.fasta.fai"
+ln -sf "$(abspath "{config.fasta_fai}")" "$SCRATCH/ref/reference.fasta.fai"
 REF_FAI="$SCRATCH/ref/reference.fasta.fai"
 [ -f "{config.dict}" ] || die "reference sequence dictionary not found: {config.dict} (set [config] dict or pass --arg dict=...)"
-ln -sf "{config.dict}" "$SCRATCH/ref/reference.dict"
+ln -sf "$(abspath "{config.dict}")" "$SCRATCH/ref/reference.dict"
 mkdir -p {config.out_dir}/variant_calling/strelka/{sample}
 configureStrelkaGermlineWorkflow.py --bam {input[0]} --referenceFasta "$REF" --runDir "$SCRATCH/strelka"
 sed -i s/"isEmail = isLocalSmtp()"/"isEmail = False"/g "$SCRATCH/strelka/runWorkflow.py"
@@ -1686,14 +1722,15 @@ trap 'rm -rf "$SCRATCH"' EXIT
 export TMPDIR="$SCRATCH/tmp"
 mkdir -p "$SCRATCH/tmp" "$SCRATCH/ref" "$SCRATCH/res"
 die() { echo "ERROR: $*" >&2; exit 1; }
+abspath() { case "$1" in /*) printf '%s' "$1" ;; *) printf '%s/%s' "$PWD" "$1" ;; esac; }
 [ -f "{config.fasta}" ] || die "reference FASTA not found: {config.fasta} (set [config] fasta or pass --arg fasta=...)"
-ln -sf "{config.fasta}" "$SCRATCH/ref/reference.fasta"
+ln -sf "$(abspath "{config.fasta}")" "$SCRATCH/ref/reference.fasta"
 REF="$SCRATCH/ref/reference.fasta"
 [ -f "{config.fasta_fai}" ] || die "reference FASTA index not found: {config.fasta_fai} (set [config] fasta_fai or pass --arg fasta_fai=...)"
-ln -sf "{config.fasta_fai}" "$SCRATCH/ref/reference.fasta.fai"
+ln -sf "$(abspath "{config.fasta_fai}")" "$SCRATCH/ref/reference.fasta.fai"
 REF_FAI="$SCRATCH/ref/reference.fasta.fai"
 [ -f "{config.dict}" ] || die "reference sequence dictionary not found: {config.dict} (set [config] dict or pass --arg dict=...)"
-ln -sf "{config.dict}" "$SCRATCH/ref/reference.dict"
+ln -sf "$(abspath "{config.dict}")" "$SCRATCH/ref/reference.dict"
 mkdir -p {config.out_dir}/variant_calling/manta/{sample}
 configManta.py --bam {input[0]} --reference "$REF" --runDir "$SCRATCH/manta"
 python "$SCRATCH/manta/runWorkflow.py" -m local -j {effective_threads}
@@ -1728,14 +1765,15 @@ trap 'rm -rf "$SCRATCH"' EXIT
 export TMPDIR="$SCRATCH/tmp"
 mkdir -p "$SCRATCH/tmp" "$SCRATCH/ref" "$SCRATCH/res"
 die() { echo "ERROR: $*" >&2; exit 1; }
+abspath() { case "$1" in /*) printf '%s' "$1" ;; *) printf '%s/%s' "$PWD" "$1" ;; esac; }
 [ -f "{config.fasta}" ] || die "reference FASTA not found: {config.fasta} (set [config] fasta or pass --arg fasta=...)"
-ln -sf "{config.fasta}" "$SCRATCH/ref/reference.fasta"
+ln -sf "$(abspath "{config.fasta}")" "$SCRATCH/ref/reference.fasta"
 REF="$SCRATCH/ref/reference.fasta"
 [ -f "{config.fasta_fai}" ] || die "reference FASTA index not found: {config.fasta_fai} (set [config] fasta_fai or pass --arg fasta_fai=...)"
-ln -sf "{config.fasta_fai}" "$SCRATCH/ref/reference.fasta.fai"
+ln -sf "$(abspath "{config.fasta_fai}")" "$SCRATCH/ref/reference.fasta.fai"
 REF_FAI="$SCRATCH/ref/reference.fasta.fai"
 [ -f "{config.dict}" ] || die "reference sequence dictionary not found: {config.dict} (set [config] dict or pass --arg dict=...)"
-ln -sf "{config.dict}" "$SCRATCH/ref/reference.dict"
+ln -sf "$(abspath "{config.dict}")" "$SCRATCH/ref/reference.dict"
 mkdir -p {config.out_dir}/variant_calling/bcftools/{sample}
 echo "{sample}" > "$SCRATCH/sample_name.list"
 bcftools mpileup --fasta-ref "$REF" {input[0]} | bcftools call --output-type v --multiallelic-caller | bcftools reheader --samples "$SCRATCH/sample_name.list" | bcftools view --output-file {sample}.bcftools.vcf.gz --output-type z -i 'count(GT=="RR")==0'
@@ -1778,14 +1816,15 @@ trap 'rm -rf "$SCRATCH"' EXIT
 export TMPDIR="$SCRATCH/tmp"
 mkdir -p "$SCRATCH/tmp" "$SCRATCH/ref" "$SCRATCH/res"
 die() { echo "ERROR: $*" >&2; exit 1; }
+abspath() { case "$1" in /*) printf '%s' "$1" ;; *) printf '%s/%s' "$PWD" "$1" ;; esac; }
 [ -f "{config.fasta}" ] || die "reference FASTA not found: {config.fasta} (set [config] fasta or pass --arg fasta=...)"
-ln -sf "{config.fasta}" "$SCRATCH/ref/reference.fasta"
+ln -sf "$(abspath "{config.fasta}")" "$SCRATCH/ref/reference.fasta"
 REF="$SCRATCH/ref/reference.fasta"
 [ -f "{config.fasta_fai}" ] || die "reference FASTA index not found: {config.fasta_fai} (set [config] fasta_fai or pass --arg fasta_fai=...)"
-ln -sf "{config.fasta_fai}" "$SCRATCH/ref/reference.fasta.fai"
+ln -sf "$(abspath "{config.fasta_fai}")" "$SCRATCH/ref/reference.fasta.fai"
 REF_FAI="$SCRATCH/ref/reference.fasta.fai"
 [ -f "{config.dict}" ] || die "reference sequence dictionary not found: {config.dict} (set [config] dict or pass --arg dict=...)"
-ln -sf "{config.dict}" "$SCRATCH/ref/reference.dict"
+ln -sf "$(abspath "{config.dict}")" "$SCRATCH/ref/reference.dict"
 mkdir -p {config.out_dir}/variant_calling/bcftoolssomatic/{experiment}_vs_{control}
 echo "{experiment}" > "$SCRATCH/sample_name.list"
 bcftools mpileup --fasta-ref "$REF" {input[0]} | bcftools call --output-type v --multiallelic-caller | bcftools reheader --samples "$SCRATCH/sample_name.list" | bcftools view --output-file {experiment}_vs_{control}.bcftools.vcf.gz --output-type z -i 'count(GT=="RR")==0'
@@ -1819,14 +1858,15 @@ trap 'rm -rf "$SCRATCH"' EXIT
 export TMPDIR="$SCRATCH/tmp"
 mkdir -p "$SCRATCH/tmp" "$SCRATCH/ref" "$SCRATCH/res"
 die() { echo "ERROR: $*" >&2; exit 1; }
+abspath() { case "$1" in /*) printf '%s' "$1" ;; *) printf '%s/%s' "$PWD" "$1" ;; esac; }
 [ -f "{config.fasta}" ] || die "reference FASTA not found: {config.fasta} (set [config] fasta or pass --arg fasta=...)"
-ln -sf "{config.fasta}" "$SCRATCH/ref/reference.fasta"
+ln -sf "$(abspath "{config.fasta}")" "$SCRATCH/ref/reference.fasta"
 REF="$SCRATCH/ref/reference.fasta"
 [ -f "{config.fasta_fai}" ] || die "reference FASTA index not found: {config.fasta_fai} (set [config] fasta_fai or pass --arg fasta_fai=...)"
-ln -sf "{config.fasta_fai}" "$SCRATCH/ref/reference.fasta.fai"
+ln -sf "$(abspath "{config.fasta_fai}")" "$SCRATCH/ref/reference.fasta.fai"
 REF_FAI="$SCRATCH/ref/reference.fasta.fai"
 [ -f "{config.dict}" ] || die "reference sequence dictionary not found: {config.dict} (set [config] dict or pass --arg dict=...)"
-ln -sf "{config.dict}" "$SCRATCH/ref/reference.dict"
+ln -sf "$(abspath "{config.dict}")" "$SCRATCH/ref/reference.dict"
 mkdir -p {config.out_dir}/variant_calling/bcftoolssomatic/{experiment}
 echo "{experiment}" > "$SCRATCH/sample_name.list"
 bcftools mpileup --fasta-ref "$REF" {input[0]} | bcftools call --output-type v --multiallelic-caller | bcftools reheader --samples "$SCRATCH/sample_name.list" | bcftools view --output-file {experiment}.bcftools.vcf.gz --output-type z -i 'count(GT=="RR")==0'
@@ -1861,14 +1901,15 @@ trap 'rm -rf "$SCRATCH"' EXIT
 export TMPDIR="$SCRATCH/tmp"
 mkdir -p "$SCRATCH/tmp" "$SCRATCH/ref" "$SCRATCH/res"
 die() { echo "ERROR: $*" >&2; exit 1; }
+abspath() { case "$1" in /*) printf '%s' "$1" ;; *) printf '%s/%s' "$PWD" "$1" ;; esac; }
 [ -f "{config.fasta}" ] || die "reference FASTA not found: {config.fasta} (set [config] fasta or pass --arg fasta=...)"
-ln -sf "{config.fasta}" "$SCRATCH/ref/reference.fasta"
+ln -sf "$(abspath "{config.fasta}")" "$SCRATCH/ref/reference.fasta"
 REF="$SCRATCH/ref/reference.fasta"
 [ -f "{config.fasta_fai}" ] || die "reference FASTA index not found: {config.fasta_fai} (set [config] fasta_fai or pass --arg fasta_fai=...)"
-ln -sf "{config.fasta_fai}" "$SCRATCH/ref/reference.fasta.fai"
+ln -sf "$(abspath "{config.fasta_fai}")" "$SCRATCH/ref/reference.fasta.fai"
 REF_FAI="$SCRATCH/ref/reference.fasta.fai"
 [ -f "{config.dict}" ] || die "reference sequence dictionary not found: {config.dict} (set [config] dict or pass --arg dict=...)"
-ln -sf "{config.dict}" "$SCRATCH/ref/reference.dict"
+ln -sf "$(abspath "{config.dict}")" "$SCRATCH/ref/reference.dict"
 mkdir -p {config.out_dir}/variant_calling/tiddit/{sample}
 tiddit --sv --skip_assembly --threads {effective_threads} --bam {input[0]} --ref "$REF" -o {sample}.tiddit
 mv {sample}.tiddit.vcf {sample}.tiddit.ploidies.tab {config.out_dir}/variant_calling/tiddit/{sample}/
@@ -1935,14 +1976,15 @@ trap 'rm -rf "$SCRATCH"' EXIT
 export TMPDIR="$SCRATCH/tmp"
 mkdir -p "$SCRATCH/tmp" "$SCRATCH/ref" "$SCRATCH/res"
 die() { echo "ERROR: $*" >&2; exit 1; }
+abspath() { case "$1" in /*) printf '%s' "$1" ;; *) printf '%s/%s' "$PWD" "$1" ;; esac; }
 [ -f "{config.fasta}" ] || die "reference FASTA not found: {config.fasta} (set [config] fasta or pass --arg fasta=...)"
-ln -sf "{config.fasta}" "$SCRATCH/ref/reference.fasta"
+ln -sf "$(abspath "{config.fasta}")" "$SCRATCH/ref/reference.fasta"
 REF="$SCRATCH/ref/reference.fasta"
 [ -f "{config.fasta_fai}" ] || die "reference FASTA index not found: {config.fasta_fai} (set [config] fasta_fai or pass --arg fasta_fai=...)"
-ln -sf "{config.fasta_fai}" "$SCRATCH/ref/reference.fasta.fai"
+ln -sf "$(abspath "{config.fasta_fai}")" "$SCRATCH/ref/reference.fasta.fai"
 REF_FAI="$SCRATCH/ref/reference.fasta.fai"
 [ -f "{config.dict}" ] || die "reference sequence dictionary not found: {config.dict} (set [config] dict or pass --arg dict=...)"
-ln -sf "{config.dict}" "$SCRATCH/ref/reference.dict"
+ln -sf "$(abspath "{config.dict}")" "$SCRATCH/ref/reference.dict"
 mkdir -p {config.out_dir}/variant_calling/tiddit/{experiment}_vs_{control}
 tiddit --sv --threads {effective_threads} --bam {input[1]} --ref "$REF" -o {experiment}_vs_{control}.tiddit.normal
 tiddit --sv --threads {effective_threads} --bam {input[0]} --ref "$REF" -o {experiment}_vs_{control}.tiddit.tumor
@@ -2009,14 +2051,15 @@ trap 'rm -rf "$SCRATCH"' EXIT
 export TMPDIR="$SCRATCH/tmp"
 mkdir -p "$SCRATCH/tmp" "$SCRATCH/ref" "$SCRATCH/res"
 die() { echo "ERROR: $*" >&2; exit 1; }
+abspath() { case "$1" in /*) printf '%s' "$1" ;; *) printf '%s/%s' "$PWD" "$1" ;; esac; }
 [ -f "{config.fasta}" ] || die "reference FASTA not found: {config.fasta} (set [config] fasta or pass --arg fasta=...)"
-ln -sf "{config.fasta}" "$SCRATCH/ref/reference.fasta"
+ln -sf "$(abspath "{config.fasta}")" "$SCRATCH/ref/reference.fasta"
 REF="$SCRATCH/ref/reference.fasta"
 [ -f "{config.fasta_fai}" ] || die "reference FASTA index not found: {config.fasta_fai} (set [config] fasta_fai or pass --arg fasta_fai=...)"
-ln -sf "{config.fasta_fai}" "$SCRATCH/ref/reference.fasta.fai"
+ln -sf "$(abspath "{config.fasta_fai}")" "$SCRATCH/ref/reference.fasta.fai"
 REF_FAI="$SCRATCH/ref/reference.fasta.fai"
 [ -f "{config.dict}" ] || die "reference sequence dictionary not found: {config.dict} (set [config] dict or pass --arg dict=...)"
-ln -sf "{config.dict}" "$SCRATCH/ref/reference.dict"
+ln -sf "$(abspath "{config.dict}")" "$SCRATCH/ref/reference.dict"
 mkdir -p {config.out_dir}/variant_calling/indexcov/reindex/{sample}
 samtools view --header-only --threads 1 -O BAM -o {sample}.reindex.bam --reference "$REF" {input[0]}
 samtools view --uncompressed --write-index --threads 1 -O BAM -o /dev/null##idx##{sample}.reindex.bam.bai --reference "$REF" -F 3844 -q 30 {input[0]}
@@ -2047,8 +2090,9 @@ trap 'rm -rf "$SCRATCH"' EXIT
 export TMPDIR="$SCRATCH/tmp"
 mkdir -p "$SCRATCH/tmp" "$SCRATCH/ref" "$SCRATCH/res"
 die() { echo "ERROR: $*" >&2; exit 1; }
+abspath() { case "$1" in /*) printf '%s' "$1" ;; *) printf '%s/%s' "$PWD" "$1" ;; esac; }
 [ -f "{config.fasta_fai}" ] || die "reference FASTA index not found: {config.fasta_fai} (set [config] fasta_fai or pass --arg fasta_fai=...)"
-ln -sf "{config.fasta_fai}" "$SCRATCH/ref/reference.fasta.fai"
+ln -sf "$(abspath "{config.fasta_fai}")" "$SCRATCH/ref/reference.fasta.fai"
 REF_FAI="$SCRATCH/ref/reference.fasta.fai"
 REPO="$PWD"
 OUT="{config.out_dir}"; case "$OUT" in /*) ;; *) OUT="$REPO/$OUT" ;; esac
@@ -2104,14 +2148,15 @@ trap 'rm -rf "$SCRATCH"' EXIT
 export TMPDIR="$SCRATCH/tmp"
 mkdir -p "$SCRATCH/tmp" "$SCRATCH/ref" "$SCRATCH/res"
 die() { echo "ERROR: $*" >&2; exit 1; }
+abspath() { case "$1" in /*) printf '%s' "$1" ;; *) printf '%s/%s' "$PWD" "$1" ;; esac; }
 [ -f "{config.fasta}" ] || die "reference FASTA not found: {config.fasta} (set [config] fasta or pass --arg fasta=...)"
-ln -sf "{config.fasta}" "$SCRATCH/ref/reference.fasta"
+ln -sf "$(abspath "{config.fasta}")" "$SCRATCH/ref/reference.fasta"
 REF="$SCRATCH/ref/reference.fasta"
 [ -f "{config.fasta_fai}" ] || die "reference FASTA index not found: {config.fasta_fai} (set [config] fasta_fai or pass --arg fasta_fai=...)"
-ln -sf "{config.fasta_fai}" "$SCRATCH/ref/reference.fasta.fai"
+ln -sf "$(abspath "{config.fasta_fai}")" "$SCRATCH/ref/reference.fasta.fai"
 REF_FAI="$SCRATCH/ref/reference.fasta.fai"
 [ -f "{config.dict}" ] || die "reference sequence dictionary not found: {config.dict} (set [config] dict or pass --arg dict=...)"
-ln -sf "{config.dict}" "$SCRATCH/ref/reference.dict"
+ln -sf "$(abspath "{config.dict}")" "$SCRATCH/ref/reference.dict"
 mkdir -p {config.out_dir}/variant_calling/mutect2/{experiment}_vs_{control}
 gatk --java-options "-Xmx{effective_memory_mb}m -XX:-UsePerfData" Mutect2 -R "$REF" -I {input[0]} -I {input[1]} -normal {control} -O {experiment}_vs_{control}.mutect2.vcf.gz --f1r2-tar-gz {experiment}_vs_{control}.mutect2.baf.tar.gz --stats {experiment}_vs_{control}.mutect2.stats --tmp-dir "$SCRATCH/tmp"
 ls {experiment}_vs_{control}.mutect2.baf.tar.gz >/dev/null 2>&1 && mv {experiment}_vs_{control}.mutect2.baf.tar.gz {config.out_dir}/variant_calling/mutect2/{experiment}_vs_{control}/ || true
@@ -2145,14 +2190,15 @@ trap 'rm -rf "$SCRATCH"' EXIT
 export TMPDIR="$SCRATCH/tmp"
 mkdir -p "$SCRATCH/tmp" "$SCRATCH/ref" "$SCRATCH/res"
 die() { echo "ERROR: $*" >&2; exit 1; }
+abspath() { case "$1" in /*) printf '%s' "$1" ;; *) printf '%s/%s' "$PWD" "$1" ;; esac; }
 [ -f "{config.fasta}" ] || die "reference FASTA not found: {config.fasta} (set [config] fasta or pass --arg fasta=...)"
-ln -sf "{config.fasta}" "$SCRATCH/ref/reference.fasta"
+ln -sf "$(abspath "{config.fasta}")" "$SCRATCH/ref/reference.fasta"
 REF="$SCRATCH/ref/reference.fasta"
 [ -f "{config.fasta_fai}" ] || die "reference FASTA index not found: {config.fasta_fai} (set [config] fasta_fai or pass --arg fasta_fai=...)"
-ln -sf "{config.fasta_fai}" "$SCRATCH/ref/reference.fasta.fai"
+ln -sf "$(abspath "{config.fasta_fai}")" "$SCRATCH/ref/reference.fasta.fai"
 REF_FAI="$SCRATCH/ref/reference.fasta.fai"
 [ -f "{config.dict}" ] || die "reference sequence dictionary not found: {config.dict} (set [config] dict or pass --arg dict=...)"
-ln -sf "{config.dict}" "$SCRATCH/ref/reference.dict"
+ln -sf "$(abspath "{config.dict}")" "$SCRATCH/ref/reference.dict"
 mkdir -p {config.out_dir}/variant_calling/mutect2/{experiment}
 gatk --java-options "-Xmx{effective_memory_mb}m -XX:-UsePerfData" Mutect2 -R "$REF" -I {input[0]} -O {experiment}.mutect2.vcf.gz --stats {experiment}.mutect2.stats --tmp-dir "$SCRATCH/tmp"
 mv {experiment}.mutect2.vcf.gz {experiment}.mutect2.vcf.gz.tbi {experiment}.mutect2.stats {config.out_dir}/variant_calling/mutect2/{experiment}/
@@ -2193,14 +2239,15 @@ trap 'rm -rf "$SCRATCH"' EXIT
 export TMPDIR="$SCRATCH/tmp"
 mkdir -p "$SCRATCH/tmp" "$SCRATCH/ref" "$SCRATCH/res"
 die() { echo "ERROR: $*" >&2; exit 1; }
+abspath() { case "$1" in /*) printf '%s' "$1" ;; *) printf '%s/%s' "$PWD" "$1" ;; esac; }
 [ -f "{config.fasta}" ] || die "reference FASTA not found: {config.fasta} (set [config] fasta or pass --arg fasta=...)"
-ln -sf "{config.fasta}" "$SCRATCH/ref/reference.fasta"
+ln -sf "$(abspath "{config.fasta}")" "$SCRATCH/ref/reference.fasta"
 REF="$SCRATCH/ref/reference.fasta"
 [ -f "{config.fasta_fai}" ] || die "reference FASTA index not found: {config.fasta_fai} (set [config] fasta_fai or pass --arg fasta_fai=...)"
-ln -sf "{config.fasta_fai}" "$SCRATCH/ref/reference.fasta.fai"
+ln -sf "$(abspath "{config.fasta_fai}")" "$SCRATCH/ref/reference.fasta.fai"
 REF_FAI="$SCRATCH/ref/reference.fasta.fai"
 [ -f "{config.dict}" ] || die "reference sequence dictionary not found: {config.dict} (set [config] dict or pass --arg dict=...)"
-ln -sf "{config.dict}" "$SCRATCH/ref/reference.dict"
+ln -sf "$(abspath "{config.dict}")" "$SCRATCH/ref/reference.dict"
 mkdir -p {config.out_dir}/variant_calling/mutect2/{experiment}_vs_{control}
 cp -L {input[2]} "$SCRATCH/alleles.vcf.gz"
 tabix -p vcf -f "$SCRATCH/alleles.vcf.gz"
@@ -2239,14 +2286,15 @@ trap 'rm -rf "$SCRATCH"' EXIT
 export TMPDIR="$SCRATCH/tmp"
 mkdir -p "$SCRATCH/tmp" "$SCRATCH/ref" "$SCRATCH/res"
 die() { echo "ERROR: $*" >&2; exit 1; }
+abspath() { case "$1" in /*) printf '%s' "$1" ;; *) printf '%s/%s' "$PWD" "$1" ;; esac; }
 [ -f "{config.fasta}" ] || die "reference FASTA not found: {config.fasta} (set [config] fasta or pass --arg fasta=...)"
-ln -sf "{config.fasta}" "$SCRATCH/ref/reference.fasta"
+ln -sf "$(abspath "{config.fasta}")" "$SCRATCH/ref/reference.fasta"
 REF="$SCRATCH/ref/reference.fasta"
 [ -f "{config.fasta_fai}" ] || die "reference FASTA index not found: {config.fasta_fai} (set [config] fasta_fai or pass --arg fasta_fai=...)"
-ln -sf "{config.fasta_fai}" "$SCRATCH/ref/reference.fasta.fai"
+ln -sf "$(abspath "{config.fasta_fai}")" "$SCRATCH/ref/reference.fasta.fai"
 REF_FAI="$SCRATCH/ref/reference.fasta.fai"
 [ -f "{config.dict}" ] || die "reference sequence dictionary not found: {config.dict} (set [config] dict or pass --arg dict=...)"
-ln -sf "{config.dict}" "$SCRATCH/ref/reference.dict"
+ln -sf "$(abspath "{config.dict}")" "$SCRATCH/ref/reference.dict"
 mkdir -p {config.out_dir}/variant_calling/mutect2/{experiment}
 cp -L {input[1]} "$SCRATCH/alleles.vcf.gz"
 tabix -p vcf -f "$SCRATCH/alleles.vcf.gz"
@@ -2282,14 +2330,15 @@ trap 'rm -rf "$SCRATCH"' EXIT
 export TMPDIR="$SCRATCH/tmp"
 mkdir -p "$SCRATCH/tmp" "$SCRATCH/ref" "$SCRATCH/res"
 die() { echo "ERROR: $*" >&2; exit 1; }
+abspath() { case "$1" in /*) printf '%s' "$1" ;; *) printf '%s/%s' "$PWD" "$1" ;; esac; }
 [ -f "{config.fasta}" ] || die "reference FASTA not found: {config.fasta} (set [config] fasta or pass --arg fasta=...)"
-ln -sf "{config.fasta}" "$SCRATCH/ref/reference.fasta"
+ln -sf "$(abspath "{config.fasta}")" "$SCRATCH/ref/reference.fasta"
 REF="$SCRATCH/ref/reference.fasta"
 [ -f "{config.fasta_fai}" ] || die "reference FASTA index not found: {config.fasta_fai} (set [config] fasta_fai or pass --arg fasta_fai=...)"
-ln -sf "{config.fasta_fai}" "$SCRATCH/ref/reference.fasta.fai"
+ln -sf "$(abspath "{config.fasta_fai}")" "$SCRATCH/ref/reference.fasta.fai"
 REF_FAI="$SCRATCH/ref/reference.fasta.fai"
 [ -f "{config.dict}" ] || die "reference sequence dictionary not found: {config.dict} (set [config] dict or pass --arg dict=...)"
-ln -sf "{config.dict}" "$SCRATCH/ref/reference.dict"
+ln -sf "$(abspath "{config.dict}")" "$SCRATCH/ref/reference.dict"
 mkdir -p intermediates/variant_calling/mutect2/{experiment}_vs_{control}
 gatk --java-options "-Xmx{effective_memory_mb}m -XX:-UsePerfData" GetPileupSummaries -I {input[0]} -R "$REF" -O {experiment}.pileups.table --tmp-dir "$SCRATCH/tmp"
 gatk --java-options "-Xmx{effective_memory_mb}m -XX:-UsePerfData" GetPileupSummaries -I {input[1]} -R "$REF" -O {control}.pileups.table --tmp-dir "$SCRATCH/tmp"
@@ -2354,14 +2403,15 @@ trap 'rm -rf "$SCRATCH"' EXIT
 export TMPDIR="$SCRATCH/tmp"
 mkdir -p "$SCRATCH/tmp" "$SCRATCH/ref" "$SCRATCH/res"
 die() { echo "ERROR: $*" >&2; exit 1; }
+abspath() { case "$1" in /*) printf '%s' "$1" ;; *) printf '%s/%s' "$PWD" "$1" ;; esac; }
 [ -f "{config.fasta}" ] || die "reference FASTA not found: {config.fasta} (set [config] fasta or pass --arg fasta=...)"
-ln -sf "{config.fasta}" "$SCRATCH/ref/reference.fasta"
+ln -sf "$(abspath "{config.fasta}")" "$SCRATCH/ref/reference.fasta"
 REF="$SCRATCH/ref/reference.fasta"
 [ -f "{config.fasta_fai}" ] || die "reference FASTA index not found: {config.fasta_fai} (set [config] fasta_fai or pass --arg fasta_fai=...)"
-ln -sf "{config.fasta_fai}" "$SCRATCH/ref/reference.fasta.fai"
+ln -sf "$(abspath "{config.fasta_fai}")" "$SCRATCH/ref/reference.fasta.fai"
 REF_FAI="$SCRATCH/ref/reference.fasta.fai"
 [ -f "{config.dict}" ] || die "reference sequence dictionary not found: {config.dict} (set [config] dict or pass --arg dict=...)"
-ln -sf "{config.dict}" "$SCRATCH/ref/reference.dict"
+ln -sf "$(abspath "{config.dict}")" "$SCRATCH/ref/reference.dict"
 mkdir -p {config.out_dir}/variant_calling/mutect2/{experiment}_vs_{control}
 CONTAM="intermediates/variant_calling/mutect2/{experiment}_vs_{control}/{experiment}_vs_{control}.contamination.table"
 if [ -f "$CONTAM" ]; then
@@ -2403,14 +2453,15 @@ trap 'rm -rf "$SCRATCH"' EXIT
 export TMPDIR="$SCRATCH/tmp"
 mkdir -p "$SCRATCH/tmp" "$SCRATCH/ref" "$SCRATCH/res"
 die() { echo "ERROR: $*" >&2; exit 1; }
+abspath() { case "$1" in /*) printf '%s' "$1" ;; *) printf '%s/%s' "$PWD" "$1" ;; esac; }
 [ -f "{config.fasta}" ] || die "reference FASTA not found: {config.fasta} (set [config] fasta or pass --arg fasta=...)"
-ln -sf "{config.fasta}" "$SCRATCH/ref/reference.fasta"
+ln -sf "$(abspath "{config.fasta}")" "$SCRATCH/ref/reference.fasta"
 REF="$SCRATCH/ref/reference.fasta"
 [ -f "{config.fasta_fai}" ] || die "reference FASTA index not found: {config.fasta_fai} (set [config] fasta_fai or pass --arg fasta_fai=...)"
-ln -sf "{config.fasta_fai}" "$SCRATCH/ref/reference.fasta.fai"
+ln -sf "$(abspath "{config.fasta_fai}")" "$SCRATCH/ref/reference.fasta.fai"
 REF_FAI="$SCRATCH/ref/reference.fasta.fai"
 [ -f "{config.dict}" ] || die "reference sequence dictionary not found: {config.dict} (set [config] dict or pass --arg dict=...)"
-ln -sf "{config.dict}" "$SCRATCH/ref/reference.dict"
+ln -sf "$(abspath "{config.dict}")" "$SCRATCH/ref/reference.dict"
 mkdir -p {config.out_dir}/variant_calling/mutect2/{experiment}
 gatk --java-options "-Xmx{effective_memory_mb}m -XX:-UsePerfData" FilterMutectCalls -R "$REF" -V {input[0]} --stats {input[2]} -O {experiment}.mutect2.filtered.vcf.gz --tmp-dir "$SCRATCH/tmp"
 mv {experiment}.mutect2.filtered.vcf.gz {experiment}.mutect2.filtered.vcf.gz.tbi {experiment}.mutect2.filtered.stats {config.out_dir}/variant_calling/mutect2/{experiment}/
@@ -2447,14 +2498,15 @@ trap 'rm -rf "$SCRATCH"' EXIT
 export TMPDIR="$SCRATCH/tmp"
 mkdir -p "$SCRATCH/tmp" "$SCRATCH/ref" "$SCRATCH/res"
 die() { echo "ERROR: $*" >&2; exit 1; }
+abspath() { case "$1" in /*) printf '%s' "$1" ;; *) printf '%s/%s' "$PWD" "$1" ;; esac; }
 [ -f "{config.fasta}" ] || die "reference FASTA not found: {config.fasta} (set [config] fasta or pass --arg fasta=...)"
-ln -sf "{config.fasta}" "$SCRATCH/ref/reference.fasta"
+ln -sf "$(abspath "{config.fasta}")" "$SCRATCH/ref/reference.fasta"
 REF="$SCRATCH/ref/reference.fasta"
 [ -f "{config.fasta_fai}" ] || die "reference FASTA index not found: {config.fasta_fai} (set [config] fasta_fai or pass --arg fasta_fai=...)"
-ln -sf "{config.fasta_fai}" "$SCRATCH/ref/reference.fasta.fai"
+ln -sf "$(abspath "{config.fasta_fai}")" "$SCRATCH/ref/reference.fasta.fai"
 REF_FAI="$SCRATCH/ref/reference.fasta.fai"
 [ -f "{config.dict}" ] || die "reference sequence dictionary not found: {config.dict} (set [config] dict or pass --arg dict=...)"
-ln -sf "{config.dict}" "$SCRATCH/ref/reference.dict"
+ln -sf "$(abspath "{config.dict}")" "$SCRATCH/ref/reference.dict"
 mkdir -p {config.out_dir}/variant_calling/strelkasomatic/{experiment}_vs_{control}
 configureStrelkaSomaticWorkflow.py --normalBam {input[1]} --tumorBam {input[0]} --referenceFasta "$REF" --runDir "$SCRATCH/strelka_somatic"
 sed -i s/"isEmail = isLocalSmtp()"/"isEmail = False"/g "$SCRATCH/strelka_somatic/runWorkflow.py"
@@ -2503,14 +2555,15 @@ trap 'rm -rf "$SCRATCH"' EXIT
 export TMPDIR="$SCRATCH/tmp"
 mkdir -p "$SCRATCH/tmp" "$SCRATCH/ref" "$SCRATCH/res"
 die() { echo "ERROR: $*" >&2; exit 1; }
+abspath() { case "$1" in /*) printf '%s' "$1" ;; *) printf '%s/%s' "$PWD" "$1" ;; esac; }
 [ -f "{config.fasta}" ] || die "reference FASTA not found: {config.fasta} (set [config] fasta or pass --arg fasta=...)"
-ln -sf "{config.fasta}" "$SCRATCH/ref/reference.fasta"
+ln -sf "$(abspath "{config.fasta}")" "$SCRATCH/ref/reference.fasta"
 REF="$SCRATCH/ref/reference.fasta"
 [ -f "{config.fasta_fai}" ] || die "reference FASTA index not found: {config.fasta_fai} (set [config] fasta_fai or pass --arg fasta_fai=...)"
-ln -sf "{config.fasta_fai}" "$SCRATCH/ref/reference.fasta.fai"
+ln -sf "$(abspath "{config.fasta_fai}")" "$SCRATCH/ref/reference.fasta.fai"
 REF_FAI="$SCRATCH/ref/reference.fasta.fai"
 [ -f "{config.dict}" ] || die "reference sequence dictionary not found: {config.dict} (set [config] dict or pass --arg dict=...)"
-ln -sf "{config.dict}" "$SCRATCH/ref/reference.dict"
+ln -sf "$(abspath "{config.dict}")" "$SCRATCH/ref/reference.dict"
 mkdir -p {config.out_dir}/variant_calling/muse/{experiment}_vs_{control}
 MuSE call "$( [ "{config.wes}" = "true" ] && echo -E || echo -G )" -f "$REF" -O {experiment}_vs_{control} -n {effective_threads} {input[0]} {input[1]}
 mv {experiment}_vs_{control}.MuSE.txt {config.out_dir}/variant_calling/muse/{experiment}_vs_{control}/
@@ -2544,9 +2597,10 @@ trap 'rm -rf "$SCRATCH"' EXIT
 export TMPDIR="$SCRATCH/tmp"
 mkdir -p "$SCRATCH/tmp" "$SCRATCH/ref" "$SCRATCH/res"
 die() { echo "ERROR: $*" >&2; exit 1; }
+abspath() { case "$1" in /*) printf '%s' "$1" ;; *) printf '%s/%s' "$PWD" "$1" ;; esac; }
 [ -f "{config.dbsnp}" ] || die "dbsnp VCF not found: {config.dbsnp} (set [config] dbsnp or pass --arg dbsnp=...)"
 [ -f "{config.dbsnp_tbi}" ] || die "dbsnp index not found: {config.dbsnp_tbi} (set [config] dbsnp_tbi or pass --arg dbsnp_tbi=...)"
-cp -L "{config.dbsnp}" "{config.dbsnp_tbi}" "$SCRATCH/res/"
+cp -L "$(abspath "{config.dbsnp}")" "$(abspath "{config.dbsnp_tbi}")" "$SCRATCH/res/"
 DBSNP="$SCRATCH/res/$(basename "{config.dbsnp}")"
 DBSNP_TBI="$SCRATCH/res/$(basename "{config.dbsnp_tbi}")"
 mkdir -p {config.out_dir}/variant_calling/muse/{experiment}_vs_{control}
@@ -2596,14 +2650,15 @@ trap 'rm -rf "$SCRATCH"' EXIT
 export TMPDIR="$SCRATCH/tmp"
 mkdir -p "$SCRATCH/tmp" "$SCRATCH/ref" "$SCRATCH/res"
 die() { echo "ERROR: $*" >&2; exit 1; }
+abspath() { case "$1" in /*) printf '%s' "$1" ;; *) printf '%s/%s' "$PWD" "$1" ;; esac; }
 [ -f "{config.fasta}" ] || die "reference FASTA not found: {config.fasta} (set [config] fasta or pass --arg fasta=...)"
-ln -sf "{config.fasta}" "$SCRATCH/ref/reference.fasta"
+ln -sf "$(abspath "{config.fasta}")" "$SCRATCH/ref/reference.fasta"
 REF="$SCRATCH/ref/reference.fasta"
 [ -f "{config.fasta_fai}" ] || die "reference FASTA index not found: {config.fasta_fai} (set [config] fasta_fai or pass --arg fasta_fai=...)"
-ln -sf "{config.fasta_fai}" "$SCRATCH/ref/reference.fasta.fai"
+ln -sf "$(abspath "{config.fasta_fai}")" "$SCRATCH/ref/reference.fasta.fai"
 REF_FAI="$SCRATCH/ref/reference.fasta.fai"
 [ -f "{config.dict}" ] || die "reference sequence dictionary not found: {config.dict} (set [config] dict or pass --arg dict=...)"
-ln -sf "{config.dict}" "$SCRATCH/ref/reference.dict"
+ln -sf "$(abspath "{config.dict}")" "$SCRATCH/ref/reference.dict"
 mkdir -p {config.out_dir}/variant_calling/lofreq/{sample}
 samtools view -T "$REF" --fai-reference "$REF_FAI" {input[0]} -@ {effective_threads} -o "$SCRATCH/converted.bam"
 samtools index "$SCRATCH/converted.bam"
@@ -2659,14 +2714,15 @@ trap 'rm -rf "$SCRATCH"' EXIT
 export TMPDIR="$SCRATCH/tmp"
 mkdir -p "$SCRATCH/tmp" "$SCRATCH/ref" "$SCRATCH/res"
 die() { echo "ERROR: $*" >&2; exit 1; }
+abspath() { case "$1" in /*) printf '%s' "$1" ;; *) printf '%s/%s' "$PWD" "$1" ;; esac; }
 [ -f "{config.fasta}" ] || die "reference FASTA not found: {config.fasta} (set [config] fasta or pass --arg fasta=...)"
-ln -sf "{config.fasta}" "$SCRATCH/ref/reference.fasta"
+ln -sf "$(abspath "{config.fasta}")" "$SCRATCH/ref/reference.fasta"
 REF="$SCRATCH/ref/reference.fasta"
 [ -f "{config.fasta_fai}" ] || die "reference FASTA index not found: {config.fasta_fai} (set [config] fasta_fai or pass --arg fasta_fai=...)"
-ln -sf "{config.fasta_fai}" "$SCRATCH/ref/reference.fasta.fai"
+ln -sf "$(abspath "{config.fasta_fai}")" "$SCRATCH/ref/reference.fasta.fai"
 REF_FAI="$SCRATCH/ref/reference.fasta.fai"
 [ -f "{config.dict}" ] || die "reference sequence dictionary not found: {config.dict} (set [config] dict or pass --arg dict=...)"
-ln -sf "{config.dict}" "$SCRATCH/ref/reference.dict"
+ln -sf "$(abspath "{config.dict}")" "$SCRATCH/ref/reference.dict"
 mkdir -p {config.out_dir}/variant_calling/varlociraptor/{sample}
 varlociraptor estimate alignment-properties "$REF" --bams {input[0]} > {sample}.alignment-properties.json
 varlociraptor preprocess variants "$REF" --alignment-properties {sample}.alignment-properties.json --bam {input[0]} --candidates {input[2]} --output {sample}.haplotypecaller.preprocess.bcf --atomic-candidate-variants
@@ -2708,14 +2764,15 @@ trap 'rm -rf "$SCRATCH"' EXIT
 export TMPDIR="$SCRATCH/tmp"
 mkdir -p "$SCRATCH/tmp" "$SCRATCH/ref" "$SCRATCH/res"
 die() { echo "ERROR: $*" >&2; exit 1; }
+abspath() { case "$1" in /*) printf '%s' "$1" ;; *) printf '%s/%s' "$PWD" "$1" ;; esac; }
 [ -f "{config.fasta}" ] || die "reference FASTA not found: {config.fasta} (set [config] fasta or pass --arg fasta=...)"
-ln -sf "{config.fasta}" "$SCRATCH/ref/reference.fasta"
+ln -sf "$(abspath "{config.fasta}")" "$SCRATCH/ref/reference.fasta"
 REF="$SCRATCH/ref/reference.fasta"
 [ -f "{config.fasta_fai}" ] || die "reference FASTA index not found: {config.fasta_fai} (set [config] fasta_fai or pass --arg fasta_fai=...)"
-ln -sf "{config.fasta_fai}" "$SCRATCH/ref/reference.fasta.fai"
+ln -sf "$(abspath "{config.fasta_fai}")" "$SCRATCH/ref/reference.fasta.fai"
 REF_FAI="$SCRATCH/ref/reference.fasta.fai"
 [ -f "{config.dict}" ] || die "reference sequence dictionary not found: {config.dict} (set [config] dict or pass --arg dict=...)"
-ln -sf "{config.dict}" "$SCRATCH/ref/reference.dict"
+ln -sf "$(abspath "{config.dict}")" "$SCRATCH/ref/reference.dict"
 mkdir -p {config.out_dir}/variant_calling/varlociraptor/{sample}
 varlociraptor estimate alignment-properties "$REF" --bams {input[0]} > {sample}.mutect2.alignment-properties.json
 varlociraptor preprocess variants "$REF" --alignment-properties {sample}.mutect2.alignment-properties.json --bam {input[0]} --candidates {input[2]} --output {sample}.mutect2.preprocess.bcf --atomic-candidate-variants
@@ -2791,14 +2848,15 @@ trap 'rm -rf "$SCRATCH"' EXIT
 export TMPDIR="$SCRATCH/tmp"
 mkdir -p "$SCRATCH/tmp" "$SCRATCH/ref" "$SCRATCH/res"
 die() { echo "ERROR: $*" >&2; exit 1; }
+abspath() { case "$1" in /*) printf '%s' "$1" ;; *) printf '%s/%s' "$PWD" "$1" ;; esac; }
 [ -f "{config.fasta}" ] || die "reference FASTA not found: {config.fasta} (set [config] fasta or pass --arg fasta=...)"
-ln -sf "{config.fasta}" "$SCRATCH/ref/reference.fasta"
+ln -sf "$(abspath "{config.fasta}")" "$SCRATCH/ref/reference.fasta"
 REF="$SCRATCH/ref/reference.fasta"
 [ -f "{config.fasta_fai}" ] || die "reference FASTA index not found: {config.fasta_fai} (set [config] fasta_fai or pass --arg fasta_fai=...)"
-ln -sf "{config.fasta_fai}" "$SCRATCH/ref/reference.fasta.fai"
+ln -sf "$(abspath "{config.fasta_fai}")" "$SCRATCH/ref/reference.fasta.fai"
 REF_FAI="$SCRATCH/ref/reference.fasta.fai"
 [ -f "{config.dict}" ] || die "reference sequence dictionary not found: {config.dict} (set [config] dict or pass --arg dict=...)"
-ln -sf "{config.dict}" "$SCRATCH/ref/reference.dict"
+ln -sf "$(abspath "{config.dict}")" "$SCRATCH/ref/reference.dict"
 mkdir -p {config.out_dir}/reference/msisensorpro
 msisensor-pro scan -d "$REF" -o {config.genome}.msisensor_scan.list
 mv {config.genome}.msisensor_scan.list {config.out_dir}/reference/msisensorpro/
@@ -2834,14 +2892,15 @@ trap 'rm -rf "$SCRATCH"' EXIT
 export TMPDIR="$SCRATCH/tmp"
 mkdir -p "$SCRATCH/tmp" "$SCRATCH/ref" "$SCRATCH/res"
 die() { echo "ERROR: $*" >&2; exit 1; }
+abspath() { case "$1" in /*) printf '%s' "$1" ;; *) printf '%s/%s' "$PWD" "$1" ;; esac; }
 [ -f "{config.fasta}" ] || die "reference FASTA not found: {config.fasta} (set [config] fasta or pass --arg fasta=...)"
-ln -sf "{config.fasta}" "$SCRATCH/ref/reference.fasta"
+ln -sf "$(abspath "{config.fasta}")" "$SCRATCH/ref/reference.fasta"
 REF="$SCRATCH/ref/reference.fasta"
 [ -f "{config.fasta_fai}" ] || die "reference FASTA index not found: {config.fasta_fai} (set [config] fasta_fai or pass --arg fasta_fai=...)"
-ln -sf "{config.fasta_fai}" "$SCRATCH/ref/reference.fasta.fai"
+ln -sf "$(abspath "{config.fasta_fai}")" "$SCRATCH/ref/reference.fasta.fai"
 REF_FAI="$SCRATCH/ref/reference.fasta.fai"
 [ -f "{config.dict}" ] || die "reference sequence dictionary not found: {config.dict} (set [config] dict or pass --arg dict=...)"
-ln -sf "{config.dict}" "$SCRATCH/ref/reference.dict"
+ln -sf "$(abspath "{config.dict}")" "$SCRATCH/ref/reference.dict"
 mkdir -p {config.out_dir}/variant_calling/msisensorpro/{experiment}_vs_{control}
 cp -L {input[2]} "$SCRATCH/msi_scan.list"
 msisensor-pro msi -d "$SCRATCH/msi_scan.list" -n {input[1]} -t {input[0]} -g "$REF" -o {experiment}_vs_{control} -b {effective_threads}
@@ -2898,16 +2957,19 @@ trap 'rm -rf "$SCRATCH"' EXIT
 export TMPDIR="$SCRATCH/tmp"
 mkdir -p "$SCRATCH/tmp" "$SCRATCH/ref" "$SCRATCH/res"
 die() { echo "ERROR: $*" >&2; exit 1; }
+abspath() { case "$1" in /*) printf '%s' "$1" ;; *) printf '%s/%s' "$PWD" "$1" ;; esac; }
 [ -f "{config.fasta}" ] || die "reference FASTA not found: {config.fasta} (set [config] fasta or pass --arg fasta=...)"
-ln -sf "{config.fasta}" "$SCRATCH/ref/reference.fasta"
+ln -sf "$(abspath "{config.fasta}")" "$SCRATCH/ref/reference.fasta"
 REF="$SCRATCH/ref/reference.fasta"
 [ -f "{config.fasta_fai}" ] || die "reference FASTA index not found: {config.fasta_fai} (set [config] fasta_fai or pass --arg fasta_fai=...)"
-ln -sf "{config.fasta_fai}" "$SCRATCH/ref/reference.fasta.fai"
+ln -sf "$(abspath "{config.fasta_fai}")" "$SCRATCH/ref/reference.fasta.fai"
 REF_FAI="$SCRATCH/ref/reference.fasta.fai"
 [ -f "{config.dict}" ] || die "reference sequence dictionary not found: {config.dict} (set [config] dict or pass --arg dict=...)"
-ln -sf "{config.dict}" "$SCRATCH/ref/reference.dict"
-mkdir -p {config.out_dir}/variant_calling/cnvkit/{experiment}_vs_{control}
+ln -sf "$(abspath "{config.dict}")" "$SCRATCH/ref/reference.dict"
 REPO="$PWD"
+OUT="{config.out_dir}"; case "$OUT" in /*) ;; *) OUT="$REPO/$OUT" ;; esac
+TARGET="$OUT/variant_calling/cnvkit/{experiment}_vs_{control}"
+mkdir -p "$TARGET"
 IN0="{input[0]}"; case "$IN0" in /*) ;; *) IN0="$REPO/$IN0" ;; esac
 IN1="{input[1]}"; case "$IN1" in /*) ;; *) IN1="$REPO/$IN1" ;; esac
 cd "$SCRATCH"
@@ -2916,7 +2978,7 @@ samtools index tumor.bam
 samtools view -T "$REF" --fai-reference "$REF_FAI" "$IN1" -@ {effective_threads} -o normal.bam
 samtools index normal.bam
 cnvkit.py batch tumor.bam --normal normal.bam --fasta "$REF" $([ "{config.wes}" = "true" ] && echo -E '--method hybrid --diagram --scatter' || echo -E '--method wgs --diagram --scatter') --processes {effective_threads} --output-reference my_reference.cnn
-mv *.bed *.cnn *.cnr *.cns *.pdf *.png "$REPO/{config.out_dir}/variant_calling/cnvkit/{experiment}_vs_{control}/"
+mv *.bed *.cnn *.cnr *.cns *.pdf *.png "$TARGET/"
 """
 
 [rules.resources]
@@ -3000,6 +3062,18 @@ description = "ASCAT somatic CNV on the tumor-normal pair (nf-core ASCAT: prepar
 when = "config.call_ascat && wildcard.control != ''"
 log = "logs/ascat_somatic_{experiment}_vs_{control}.log"
 shell = """
+if [ ! -f "{config.fasta}" ]; then
+  echo "ERROR: reference FASTA not found: {config.fasta} (set [config] fasta or pass --arg fasta=...)" >&2
+  exit 1
+fi
+if [ ! -e "{config.ascat_alleles}" ]; then
+  echo "ERROR: ASCAT allele input not found: {config.ascat_alleles} (set [config] ascat_alleles or pass --arg ascat_alleles=...)" >&2
+  exit 1
+fi
+if [ ! -e "{config.ascat_loci}" ]; then
+  echo "ERROR: ASCAT loci input not found: {config.ascat_loci} (set [config] ascat_loci or pass --arg ascat_loci=...)" >&2
+  exit 1
+fi
 mkdir -p {config.out_dir}/variant_calling/ascat/{experiment}_vs_{control}
 Rscript assets/ascat_run.R {experiment}_vs_{control} {input[0]} {input[1]} {config.ascat_alleles} {config.ascat_loci} {config.fasta} {config.sex} "c(1:22, 'X')" $([ -n "{config.ascat_purity}" ] && echo -E {config.ascat_purity} || echo -E NULL) $([ -n "{config.ascat_ploidy}" ] && echo -E {config.ascat_ploidy} || echo -E NULL) {effective_threads} $([ -n "{config.ascat_penalty}" ] && echo {config.ascat_penalty} || echo NULL)
 mv {experiment}_vs_{control}.segments.txt {experiment}_vs_{control}.cnvs.txt {experiment}_vs_{control}.purityploidy.txt {experiment}_vs_{control}.metrics.txt {config.out_dir}/variant_calling/ascat/{experiment}_vs_{control}/
@@ -3039,14 +3113,15 @@ trap 'rm -rf "$SCRATCH"' EXIT
 export TMPDIR="$SCRATCH/tmp"
 mkdir -p "$SCRATCH/tmp" "$SCRATCH/ref" "$SCRATCH/res"
 die() { echo "ERROR: $*" >&2; exit 1; }
+abspath() { case "$1" in /*) printf '%s' "$1" ;; *) printf '%s/%s' "$PWD" "$1" ;; esac; }
 [ -f "{config.fasta}" ] || die "reference FASTA not found: {config.fasta} (set [config] fasta or pass --arg fasta=...)"
-ln -sf "{config.fasta}" "$SCRATCH/ref/reference.fasta"
+ln -sf "$(abspath "{config.fasta}")" "$SCRATCH/ref/reference.fasta"
 REF="$SCRATCH/ref/reference.fasta"
 [ -f "{config.fasta_fai}" ] || die "reference FASTA index not found: {config.fasta_fai} (set [config] fasta_fai or pass --arg fasta_fai=...)"
-ln -sf "{config.fasta_fai}" "$SCRATCH/ref/reference.fasta.fai"
+ln -sf "$(abspath "{config.fasta_fai}")" "$SCRATCH/ref/reference.fasta.fai"
 REF_FAI="$SCRATCH/ref/reference.fasta.fai"
 [ -f "{config.dict}" ] || die "reference sequence dictionary not found: {config.dict} (set [config] dict or pass --arg dict=...)"
-ln -sf "{config.dict}" "$SCRATCH/ref/reference.dict"
+ln -sf "$(abspath "{config.dict}")" "$SCRATCH/ref/reference.dict"
 mkdir -p {config.out_dir}/work/controlfreec/{experiment}_vs_{control}
 samtools mpileup --fasta-ref "$REF" --output "$SCRATCH/normal.mpileup" {input[1]}
 bgzip -f "$SCRATCH/normal.mpileup"
@@ -3078,11 +3153,17 @@ description = "Control-FREEC copy-number calling on the pair mpileups (nf-core F
 when = "config.call_controlfreec && wildcard.control != ''"
 log = "logs/controlfreec_freec_{experiment}_vs_{control}.log"
 shell = """
+SCRATCH=$(mktemp -d "${TMPDIR:-/tmp}/sarek.controlfreec_freec.{experiment}_vs_{control}.XXXXXX")
+trap 'rm -rf "$SCRATCH"' EXIT
+export TMPDIR="$SCRATCH/tmp"
+mkdir -p "$SCRATCH/tmp"
 REPO="$PWD"
+OUT="{config.out_dir}"; case "$OUT" in /*) ;; *) OUT="$REPO/$OUT" ;; esac
+TARGET="$OUT/variant_calling/controlfreec/{experiment}_vs_{control}"
 IN0="{input[0]}"; case "$IN0" in /*) ;; *) IN0="$REPO/$IN0" ;; esac
 IN1="{input[1]}"; case "$IN1" in /*) ;; *) IN1="$REPO/$IN1" ;; esac
 cd "$SCRATCH"
-mkdir -p "$REPO/{config.out_dir}/variant_calling/controlfreec/{experiment}_vs_{control}" output
+mkdir -p "$TARGET" output
 touch config.txt
 echo "[general]" >> config.txt
 echo "bedgraphoutput = TRUE" >> config.txt
@@ -3112,11 +3193,15 @@ echo "[BAF]" >> config.txt
 echo "minimalCoveragePerPosition = $([ "{config.cf_mincov}" = "0" ] && echo -E "" || echo -E {config.cf_mincov})" >> config.txt
 echo "minimalQualityPerPosition = $([ "{config.cf_minqual}" = "0" ] && echo -E "" || echo -E {config.cf_minqual})" >> config.txt
 freec -conf config.txt
-find . -name "*_info.txt" -exec mv "{{}}" {experiment}_vs_{control}.info.txt ';'
-find . -name "*.ratio.txt" -exec mv "{{}}" {experiment}_vs_{control}.ratio.txt ';'
-find . -name "*BAF.txt" -exec mv "{{}}" {experiment}_vs_{control}.BAF.txt ';'
-find . -name "*CNVs" -exec mv "{{}}" {experiment}_vs_{control}.CNVs ';'
-mv {experiment}_vs_{control}.info.txt {experiment}_vs_{control}.ratio.txt {experiment}_vs_{control}.BAF.txt {experiment}_vs_{control}.CNVs "$REPO/{config.out_dir}/variant_calling/controlfreec/{experiment}_vs_{control}/"
+find . -name "*_info.txt" -print > "$SCRATCH/find.txt"
+while IFS= read -r f; do mv "$f" {experiment}_vs_{control}.info.txt; done < "$SCRATCH/find.txt"
+find . -name "*.ratio.txt" -print > "$SCRATCH/find.txt"
+while IFS= read -r f; do mv "$f" {experiment}_vs_{control}.ratio.txt; done < "$SCRATCH/find.txt"
+find . -name "*BAF.txt" -print > "$SCRATCH/find.txt"
+while IFS= read -r f; do mv "$f" {experiment}_vs_{control}.BAF.txt; done < "$SCRATCH/find.txt"
+find . -name "*CNVs" -print > "$SCRATCH/find.txt"
+while IFS= read -r f; do mv "$f" {experiment}_vs_{control}.CNVs; done < "$SCRATCH/find.txt"
+mv {experiment}_vs_{control}.info.txt {experiment}_vs_{control}.ratio.txt {experiment}_vs_{control}.BAF.txt {experiment}_vs_{control}.CNVs "$TARGET/"
 """
 
 [rules.resources]
@@ -3142,12 +3227,19 @@ description = "Control-FREEC p-value assessment of CNVs (nf-core CONTROLFREEC_AS
 when = "config.call_controlfreec && wildcard.control != ''"
 log = "logs/controlfreec_assesssignificance_{experiment}_vs_{control}.log"
 shell = """
+SCRATCH=$(mktemp -d "${TMPDIR:-/tmp}/sarek.controlfreec_assesssignificance.{experiment}_vs_{control}.XXXXXX")
+trap 'rm -rf "$SCRATCH"' EXIT
+export TMPDIR="$SCRATCH/tmp"
+mkdir -p "$SCRATCH/tmp"
 REPO="$PWD"
+OUT="{config.out_dir}"; case "$OUT" in /*) ;; *) OUT="$REPO/$OUT" ;; esac
+TARGET="$OUT/variant_calling/controlfreec/{experiment}_vs_{control}"
+mkdir -p "$TARGET"
 IN0="{input[0]}"; case "$IN0" in /*) ;; *) IN0="$REPO/$IN0" ;; esac
 IN1="{input[1]}"; case "$IN1" in /*) ;; *) IN1="$REPO/$IN1" ;; esac
 cd "$SCRATCH"
 cat $(which assess_significance.R) | R --slave --args "$IN0" "$IN1"
-mv *.p.value.txt "$REPO/{config.out_dir}/variant_calling/controlfreec/{experiment}_vs_{control}/{experiment}_vs_{control}.p.value.txt"
+mv *.p.value.txt "$TARGET/{experiment}_vs_{control}.p.value.txt"
 """
 
 [rules.resources]
@@ -3207,6 +3299,7 @@ trap 'rm -rf "$SCRATCH"' EXIT
 export TMPDIR="$SCRATCH/tmp"
 mkdir -p "$SCRATCH/tmp" "$SCRATCH/ref" "$SCRATCH/res"
 die() { echo "ERROR: $*" >&2; exit 1; }
+abspath() { case "$1" in /*) printf '%s' "$1" ;; *) printf '%s/%s' "$PWD" "$1" ;; esac; }
 mkdir -p {config.out_dir}/variant_calling/msisensor2/{experiment}
 cp -L {input[0]} "$SCRATCH/tumor.{config.alignment_ext}"
 cp -L {input[1]} "$SCRATCH/tumor.{config.recal_index_ext}"
@@ -3245,14 +3338,15 @@ trap 'rm -rf "$SCRATCH"' EXIT
 export TMPDIR="$SCRATCH/tmp"
 mkdir -p "$SCRATCH/tmp" "$SCRATCH/ref" "$SCRATCH/res"
 die() { echo "ERROR: $*" >&2; exit 1; }
+abspath() { case "$1" in /*) printf '%s' "$1" ;; *) printf '%s/%s' "$PWD" "$1" ;; esac; }
 [ -f "{config.fasta}" ] || die "reference FASTA not found: {config.fasta} (set [config] fasta or pass --arg fasta=...)"
-ln -sf "{config.fasta}" "$SCRATCH/ref/reference.fasta"
+ln -sf "$(abspath "{config.fasta}")" "$SCRATCH/ref/reference.fasta"
 REF="$SCRATCH/ref/reference.fasta"
 [ -f "{config.fasta_fai}" ] || die "reference FASTA index not found: {config.fasta_fai} (set [config] fasta_fai or pass --arg fasta_fai=...)"
-ln -sf "{config.fasta_fai}" "$SCRATCH/ref/reference.fasta.fai"
+ln -sf "$(abspath "{config.fasta_fai}")" "$SCRATCH/ref/reference.fasta.fai"
 REF_FAI="$SCRATCH/ref/reference.fasta.fai"
 [ -f "{config.dict}" ] || die "reference sequence dictionary not found: {config.dict} (set [config] dict or pass --arg dict=...)"
-ln -sf "{config.dict}" "$SCRATCH/ref/reference.dict"
+ln -sf "$(abspath "{config.dict}")" "$SCRATCH/ref/reference.dict"
 mkdir -p {config.out_dir}/variant_calling/mantasomatic/{experiment}_vs_{control}
 configManta.py --normalBam {input[1]} --tumorBam {input[0]} --referenceFasta "$REF" --runDir "$SCRATCH/manta_somatic"
 python "$SCRATCH/manta_somatic/runWorkflow.py" -m local -j {effective_threads}
@@ -3293,14 +3387,15 @@ trap 'rm -rf "$SCRATCH"' EXIT
 export TMPDIR="$SCRATCH/tmp"
 mkdir -p "$SCRATCH/tmp" "$SCRATCH/ref" "$SCRATCH/res"
 die() { echo "ERROR: $*" >&2; exit 1; }
+abspath() { case "$1" in /*) printf '%s' "$1" ;; *) printf '%s/%s' "$PWD" "$1" ;; esac; }
 [ -f "{config.fasta}" ] || die "reference FASTA not found: {config.fasta} (set [config] fasta or pass --arg fasta=...)"
-ln -sf "{config.fasta}" "$SCRATCH/ref/reference.fasta"
+ln -sf "$(abspath "{config.fasta}")" "$SCRATCH/ref/reference.fasta"
 REF="$SCRATCH/ref/reference.fasta"
 [ -f "{config.fasta_fai}" ] || die "reference FASTA index not found: {config.fasta_fai} (set [config] fasta_fai or pass --arg fasta_fai=...)"
-ln -sf "{config.fasta_fai}" "$SCRATCH/ref/reference.fasta.fai"
+ln -sf "$(abspath "{config.fasta_fai}")" "$SCRATCH/ref/reference.fasta.fai"
 REF_FAI="$SCRATCH/ref/reference.fasta.fai"
 [ -f "{config.dict}" ] || die "reference sequence dictionary not found: {config.dict} (set [config] dict or pass --arg dict=...)"
-ln -sf "{config.dict}" "$SCRATCH/ref/reference.dict"
+ln -sf "$(abspath "{config.dict}")" "$SCRATCH/ref/reference.dict"
 mkdir -p {config.out_dir}/variant_calling/freebayessomatic/{experiment}_vs_{control}
 freebayes -f "$REF" --min-alternate-fraction 0.1 --min-mapping-quality 1 {input[1]} {input[0]} > {experiment}_vs_{control}.vcf
 bgzip {experiment}_vs_{control}.vcf
@@ -3327,14 +3422,15 @@ trap 'rm -rf "$SCRATCH"' EXIT
 export TMPDIR="$SCRATCH/tmp"
 mkdir -p "$SCRATCH/tmp" "$SCRATCH/ref" "$SCRATCH/res"
 die() { echo "ERROR: $*" >&2; exit 1; }
+abspath() { case "$1" in /*) printf '%s' "$1" ;; *) printf '%s/%s' "$PWD" "$1" ;; esac; }
 [ -f "{config.fasta}" ] || die "reference FASTA not found: {config.fasta} (set [config] fasta or pass --arg fasta=...)"
-ln -sf "{config.fasta}" "$SCRATCH/ref/reference.fasta"
+ln -sf "$(abspath "{config.fasta}")" "$SCRATCH/ref/reference.fasta"
 REF="$SCRATCH/ref/reference.fasta"
 [ -f "{config.fasta_fai}" ] || die "reference FASTA index not found: {config.fasta_fai} (set [config] fasta_fai or pass --arg fasta_fai=...)"
-ln -sf "{config.fasta_fai}" "$SCRATCH/ref/reference.fasta.fai"
+ln -sf "$(abspath "{config.fasta_fai}")" "$SCRATCH/ref/reference.fasta.fai"
 REF_FAI="$SCRATCH/ref/reference.fasta.fai"
 [ -f "{config.dict}" ] || die "reference sequence dictionary not found: {config.dict} (set [config] dict or pass --arg dict=...)"
-ln -sf "{config.dict}" "$SCRATCH/ref/reference.dict"
+ln -sf "$(abspath "{config.dict}")" "$SCRATCH/ref/reference.dict"
 mkdir -p {config.out_dir}/variant_calling/freebayessomatic/{experiment}
 freebayes -f "$REF" --min-alternate-fraction 0.1 --min-mapping-quality 1 {input[0]} > {experiment}.vcf
 bgzip {experiment}.vcf
@@ -3361,6 +3457,7 @@ trap 'rm -rf "$SCRATCH"' EXIT
 export TMPDIR="$SCRATCH/tmp"
 mkdir -p "$SCRATCH/tmp" "$SCRATCH/ref" "$SCRATCH/res"
 die() { echo "ERROR: $*" >&2; exit 1; }
+abspath() { case "$1" in /*) printf '%s' "$1" ;; *) printf '%s/%s' "$PWD" "$1" ;; esac; }
 mkdir -p {config.out_dir}/variant_calling/freebayessomatic/{experiment}_vs_{control}
 bcftools sort --output {experiment}_vs_{control}.freebayes.vcf.gz --temp-dir "$SCRATCH/tmp" --output-type z {input[0]}
 mv {experiment}_vs_{control}.freebayes.vcf.gz {config.out_dir}/variant_calling/freebayessomatic/{experiment}_vs_{control}/
@@ -3452,14 +3549,15 @@ trap 'rm -rf "$SCRATCH"' EXIT
 export TMPDIR="$SCRATCH/tmp"
 mkdir -p "$SCRATCH/tmp" "$SCRATCH/ref" "$SCRATCH/res"
 die() { echo "ERROR: $*" >&2; exit 1; }
+abspath() { case "$1" in /*) printf '%s' "$1" ;; *) printf '%s/%s' "$PWD" "$1" ;; esac; }
 [ -f "{config.fasta}" ] || die "reference FASTA not found: {config.fasta} (set [config] fasta or pass --arg fasta=...)"
-ln -sf "{config.fasta}" "$SCRATCH/ref/reference.fasta"
+ln -sf "$(abspath "{config.fasta}")" "$SCRATCH/ref/reference.fasta"
 REF="$SCRATCH/ref/reference.fasta"
 [ -f "{config.fasta_fai}" ] || die "reference FASTA index not found: {config.fasta_fai} (set [config] fasta_fai or pass --arg fasta_fai=...)"
-ln -sf "{config.fasta_fai}" "$SCRATCH/ref/reference.fasta.fai"
+ln -sf "$(abspath "{config.fasta_fai}")" "$SCRATCH/ref/reference.fasta.fai"
 REF_FAI="$SCRATCH/ref/reference.fasta.fai"
 [ -f "{config.dict}" ] || die "reference sequence dictionary not found: {config.dict} (set [config] dict or pass --arg dict=...)"
-ln -sf "{config.dict}" "$SCRATCH/ref/reference.dict"
+ln -sf "$(abspath "{config.dict}")" "$SCRATCH/ref/reference.dict"
 mkdir -p {config.out_dir}/variant_calling/deepvariant/{sample}
 export MPLCONFIGDIR="$SCRATCH/matplotlib"
 mkdir -p $MPLCONFIGDIR
@@ -3498,16 +3596,17 @@ trap 'rm -rf "$SCRATCH"' EXIT
 export TMPDIR="$SCRATCH/tmp"
 mkdir -p "$SCRATCH/tmp" "$SCRATCH/ref" "$SCRATCH/res"
 die() { echo "ERROR: $*" >&2; exit 1; }
+abspath() { case "$1" in /*) printf '%s' "$1" ;; *) printf '%s/%s' "$PWD" "$1" ;; esac; }
 [ -f "{config.fasta}" ] || die "reference FASTA not found: {config.fasta} (set [config] fasta or pass --arg fasta=...)"
-ln -sf "{config.fasta}" "$SCRATCH/ref/reference.fasta"
+ln -sf "$(abspath "{config.fasta}")" "$SCRATCH/ref/reference.fasta"
 REF="$SCRATCH/ref/reference.fasta"
 [ -f "{config.fasta_fai}" ] || die "reference FASTA index not found: {config.fasta_fai} (set [config] fasta_fai or pass --arg fasta_fai=...)"
-ln -sf "{config.fasta_fai}" "$SCRATCH/ref/reference.fasta.fai"
+ln -sf "$(abspath "{config.fasta_fai}")" "$SCRATCH/ref/reference.fasta.fai"
 REF_FAI="$SCRATCH/ref/reference.fasta.fai"
 [ -f "{config.dict}" ] || die "reference sequence dictionary not found: {config.dict} (set [config] dict or pass --arg dict=...)"
-ln -sf "{config.dict}" "$SCRATCH/ref/reference.dict"
+ln -sf "$(abspath "{config.dict}")" "$SCRATCH/ref/reference.dict"
 [ -f "{config.ngscheckmate_bed}" ] || die "NGSCheckMate BED not found: {config.ngscheckmate_bed} (set [config] ngscheckmate_bed or pass --arg ngscheckmate_bed=...)"
-ln -sf "{config.ngscheckmate_bed}" "$SCRATCH/res/snp.bed"
+ln -sf "$(abspath "{config.ngscheckmate_bed}")" "$SCRATCH/res/snp.bed"
 SNP_BED="$SCRATCH/res/snp.bed"
 mkdir -p {config.out_dir}/reports/ngscheckmate/vcfs
 echo "{sample}-{config.lane}" > "$SCRATCH/sample_name.list"
@@ -3542,16 +3641,17 @@ trap 'rm -rf "$SCRATCH"' EXIT
 export TMPDIR="$SCRATCH/tmp"
 mkdir -p "$SCRATCH/tmp" "$SCRATCH/ref" "$SCRATCH/res"
 die() { echo "ERROR: $*" >&2; exit 1; }
+abspath() { case "$1" in /*) printf '%s' "$1" ;; *) printf '%s/%s' "$PWD" "$1" ;; esac; }
 [ -f "{config.fasta}" ] || die "reference FASTA not found: {config.fasta} (set [config] fasta or pass --arg fasta=...)"
-ln -sf "{config.fasta}" "$SCRATCH/ref/reference.fasta"
+ln -sf "$(abspath "{config.fasta}")" "$SCRATCH/ref/reference.fasta"
 REF="$SCRATCH/ref/reference.fasta"
 [ -f "{config.fasta_fai}" ] || die "reference FASTA index not found: {config.fasta_fai} (set [config] fasta_fai or pass --arg fasta_fai=...)"
-ln -sf "{config.fasta_fai}" "$SCRATCH/ref/reference.fasta.fai"
+ln -sf "$(abspath "{config.fasta_fai}")" "$SCRATCH/ref/reference.fasta.fai"
 REF_FAI="$SCRATCH/ref/reference.fasta.fai"
 [ -f "{config.dict}" ] || die "reference sequence dictionary not found: {config.dict} (set [config] dict or pass --arg dict=...)"
-ln -sf "{config.dict}" "$SCRATCH/ref/reference.dict"
+ln -sf "$(abspath "{config.dict}")" "$SCRATCH/ref/reference.dict"
 [ -f "{config.ngscheckmate_bed}" ] || die "NGSCheckMate BED not found: {config.ngscheckmate_bed} (set [config] ngscheckmate_bed or pass --arg ngscheckmate_bed=...)"
-ln -sf "{config.ngscheckmate_bed}" "$SCRATCH/res/snp.bed"
+ln -sf "$(abspath "{config.ngscheckmate_bed}")" "$SCRATCH/res/snp.bed"
 SNP_BED="$SCRATCH/res/snp.bed"
 mkdir -p {config.out_dir}/reports/ngscheckmate
 for v in {config.out_dir}/reports/ngscheckmate/vcfs/*.ngscheckmate.vcf.gz; do gunzip -k "$v"; done
@@ -3584,6 +3684,7 @@ trap 'rm -rf "$SCRATCH"' EXIT
 export TMPDIR="$SCRATCH/tmp"
 mkdir -p "$SCRATCH/tmp" "$SCRATCH/ref" "$SCRATCH/res"
 die() { echo "ERROR: $*" >&2; exit 1; }
+abspath() { case "$1" in /*) printf '%s' "$1" ;; *) printf '%s/%s' "$PWD" "$1" ;; esac; }
 mkdir -p {config.out_dir}/reports/bcftools/haplotypecaller/{sample}
 rm -f {sample}.haplotypecaller.filtered.bcftools_stats.txt
 bcftools stats {input[0]} > {sample}.haplotypecaller.filtered.bcftools_stats.txt
@@ -3610,6 +3711,7 @@ trap 'rm -rf "$SCRATCH"' EXIT
 export TMPDIR="$SCRATCH/tmp"
 mkdir -p "$SCRATCH/tmp" "$SCRATCH/ref" "$SCRATCH/res"
 die() { echo "ERROR: $*" >&2; exit 1; }
+abspath() { case "$1" in /*) printf '%s' "$1" ;; *) printf '%s/%s' "$PWD" "$1" ;; esac; }
 mkdir -p {config.out_dir}/reports/vcftools/haplotypecaller/{sample}
 rm -f {sample}.haplotypecaller.filtered.TsTv.count
 vcftools --gzvcf {input[0]} --TsTv-by-count --out {sample}.haplotypecaller.filtered
@@ -3636,6 +3738,7 @@ trap 'rm -rf "$SCRATCH"' EXIT
 export TMPDIR="$SCRATCH/tmp"
 mkdir -p "$SCRATCH/tmp" "$SCRATCH/ref" "$SCRATCH/res"
 die() { echo "ERROR: $*" >&2; exit 1; }
+abspath() { case "$1" in /*) printf '%s' "$1" ;; *) printf '%s/%s' "$PWD" "$1" ;; esac; }
 mkdir -p {config.out_dir}/reports/vcftools/haplotypecaller/{sample}
 rm -f {sample}.haplotypecaller.filtered.TsTv.qual
 vcftools --gzvcf {input[0]} --TsTv-by-qual --out {sample}.haplotypecaller.filtered
@@ -3662,6 +3765,7 @@ trap 'rm -rf "$SCRATCH"' EXIT
 export TMPDIR="$SCRATCH/tmp"
 mkdir -p "$SCRATCH/tmp" "$SCRATCH/ref" "$SCRATCH/res"
 die() { echo "ERROR: $*" >&2; exit 1; }
+abspath() { case "$1" in /*) printf '%s' "$1" ;; *) printf '%s/%s' "$PWD" "$1" ;; esac; }
 mkdir -p {config.out_dir}/reports/vcftools/haplotypecaller/{sample}
 rm -f {sample}.haplotypecaller.filtered.FILTER.summary
 vcftools --gzvcf {input[0]} --FILTER-summary --out {sample}.haplotypecaller.filtered
@@ -3698,6 +3802,7 @@ trap 'rm -rf "$SCRATCH"' EXIT
 export TMPDIR="$SCRATCH/tmp"
 mkdir -p "$SCRATCH/tmp" "$SCRATCH/ref" "$SCRATCH/res"
 die() { echo "ERROR: $*" >&2; exit 1; }
+abspath() { case "$1" in /*) printf '%s' "$1" ;; *) printf '%s/%s' "$PWD" "$1" ;; esac; }
 [ -d "{config.vep_dir_cache}" ] || die "VEP cache directory not found: {config.vep_dir_cache} (set [config] vep_dir_cache or pass --arg vep_dir_cache=...)"
 rm -f {sample}.haplotypecaller.filtered_VEP.ann.vcf.gz {sample}.haplotypecaller.filtered_VEP.ann.vcf.gz.tbi {sample}.haplotypecaller.filtered_VEP.ann.summary.html
 mkdir -p {config.out_dir}/annotation/haplotypecaller/{sample} {config.out_dir}/reports/EnsemblVEP/haplotypecaller/{sample}
@@ -3810,6 +3915,10 @@ output = [
 description = "VEP annotation of freebayes germline variants (nf-core ENSEMBLVEP_VEP; requires VEP cache at vep_dir_cache — gated on vep_cache_ready)"
 when = "config.call_freebayes && config.annotate_vep && config.vep_cache_ready"
 shell = """
+if [ ! -d "{config.vep_dir_cache}" ]; then
+  echo "ERROR: VEP cache directory not found: {config.vep_dir_cache} (set [config] vep_dir_cache or pass --arg vep_dir_cache=...)" >&2
+  exit 1
+fi
 mkdir -p {config.out_dir}/annotation/freebayes/{sample} {config.out_dir}/reports/EnsemblVEP/freebayes/{sample}
 vep -i {input[0]} -o {sample}.freebayes.filtered_VEP.ann.vcf.gz --stats_file {sample}.freebayes.filtered_VEP.ann.summary.html --vcf --compress_output bgzip --assembly {config.vep_genome} --species {config.vep_species} --cache --cache_version {config.vep_cache_version} --dir_cache {config.vep_dir_cache} --fork 6
 tabix {sample}.freebayes.filtered_VEP.ann.vcf.gz
@@ -3916,6 +4025,10 @@ output = [
 description = "VEP annotation of somatic FreeBayes variants (nf-core ENSEMBLVEP_VEP; requires VEP cache at vep_dir_cache — gated on vep_cache_ready)"
 when = "config.call_freebayes && wildcard.control != '' && config.annotate_vep && config.vep_cache_ready"
 shell = """
+if [ ! -d "{config.vep_dir_cache}" ]; then
+  echo "ERROR: VEP cache directory not found: {config.vep_dir_cache} (set [config] vep_dir_cache or pass --arg vep_dir_cache=...)" >&2
+  exit 1
+fi
 mkdir -p {config.out_dir}/annotation/freebayessomatic/{experiment}_vs_{control} {config.out_dir}/reports/EnsemblVEP/freebayessomatic/{experiment}_vs_{control}
 vep -i {input[0]} -o {experiment}_vs_{control}.freebayes.filtered_VEP.ann.vcf.gz --stats_file {experiment}_vs_{control}.freebayes.filtered_VEP.ann.summary.html --vcf --compress_output bgzip --assembly {config.vep_genome} --species {config.vep_species} --cache --cache_version {config.vep_cache_version} --dir_cache {config.vep_dir_cache} --fork 6
 tabix {experiment}_vs_{control}.freebayes.filtered_VEP.ann.vcf.gz
@@ -4017,6 +4130,10 @@ output = [
 description = "VEP annotation of strelka germline variants (nf-core ENSEMBLVEP_VEP; requires VEP cache at vep_dir_cache — gated on vep_cache_ready)"
 when = "config.call_strelka && config.annotate_vep && config.vep_cache_ready"
 shell = """
+if [ ! -d "{config.vep_dir_cache}" ]; then
+  echo "ERROR: VEP cache directory not found: {config.vep_dir_cache} (set [config] vep_dir_cache or pass --arg vep_dir_cache=...)" >&2
+  exit 1
+fi
 mkdir -p {config.out_dir}/annotation/strelka/{sample} {config.out_dir}/reports/EnsemblVEP/strelka/{sample}
 vep -i {input[0]} -o {sample}.strelka.variants_VEP.ann.vcf.gz --stats_file {sample}.strelka.variants_VEP.ann.summary.html --vcf --compress_output bgzip --assembly {config.vep_genome} --species {config.vep_species} --cache --cache_version {config.vep_cache_version} --dir_cache {config.vep_dir_cache} --fork 6
 tabix {sample}.strelka.variants_VEP.ann.vcf.gz
@@ -4118,6 +4235,10 @@ output = [
 description = "VEP annotation of mpileup germline variants (nf-core ENSEMBLVEP_VEP; requires VEP cache at vep_dir_cache — gated on vep_cache_ready)"
 when = "config.call_mpileup && config.annotate_vep && config.vep_cache_ready"
 shell = """
+if [ ! -d "{config.vep_dir_cache}" ]; then
+  echo "ERROR: VEP cache directory not found: {config.vep_dir_cache} (set [config] vep_dir_cache or pass --arg vep_dir_cache=...)" >&2
+  exit 1
+fi
 mkdir -p {config.out_dir}/annotation/bcftools/{sample} {config.out_dir}/reports/EnsemblVEP/bcftools/{sample}
 vep -i {input[0]} -o {sample}.bcftools_VEP.ann.vcf.gz --stats_file {sample}.bcftools_VEP.ann.summary.html --vcf --compress_output bgzip --assembly {config.vep_genome} --species {config.vep_species} --cache --cache_version {config.vep_cache_version} --dir_cache {config.vep_dir_cache} --fork 6
 tabix {sample}.bcftools_VEP.ann.vcf.gz
@@ -4219,6 +4340,10 @@ output = [
 description = "VEP annotation of deepvariant germline variants (nf-core ENSEMBLVEP_VEP; requires VEP cache at vep_dir_cache — gated on vep_cache_ready)"
 when = "config.call_deepvariant && config.annotate_vep && config.vep_cache_ready"
 shell = """
+if [ ! -d "{config.vep_dir_cache}" ]; then
+  echo "ERROR: VEP cache directory not found: {config.vep_dir_cache} (set [config] vep_dir_cache or pass --arg vep_dir_cache=...)" >&2
+  exit 1
+fi
 mkdir -p {config.out_dir}/annotation/deepvariant/{sample} {config.out_dir}/reports/EnsemblVEP/deepvariant/{sample}
 vep -i {input[0]} -o {sample}.deepvariant_VEP.ann.vcf.gz --stats_file {sample}.deepvariant_VEP.ann.summary.html --vcf --compress_output bgzip --assembly {config.vep_genome} --species {config.vep_species} --cache --cache_version {config.vep_cache_version} --dir_cache {config.vep_dir_cache} --fork 6
 tabix {sample}.deepvariant_VEP.ann.vcf.gz
@@ -4325,6 +4450,10 @@ output = [
 description = "VEP annotation of lofreq variants (nf-core ENSEMBLVEP_VEP; requires VEP cache at vep_dir_cache — gated on vep_cache_ready)"
 when = "config.call_lofreq && config.annotate_vep && config.vep_cache_ready"
 shell = """
+if [ ! -d "{config.vep_dir_cache}" ]; then
+  echo "ERROR: VEP cache directory not found: {config.vep_dir_cache} (set [config] vep_dir_cache or pass --arg vep_dir_cache=...)" >&2
+  exit 1
+fi
 mkdir -p {config.out_dir}/annotation/lofreq/{sample} {config.out_dir}/reports/EnsemblVEP/lofreq/{sample}
 vep -i {input[0]} -o {sample}.lofreq_VEP.ann.vcf.gz --stats_file {sample}.lofreq_VEP.ann.summary.html --vcf --compress_output bgzip --assembly {config.vep_genome} --species {config.vep_species} --cache --cache_version {config.vep_cache_version} --dir_cache {config.vep_dir_cache} --fork 6
 tabix {sample}.lofreq_VEP.ann.vcf.gz
@@ -4426,6 +4555,10 @@ output = [
 description = "VEP annotation of manta SV variants (nf-core ENSEMBLVEP_VEP; requires VEP cache at vep_dir_cache — gated on vep_cache_ready)"
 when = "config.call_manta && config.annotate_vep && config.vep_cache_ready"
 shell = """
+if [ ! -d "{config.vep_dir_cache}" ]; then
+  echo "ERROR: VEP cache directory not found: {config.vep_dir_cache} (set [config] vep_dir_cache or pass --arg vep_dir_cache=...)" >&2
+  exit 1
+fi
 mkdir -p {config.out_dir}/annotation/manta/{sample} {config.out_dir}/reports/EnsemblVEP/manta/{sample}
 vep -i {input[0]} -o {sample}.manta.diploid_sv_VEP.ann.vcf.gz --stats_file {sample}.manta.diploid_sv_VEP.ann.summary.html --vcf --compress_output bgzip --assembly {config.vep_genome} --species {config.vep_species} --cache --cache_version {config.vep_cache_version} --dir_cache {config.vep_dir_cache} --fork 6
 tabix {sample}.manta.diploid_sv_VEP.ann.vcf.gz
@@ -4527,6 +4660,10 @@ output = [
 description = "VEP annotation of tiddit SV variants (nf-core ENSEMBLVEP_VEP; requires VEP cache at vep_dir_cache — gated on vep_cache_ready)"
 when = "config.call_tiddit && config.annotate_vep && config.vep_cache_ready"
 shell = """
+if [ ! -d "{config.vep_dir_cache}" ]; then
+  echo "ERROR: VEP cache directory not found: {config.vep_dir_cache} (set [config] vep_dir_cache or pass --arg vep_dir_cache=...)" >&2
+  exit 1
+fi
 mkdir -p {config.out_dir}/annotation/tiddit/{sample} {config.out_dir}/reports/EnsemblVEP/tiddit/{sample}
 vep -i {input[0]} -o {sample}.tiddit_VEP.ann.vcf.gz --stats_file {sample}.tiddit_VEP.ann.summary.html --vcf --compress_output bgzip --assembly {config.vep_genome} --species {config.vep_species} --cache --cache_version {config.vep_cache_version} --dir_cache {config.vep_dir_cache} --fork 6
 tabix {sample}.tiddit_VEP.ann.vcf.gz
@@ -4568,18 +4705,19 @@ trap 'rm -rf "$SCRATCH"' EXIT
 export TMPDIR="$SCRATCH/tmp"
 mkdir -p "$SCRATCH/tmp" "$SCRATCH/ref" "$SCRATCH/res"
 die() { echo "ERROR: $*" >&2; exit 1; }
+abspath() { case "$1" in /*) printf '%s' "$1" ;; *) printf '%s/%s' "$PWD" "$1" ;; esac; }
 [ -f "{config.fasta}" ] || die "reference FASTA not found: {config.fasta} (set [config] fasta or pass --arg fasta=...)"
-ln -sf "{config.fasta}" "$SCRATCH/ref/reference.fasta"
+ln -sf "$(abspath "{config.fasta}")" "$SCRATCH/ref/reference.fasta"
 REF="$SCRATCH/ref/reference.fasta"
 [ -f "{config.fasta_fai}" ] || die "reference FASTA index not found: {config.fasta_fai} (set [config] fasta_fai or pass --arg fasta_fai=...)"
-ln -sf "{config.fasta_fai}" "$SCRATCH/ref/reference.fasta.fai"
+ln -sf "$(abspath "{config.fasta_fai}")" "$SCRATCH/ref/reference.fasta.fai"
 REF_FAI="$SCRATCH/ref/reference.fasta.fai"
 [ -f "{config.dict}" ] || die "reference sequence dictionary not found: {config.dict} (set [config] dict or pass --arg dict=...)"
-ln -sf "{config.dict}" "$SCRATCH/ref/reference.dict"
+ln -sf "$(abspath "{config.dict}")" "$SCRATCH/ref/reference.dict"
 [ -f "{config.dbsnp}" ] || die "dbsnp VCF not found: {config.dbsnp} (set [config] dbsnp or pass --arg dbsnp=...)"
 [ -f "{config.dbsnp_tbi}" ] || die "dbsnp index not found: {config.dbsnp_tbi} (set [config] dbsnp_tbi or pass --arg dbsnp_tbi=...)"
-ln -sf "{config.dbsnp}" "$SCRATCH/res/$(basename "{config.dbsnp}")"
-ln -sf "{config.dbsnp_tbi}" "$SCRATCH/res/$(basename "{config.dbsnp_tbi}")"
+ln -sf "$(abspath "{config.dbsnp}")" "$SCRATCH/res/$(basename "{config.dbsnp}")"
+ln -sf "$(abspath "{config.dbsnp_tbi}")" "$SCRATCH/res/$(basename "{config.dbsnp_tbi}")"
 DBSNP="$SCRATCH/res/$(basename "{config.dbsnp}")"
 mkdir -p {config.out_dir}/variant_calling/haplotypecaller/{sample}
 gatk --java-options "-Xmx{effective_memory_mb}m -XX:-UsePerfData" HaplotypeCaller --input {input[0]} --output {sample}.haplotypecaller.g.vcf.gz --reference "$REF" --native-pair-hmm-threads 2 --dbsnp $DBSNP --tmp-dir "$SCRATCH/tmp" --pcr-indel-model {config.gatk_pcr_indel_model} -ERC GVCF
@@ -4606,8 +4744,9 @@ trap 'rm -rf "$SCRATCH"' EXIT
 export TMPDIR="$SCRATCH/tmp"
 mkdir -p "$SCRATCH/tmp" "$SCRATCH/ref" "$SCRATCH/res"
 die() { echo "ERROR: $*" >&2; exit 1; }
+abspath() { case "$1" in /*) printf '%s' "$1" ;; *) printf '%s/%s' "$PWD" "$1" ;; esac; }
 [ -f "{config.fasta_fai}" ] || die "reference FASTA index not found: {config.fasta_fai} (set [config] fasta_fai or pass --arg fasta_fai=...)"
-ln -sf "{config.fasta_fai}" "$SCRATCH/ref/reference.fasta.fai"
+ln -sf "$(abspath "{config.fasta_fai}")" "$SCRATCH/ref/reference.fasta.fai"
 REF_FAI="$SCRATCH/ref/reference.fasta.fai"
 mkdir -p {config.out_dir}/variant_calling/haplotypecaller/joint_variant_calling
 awk '{{print $1"\\t0\\t"$2}}' "$REF_FAI" > {config.joint_interval_name}.bed
@@ -4640,18 +4779,19 @@ trap 'rm -rf "$SCRATCH"' EXIT
 export TMPDIR="$SCRATCH/tmp"
 mkdir -p "$SCRATCH/tmp" "$SCRATCH/ref" "$SCRATCH/res"
 die() { echo "ERROR: $*" >&2; exit 1; }
+abspath() { case "$1" in /*) printf '%s' "$1" ;; *) printf '%s/%s' "$PWD" "$1" ;; esac; }
 [ -f "{config.fasta}" ] || die "reference FASTA not found: {config.fasta} (set [config] fasta or pass --arg fasta=...)"
-ln -sf "{config.fasta}" "$SCRATCH/ref/reference.fasta"
+ln -sf "$(abspath "{config.fasta}")" "$SCRATCH/ref/reference.fasta"
 REF="$SCRATCH/ref/reference.fasta"
 [ -f "{config.fasta_fai}" ] || die "reference FASTA index not found: {config.fasta_fai} (set [config] fasta_fai or pass --arg fasta_fai=...)"
-ln -sf "{config.fasta_fai}" "$SCRATCH/ref/reference.fasta.fai"
+ln -sf "$(abspath "{config.fasta_fai}")" "$SCRATCH/ref/reference.fasta.fai"
 REF_FAI="$SCRATCH/ref/reference.fasta.fai"
 [ -f "{config.dict}" ] || die "reference sequence dictionary not found: {config.dict} (set [config] dict or pass --arg dict=...)"
-ln -sf "{config.dict}" "$SCRATCH/ref/reference.dict"
+ln -sf "$(abspath "{config.dict}")" "$SCRATCH/ref/reference.dict"
 [ -f "{config.dbsnp}" ] || die "dbsnp VCF not found: {config.dbsnp} (set [config] dbsnp or pass --arg dbsnp=...)"
 [ -f "{config.dbsnp_tbi}" ] || die "dbsnp index not found: {config.dbsnp_tbi} (set [config] dbsnp_tbi or pass --arg dbsnp_tbi=...)"
-ln -sf "{config.dbsnp}" "$SCRATCH/res/$(basename "{config.dbsnp}")"
-ln -sf "{config.dbsnp_tbi}" "$SCRATCH/res/$(basename "{config.dbsnp_tbi}")"
+ln -sf "$(abspath "{config.dbsnp}")" "$SCRATCH/res/$(basename "{config.dbsnp}")"
+ln -sf "$(abspath "{config.dbsnp_tbi}")" "$SCRATCH/res/$(basename "{config.dbsnp_tbi}")"
 DBSNP="$SCRATCH/res/$(basename "{config.dbsnp}")"
 mkdir -p {config.out_dir}/variant_calling/haplotypecaller/joint_variant_calling
 gatk --java-options "-Xmx{effective_memory_mb}m -XX:-UsePerfData" GenotypeGVCFs --variant gendb://{config.out_dir}/variant_calling/haplotypecaller/joint_variant_calling/{config.joint_interval_name}.joint --output {config.joint_interval_name}.vcf.gz --reference "$REF" --dbsnp $DBSNP --genomicsdb-shared-posixfs-optimizations true --tmp-dir "$SCRATCH/tmp"
@@ -4678,6 +4818,7 @@ trap 'rm -rf "$SCRATCH"' EXIT
 export TMPDIR="$SCRATCH/tmp"
 mkdir -p "$SCRATCH/tmp" "$SCRATCH/ref" "$SCRATCH/res"
 die() { echo "ERROR: $*" >&2; exit 1; }
+abspath() { case "$1" in /*) printf '%s' "$1" ;; *) printf '%s/%s' "$PWD" "$1" ;; esac; }
 mkdir -p {config.out_dir}/variant_calling/haplotypecaller/joint_variant_calling
 bcftools sort --output {config.joint_interval_name}.sort.vcf.gz --temp-dir "$SCRATCH/tmp" --output-type z {input[0]}
 mv {config.joint_interval_name}.sort.vcf.gz {config.out_dir}/variant_calling/haplotypecaller/joint_variant_calling/
@@ -4706,6 +4847,7 @@ trap 'rm -rf "$SCRATCH"' EXIT
 export TMPDIR="$SCRATCH/tmp"
 mkdir -p "$SCRATCH/tmp" "$SCRATCH/ref" "$SCRATCH/res"
 die() { echo "ERROR: $*" >&2; exit 1; }
+abspath() { case "$1" in /*) printf '%s' "$1" ;; *) printf '%s/%s' "$PWD" "$1" ;; esac; }
 mkdir -p {config.out_dir}/variant_calling/haplotypecaller/joint_variant_calling
 gatk --java-options "-Xmx{effective_memory_mb}m -XX:-UsePerfData" MergeVcfs $(for v in {config.out_dir}/variant_calling/haplotypecaller/joint_variant_calling/*.sort.vcf.gz; do echo -n "--INPUT $v "; done) --OUTPUT joint_germline.vcf.gz --TMP_DIR "$SCRATCH/tmp"
 mv joint_germline.vcf.gz joint_germline.vcf.gz.tbi {config.out_dir}/variant_calling/haplotypecaller/joint_variant_calling/
@@ -4735,23 +4877,24 @@ trap 'rm -rf "$SCRATCH"' EXIT
 export TMPDIR="$SCRATCH/tmp"
 mkdir -p "$SCRATCH/tmp" "$SCRATCH/ref" "$SCRATCH/res"
 die() { echo "ERROR: $*" >&2; exit 1; }
+abspath() { case "$1" in /*) printf '%s' "$1" ;; *) printf '%s/%s' "$PWD" "$1" ;; esac; }
 [ -f "{config.fasta}" ] || die "reference FASTA not found: {config.fasta} (set [config] fasta or pass --arg fasta=...)"
-ln -sf "{config.fasta}" "$SCRATCH/ref/reference.fasta"
+ln -sf "$(abspath "{config.fasta}")" "$SCRATCH/ref/reference.fasta"
 REF="$SCRATCH/ref/reference.fasta"
 [ -f "{config.fasta_fai}" ] || die "reference FASTA index not found: {config.fasta_fai} (set [config] fasta_fai or pass --arg fasta_fai=...)"
-ln -sf "{config.fasta_fai}" "$SCRATCH/ref/reference.fasta.fai"
+ln -sf "$(abspath "{config.fasta_fai}")" "$SCRATCH/ref/reference.fasta.fai"
 REF_FAI="$SCRATCH/ref/reference.fasta.fai"
 [ -f "{config.dict}" ] || die "reference sequence dictionary not found: {config.dict} (set [config] dict or pass --arg dict=...)"
-ln -sf "{config.dict}" "$SCRATCH/ref/reference.dict"
+ln -sf "$(abspath "{config.dict}")" "$SCRATCH/ref/reference.dict"
 [ -f "{config.dbsnp}" ] || die "dbsnp VCF not found: {config.dbsnp} (set [config] dbsnp or pass --arg dbsnp=...)"
 [ -f "{config.dbsnp_tbi}" ] || die "dbsnp index not found: {config.dbsnp_tbi} (set [config] dbsnp_tbi or pass --arg dbsnp_tbi=...)"
-ln -sf "{config.dbsnp}" "$SCRATCH/res/$(basename "{config.dbsnp}")"
-ln -sf "{config.dbsnp_tbi}" "$SCRATCH/res/$(basename "{config.dbsnp_tbi}")"
+ln -sf "$(abspath "{config.dbsnp}")" "$SCRATCH/res/$(basename "{config.dbsnp}")"
+ln -sf "$(abspath "{config.dbsnp_tbi}")" "$SCRATCH/res/$(basename "{config.dbsnp_tbi}")"
 DBSNP="$SCRATCH/res/$(basename "{config.dbsnp}")"
 [ -f "{config.known_snps}" ] || die "known-snps VCF not found: {config.known_snps} (set [config] known_snps or pass --arg known_snps=...)"
 [ -f "{config.known_snps_tbi}" ] || die "known-snps index not found: {config.known_snps_tbi} (set [config] known_snps_tbi or pass --arg known_snps_tbi=...)"
-ln -sf "{config.known_snps}" "$SCRATCH/res/$(basename "{config.known_snps}")"
-ln -sf "{config.known_snps_tbi}" "$SCRATCH/res/$(basename "{config.known_snps_tbi}")"
+ln -sf "$(abspath "{config.known_snps}")" "$SCRATCH/res/$(basename "{config.known_snps}")"
+ln -sf "$(abspath "{config.known_snps_tbi}")" "$SCRATCH/res/$(basename "{config.known_snps_tbi}")"
 KNOWN_SNPS="$SCRATCH/res/$(basename "{config.known_snps}")"
 mkdir -p {config.out_dir}/variant_calling/haplotypecaller/joint_variant_calling
 gatk --java-options "-Xmx{effective_memory_mb}m -XX:-UsePerfData" VariantRecalibrator --variant {config.out_dir}/variant_calling/haplotypecaller/joint_variant_calling/joint_germline.vcf.gz --output joint_variant_calling_SNP.recal --tranches-file joint_variant_calling_SNP.tranches --reference "$REF" --tmp-dir "$SCRATCH/tmp" --resource:1000G,known=false,training=true,truth=true,prior=10.0 $KNOWN_SNPS --resource:dbsnp,known=false,training=true,truth=false,prior=2.0 $DBSNP -an QD -an MQ -an MQRankSum -an ReadPosRankSum -an FS -an SOR -mode SNP
@@ -4782,26 +4925,27 @@ trap 'rm -rf "$SCRATCH"' EXIT
 export TMPDIR="$SCRATCH/tmp"
 mkdir -p "$SCRATCH/tmp" "$SCRATCH/ref" "$SCRATCH/res"
 die() { echo "ERROR: $*" >&2; exit 1; }
+abspath() { case "$1" in /*) printf '%s' "$1" ;; *) printf '%s/%s' "$PWD" "$1" ;; esac; }
 [ -f "{config.fasta}" ] || die "reference FASTA not found: {config.fasta} (set [config] fasta or pass --arg fasta=...)"
-ln -sf "{config.fasta}" "$SCRATCH/ref/reference.fasta"
+ln -sf "$(abspath "{config.fasta}")" "$SCRATCH/ref/reference.fasta"
 REF="$SCRATCH/ref/reference.fasta"
 [ -f "{config.fasta_fai}" ] || die "reference FASTA index not found: {config.fasta_fai} (set [config] fasta_fai or pass --arg fasta_fai=...)"
-ln -sf "{config.fasta_fai}" "$SCRATCH/ref/reference.fasta.fai"
+ln -sf "$(abspath "{config.fasta_fai}")" "$SCRATCH/ref/reference.fasta.fai"
 REF_FAI="$SCRATCH/ref/reference.fasta.fai"
 [ -f "{config.dict}" ] || die "reference sequence dictionary not found: {config.dict} (set [config] dict or pass --arg dict=...)"
-ln -sf "{config.dict}" "$SCRATCH/ref/reference.dict"
+ln -sf "$(abspath "{config.dict}")" "$SCRATCH/ref/reference.dict"
 [ -f "{config.dbsnp}" ] || die "dbsnp VCF not found: {config.dbsnp} (set [config] dbsnp or pass --arg dbsnp=...)"
 [ -f "{config.dbsnp_tbi}" ] || die "dbsnp index not found: {config.dbsnp_tbi} (set [config] dbsnp_tbi or pass --arg dbsnp_tbi=...)"
-ln -sf "{config.dbsnp}" "$SCRATCH/res/$(basename "{config.dbsnp}")"
-ln -sf "{config.dbsnp_tbi}" "$SCRATCH/res/$(basename "{config.dbsnp_tbi}")"
+ln -sf "$(abspath "{config.dbsnp}")" "$SCRATCH/res/$(basename "{config.dbsnp}")"
+ln -sf "$(abspath "{config.dbsnp_tbi}")" "$SCRATCH/res/$(basename "{config.dbsnp_tbi}")"
 DBSNP="$SCRATCH/res/$(basename "{config.dbsnp}")"
 for v in $(echo {config.known_indels} | tr -d '[]"' | tr ',' ' '); do
     [ -f "$v" ] || die "known-indels VCF not found: $v (set [config] known_indels or pass --arg known_indels=...)"
-    ln -sf "$v" "$SCRATCH/res/$(basename "$v")"
+    ln -sf "$(abspath "$v")" "$SCRATCH/res/$(basename "$v")"
 done
 for v in $(echo {config.known_indels_tbi} | tr -d '[]"' | tr ',' ' '); do
     [ -f "$v" ] || die "known-indels index not found: $v (set [config] known_indels_tbi or pass --arg known_indels_tbi=...)"
-    ln -sf "$v" "$SCRATCH/res/$(basename "$v")"
+    ln -sf "$(abspath "$v")" "$SCRATCH/res/$(basename "$v")"
 done
 mkdir -p {config.out_dir}/variant_calling/haplotypecaller/joint_variant_calling
 SITES=""
@@ -4843,14 +4987,15 @@ trap 'rm -rf "$SCRATCH"' EXIT
 export TMPDIR="$SCRATCH/tmp"
 mkdir -p "$SCRATCH/tmp" "$SCRATCH/ref" "$SCRATCH/res"
 die() { echo "ERROR: $*" >&2; exit 1; }
+abspath() { case "$1" in /*) printf '%s' "$1" ;; *) printf '%s/%s' "$PWD" "$1" ;; esac; }
 [ -f "{config.fasta}" ] || die "reference FASTA not found: {config.fasta} (set [config] fasta or pass --arg fasta=...)"
-ln -sf "{config.fasta}" "$SCRATCH/ref/reference.fasta"
+ln -sf "$(abspath "{config.fasta}")" "$SCRATCH/ref/reference.fasta"
 REF="$SCRATCH/ref/reference.fasta"
 [ -f "{config.fasta_fai}" ] || die "reference FASTA index not found: {config.fasta_fai} (set [config] fasta_fai or pass --arg fasta_fai=...)"
-ln -sf "{config.fasta_fai}" "$SCRATCH/ref/reference.fasta.fai"
+ln -sf "$(abspath "{config.fasta_fai}")" "$SCRATCH/ref/reference.fasta.fai"
 REF_FAI="$SCRATCH/ref/reference.fasta.fai"
 [ -f "{config.dict}" ] || die "reference sequence dictionary not found: {config.dict} (set [config] dict or pass --arg dict=...)"
-ln -sf "{config.dict}" "$SCRATCH/ref/reference.dict"
+ln -sf "$(abspath "{config.dict}")" "$SCRATCH/ref/reference.dict"
 mkdir -p {config.out_dir}/variant_calling/haplotypecaller/joint_variant_calling
 gatk --java-options "-Xmx{effective_memory_mb}m -XX:-UsePerfData" ApplyVQSR --variant {config.out_dir}/variant_calling/haplotypecaller/joint_variant_calling/joint_germline.vcf.gz --output recalibrated_joint_variant_calling_SNP.vcf.gz --reference "$REF" --tranches-file {config.out_dir}/variant_calling/haplotypecaller/joint_variant_calling/joint_variant_calling_SNP.tranches --recal-file {config.out_dir}/variant_calling/haplotypecaller/joint_variant_calling/joint_variant_calling_SNP.recal --tmp-dir "$SCRATCH/tmp" --truth-sensitivity-filter-level 99.9 -mode SNP
 mv recalibrated_joint_variant_calling_SNP.vcf.gz recalibrated_joint_variant_calling_SNP.vcf.gz.tbi {config.out_dir}/variant_calling/haplotypecaller/joint_variant_calling/
@@ -4884,14 +5029,15 @@ trap 'rm -rf "$SCRATCH"' EXIT
 export TMPDIR="$SCRATCH/tmp"
 mkdir -p "$SCRATCH/tmp" "$SCRATCH/ref" "$SCRATCH/res"
 die() { echo "ERROR: $*" >&2; exit 1; }
+abspath() { case "$1" in /*) printf '%s' "$1" ;; *) printf '%s/%s' "$PWD" "$1" ;; esac; }
 [ -f "{config.fasta}" ] || die "reference FASTA not found: {config.fasta} (set [config] fasta or pass --arg fasta=...)"
-ln -sf "{config.fasta}" "$SCRATCH/ref/reference.fasta"
+ln -sf "$(abspath "{config.fasta}")" "$SCRATCH/ref/reference.fasta"
 REF="$SCRATCH/ref/reference.fasta"
 [ -f "{config.fasta_fai}" ] || die "reference FASTA index not found: {config.fasta_fai} (set [config] fasta_fai or pass --arg fasta_fai=...)"
-ln -sf "{config.fasta_fai}" "$SCRATCH/ref/reference.fasta.fai"
+ln -sf "$(abspath "{config.fasta_fai}")" "$SCRATCH/ref/reference.fasta.fai"
 REF_FAI="$SCRATCH/ref/reference.fasta.fai"
 [ -f "{config.dict}" ] || die "reference sequence dictionary not found: {config.dict} (set [config] dict or pass --arg dict=...)"
-ln -sf "{config.dict}" "$SCRATCH/ref/reference.dict"
+ln -sf "$(abspath "{config.dict}")" "$SCRATCH/ref/reference.dict"
 mkdir -p {config.out_dir}/variant_calling/haplotypecaller/joint_variant_calling
 gatk --java-options "-Xmx{effective_memory_mb}m -XX:-UsePerfData" ApplyVQSR --variant {config.out_dir}/variant_calling/haplotypecaller/joint_variant_calling/recalibrated_joint_variant_calling_SNP.vcf.gz --output joint_germline_recalibrated.vcf.gz --reference "$REF" --tranches-file {config.out_dir}/variant_calling/haplotypecaller/joint_variant_calling/joint_variant_calling_INDEL.tranches --recal-file {config.out_dir}/variant_calling/haplotypecaller/joint_variant_calling/joint_variant_calling_INDEL.recal --tmp-dir "$SCRATCH/tmp" --truth-sensitivity-filter-level 99.9 -mode INDEL
 mv joint_germline_recalibrated.vcf.gz joint_germline_recalibrated.vcf.gz.tbi {config.out_dir}/variant_calling/haplotypecaller/joint_variant_calling/
@@ -5000,6 +5146,10 @@ description = "VEP annotation of the recalibrated joint VCF (nf-core ENSEMBLVEP_
 when = "config.call_haplotypecaller && config.joint_germline && config.annotate_vep && config.vep_cache_ready"
 log = "logs/ensemblvep_vep_joint.log"
 shell = """
+if [ ! -d "{config.vep_dir_cache}" ]; then
+  echo "ERROR: VEP cache directory not found: {config.vep_dir_cache} (set [config] vep_dir_cache or pass --arg vep_dir_cache=...)" >&2
+  exit 1
+fi
 mkdir -p {config.out_dir}/annotation/haplotypecaller/joint_variant_calling {config.out_dir}/reports/EnsemblVEP/haplotypecaller/joint_variant_calling
 vep -i {input[0]} -o joint_germline_recalibrated_VEP.ann.vcf.gz --stats_file joint_germline_recalibrated_VEP.ann.summary.html --vcf --compress_output bgzip --assembly {config.vep_genome} --species {config.vep_species} --cache --cache_version {config.vep_cache_version} --dir_cache {config.vep_dir_cache} --fork 6
 tabix joint_germline_recalibrated_VEP.ann.vcf.gz
@@ -5338,8 +5488,9 @@ trap 'rm -rf "$SCRATCH"' EXIT
 export TMPDIR="$SCRATCH/tmp"
 mkdir -p "$SCRATCH/tmp" "$SCRATCH/ref" "$SCRATCH/res"
 die() { echo "ERROR: $*" >&2; exit 1; }
+abspath() { case "$1" in /*) printf '%s' "$1" ;; *) printf '%s/%s' "$PWD" "$1" ;; esac; }
 [ -f "{config.fasta_fai}" ] || die "reference FASTA index not found: {config.fasta_fai} (set [config] fasta_fai or pass --arg fasta_fai=...)"
-ln -sf "{config.fasta_fai}" "$SCRATCH/ref/reference.fasta.fai"
+ln -sf "$(abspath "{config.fasta_fai}")" "$SCRATCH/ref/reference.fasta.fai"
 REF_FAI="$SCRATCH/ref/reference.fasta.fai"
 mkdir -p {config.out_dir}/intervals
 awk -v c="{chr}" -v FS="\\t" -v OFS="\\t" '$1==c {print $1, "0", $2}' "$REF_FAI" > {chr}.bed
@@ -5401,34 +5552,35 @@ trap 'rm -rf "$SCRATCH"' EXIT
 export TMPDIR="$SCRATCH/tmp"
 mkdir -p "$SCRATCH/tmp" "$SCRATCH/ref" "$SCRATCH/res"
 die() { echo "ERROR: $*" >&2; exit 1; }
+abspath() { case "$1" in /*) printf '%s' "$1" ;; *) printf '%s/%s' "$PWD" "$1" ;; esac; }
 [ -f "{config.fasta}" ] || die "reference FASTA not found: {config.fasta} (set [config] fasta or pass --arg fasta=...)"
-ln -sf "{config.fasta}" "$SCRATCH/ref/reference.fasta"
+ln -sf "$(abspath "{config.fasta}")" "$SCRATCH/ref/reference.fasta"
 REF="$SCRATCH/ref/reference.fasta"
 [ -f "{config.fasta_fai}" ] || die "reference FASTA index not found: {config.fasta_fai} (set [config] fasta_fai or pass --arg fasta_fai=...)"
-ln -sf "{config.fasta_fai}" "$SCRATCH/ref/reference.fasta.fai"
+ln -sf "$(abspath "{config.fasta_fai}")" "$SCRATCH/ref/reference.fasta.fai"
 REF_FAI="$SCRATCH/ref/reference.fasta.fai"
 [ -f "{config.dict}" ] || die "reference sequence dictionary not found: {config.dict} (set [config] dict or pass --arg dict=...)"
-ln -sf "{config.dict}" "$SCRATCH/ref/reference.dict"
+ln -sf "$(abspath "{config.dict}")" "$SCRATCH/ref/reference.dict"
 [ -f "{config.dbsnp}" ] || die "dbsnp VCF not found: {config.dbsnp} (set [config] dbsnp or pass --arg dbsnp=...)"
 [ -f "{config.dbsnp_tbi}" ] || die "dbsnp index not found: {config.dbsnp_tbi} (set [config] dbsnp_tbi or pass --arg dbsnp_tbi=...)"
-ln -sf "{config.dbsnp}" "$SCRATCH/res/$(basename "{config.dbsnp}")"
-ln -sf "{config.dbsnp_tbi}" "$SCRATCH/res/$(basename "{config.dbsnp_tbi}")"
+ln -sf "$(abspath "{config.dbsnp}")" "$SCRATCH/res/$(basename "{config.dbsnp}")"
+ln -sf "$(abspath "{config.dbsnp_tbi}")" "$SCRATCH/res/$(basename "{config.dbsnp_tbi}")"
 DBSNP="$SCRATCH/res/$(basename "{config.dbsnp}")"
 for v in $(echo {config.known_indels} | tr -d '[]"' | tr ',' ' '); do
     [ -f "$v" ] || die "known-indels VCF not found: $v (set [config] known_indels or pass --arg known_indels=...)"
-    ln -sf "$v" "$SCRATCH/res/$(basename "$v")"
+    ln -sf "$(abspath "$v")" "$SCRATCH/res/$(basename "$v")"
 done
 for v in $(echo {config.known_indels_tbi} | tr -d '[]"' | tr ',' ' '); do
     [ -f "$v" ] || die "known-indels index not found: $v (set [config] known_indels_tbi or pass --arg known_indels_tbi=...)"
-    ln -sf "$v" "$SCRATCH/res/$(basename "$v")"
+    ln -sf "$(abspath "$v")" "$SCRATCH/res/$(basename "$v")"
 done
 mkdir -p {config.out_dir}/preprocessing/recal_table/{sample}/scatter
 SITES="--known-sites $DBSNP"
 for v in $(echo {config.known_indels} | tr -d '[]"' | tr ',' ' '); do
     SITES="$SITES --known-sites $SCRATCH/res/$(basename "$v")"
 done
-gatk --java-options "-Xmx{effective_memory_mb}m -XX:-UsePerfData" BaseRecalibrator --input {input[0]} --output {chr}.table --reference "$REF" $SITES --intervals {config.out_dir}/intervals/{chr}.bed.gz --tmp-dir "$SCRATCH/tmp"
-mv {chr}.table {config.out_dir}/preprocessing/recal_table/{sample}/scatter/
+gatk --java-options "-Xmx{effective_memory_mb}m -XX:-UsePerfData" BaseRecalibrator --input {input[0]} --output "$SCRATCH/{chr}.table" --reference "$REF" $SITES --intervals {config.out_dir}/intervals/{chr}.bed.gz --tmp-dir "$SCRATCH/tmp"
+mv "$SCRATCH/{chr}.table" {config.out_dir}/preprocessing/recal_table/{sample}/scatter/
 """
 
 [rules.resources]
@@ -5454,6 +5606,7 @@ trap 'rm -rf "$SCRATCH"' EXIT
 export TMPDIR="$SCRATCH/tmp"
 mkdir -p "$SCRATCH/tmp" "$SCRATCH/ref" "$SCRATCH/res"
 die() { echo "ERROR: $*" >&2; exit 1; }
+abspath() { case "$1" in /*) printf '%s' "$1" ;; *) printf '%s/%s' "$PWD" "$1" ;; esac; }
 mkdir -p {config.out_dir}/preprocessing/recal_table/{sample}
 gatk --java-options "-Xmx{effective_memory_mb}m -XX:-UsePerfData" GatherBQSRReports $(for t in {input}; do echo -n "--input $t "; done) --output {sample}.recal.table --tmp-dir "$SCRATCH/tmp"
 mv {sample}.recal.table {config.out_dir}/preprocessing/recal_table/{sample}/
@@ -5484,17 +5637,18 @@ trap 'rm -rf "$SCRATCH"' EXIT
 export TMPDIR="$SCRATCH/tmp"
 mkdir -p "$SCRATCH/tmp" "$SCRATCH/ref" "$SCRATCH/res"
 die() { echo "ERROR: $*" >&2; exit 1; }
+abspath() { case "$1" in /*) printf '%s' "$1" ;; *) printf '%s/%s' "$PWD" "$1" ;; esac; }
 [ -f "{config.fasta}" ] || die "reference FASTA not found: {config.fasta} (set [config] fasta or pass --arg fasta=...)"
-ln -sf "{config.fasta}" "$SCRATCH/ref/reference.fasta"
+ln -sf "$(abspath "{config.fasta}")" "$SCRATCH/ref/reference.fasta"
 REF="$SCRATCH/ref/reference.fasta"
 [ -f "{config.fasta_fai}" ] || die "reference FASTA index not found: {config.fasta_fai} (set [config] fasta_fai or pass --arg fasta_fai=...)"
-ln -sf "{config.fasta_fai}" "$SCRATCH/ref/reference.fasta.fai"
+ln -sf "$(abspath "{config.fasta_fai}")" "$SCRATCH/ref/reference.fasta.fai"
 REF_FAI="$SCRATCH/ref/reference.fasta.fai"
 [ -f "{config.dict}" ] || die "reference sequence dictionary not found: {config.dict} (set [config] dict or pass --arg dict=...)"
-ln -sf "{config.dict}" "$SCRATCH/ref/reference.dict"
+ln -sf "$(abspath "{config.dict}")" "$SCRATCH/ref/reference.dict"
 mkdir -p {config.out_dir}/recalibrated/{sample}/scatter
-gatk --java-options "-Xmx{effective_memory_mb}m -XX:-UsePerfData" ApplyBQSR --input {input[0]} --output {chr}.recal.{config.alignment_ext} --reference "$REF" --bqsr-recal-file {input[1]} --intervals {config.out_dir}/intervals/{chr}.bed.gz --tmp-dir "$SCRATCH/tmp"
-mv {chr}.recal.{config.alignment_ext} {config.out_dir}/recalibrated/{sample}/scatter/
+gatk --java-options "-Xmx{effective_memory_mb}m -XX:-UsePerfData" ApplyBQSR --input {input[0]} --output "$SCRATCH/{chr}.recal.{config.alignment_ext}" --reference "$REF" --bqsr-recal-file {input[1]} --intervals {config.out_dir}/intervals/{chr}.bed.gz --tmp-dir "$SCRATCH/tmp"
+mv "$SCRATCH/{chr}.recal.{config.alignment_ext}" {config.out_dir}/recalibrated/{sample}/scatter/
 """
 
 [rules.resources]
@@ -5523,14 +5677,15 @@ trap 'rm -rf "$SCRATCH"' EXIT
 export TMPDIR="$SCRATCH/tmp"
 mkdir -p "$SCRATCH/tmp" "$SCRATCH/ref" "$SCRATCH/res"
 die() { echo "ERROR: $*" >&2; exit 1; }
+abspath() { case "$1" in /*) printf '%s' "$1" ;; *) printf '%s/%s' "$PWD" "$1" ;; esac; }
 [ -f "{config.fasta}" ] || die "reference FASTA not found: {config.fasta} (set [config] fasta or pass --arg fasta=...)"
-ln -sf "{config.fasta}" "$SCRATCH/ref/reference.fasta"
+ln -sf "$(abspath "{config.fasta}")" "$SCRATCH/ref/reference.fasta"
 REF="$SCRATCH/ref/reference.fasta"
 [ -f "{config.fasta_fai}" ] || die "reference FASTA index not found: {config.fasta_fai} (set [config] fasta_fai or pass --arg fasta_fai=...)"
-ln -sf "{config.fasta_fai}" "$SCRATCH/ref/reference.fasta.fai"
+ln -sf "$(abspath "{config.fasta_fai}")" "$SCRATCH/ref/reference.fasta.fai"
 REF_FAI="$SCRATCH/ref/reference.fasta.fai"
 [ -f "{config.dict}" ] || die "reference sequence dictionary not found: {config.dict} (set [config] dict or pass --arg dict=...)"
-ln -sf "{config.dict}" "$SCRATCH/ref/reference.dict"
+ln -sf "$(abspath "{config.dict}")" "$SCRATCH/ref/reference.dict"
 mkdir -p {config.out_dir}/recalibrated/{sample}
 # CRAM 3.0 like the markduplicates rule (line ~592): the GATK 4.5 reader
 # in envs/gatk4.yaml rejects CRAM 3.1, which samtools 1.24 writes by
@@ -5567,22 +5722,23 @@ trap 'rm -rf "$SCRATCH"' EXIT
 export TMPDIR="$SCRATCH/tmp"
 mkdir -p "$SCRATCH/tmp" "$SCRATCH/ref" "$SCRATCH/res"
 die() { echo "ERROR: $*" >&2; exit 1; }
+abspath() { case "$1" in /*) printf '%s' "$1" ;; *) printf '%s/%s' "$PWD" "$1" ;; esac; }
 [ -f "{config.fasta}" ] || die "reference FASTA not found: {config.fasta} (set [config] fasta or pass --arg fasta=...)"
-ln -sf "{config.fasta}" "$SCRATCH/ref/reference.fasta"
+ln -sf "$(abspath "{config.fasta}")" "$SCRATCH/ref/reference.fasta"
 REF="$SCRATCH/ref/reference.fasta"
 [ -f "{config.fasta_fai}" ] || die "reference FASTA index not found: {config.fasta_fai} (set [config] fasta_fai or pass --arg fasta_fai=...)"
-ln -sf "{config.fasta_fai}" "$SCRATCH/ref/reference.fasta.fai"
+ln -sf "$(abspath "{config.fasta_fai}")" "$SCRATCH/ref/reference.fasta.fai"
 REF_FAI="$SCRATCH/ref/reference.fasta.fai"
 [ -f "{config.dict}" ] || die "reference sequence dictionary not found: {config.dict} (set [config] dict or pass --arg dict=...)"
-ln -sf "{config.dict}" "$SCRATCH/ref/reference.dict"
+ln -sf "$(abspath "{config.dict}")" "$SCRATCH/ref/reference.dict"
 [ -f "{config.dbsnp}" ] || die "dbsnp VCF not found: {config.dbsnp} (set [config] dbsnp or pass --arg dbsnp=...)"
 [ -f "{config.dbsnp_tbi}" ] || die "dbsnp index not found: {config.dbsnp_tbi} (set [config] dbsnp_tbi or pass --arg dbsnp_tbi=...)"
-ln -sf "{config.dbsnp}" "$SCRATCH/res/$(basename "{config.dbsnp}")"
-ln -sf "{config.dbsnp_tbi}" "$SCRATCH/res/$(basename "{config.dbsnp_tbi}")"
+ln -sf "$(abspath "{config.dbsnp}")" "$SCRATCH/res/$(basename "{config.dbsnp}")"
+ln -sf "$(abspath "{config.dbsnp_tbi}")" "$SCRATCH/res/$(basename "{config.dbsnp_tbi}")"
 DBSNP="$SCRATCH/res/$(basename "{config.dbsnp}")"
 mkdir -p {config.out_dir}/variant_calling/haplotypecaller/{sample}/scatter
-gatk --java-options "-Xmx{effective_memory_mb}m -XX:-UsePerfData" HaplotypeCaller --input {input[0]} --output {chr}.haplotypecaller.vcf.gz --reference "$REF" --native-pair-hmm-threads 2 --dbsnp $DBSNP --tmp-dir "$SCRATCH/tmp" --pcr-indel-model {config.gatk_pcr_indel_model} --intervals {config.out_dir}/intervals/{chr}.bed.gz
-mv {chr}.haplotypecaller.vcf.gz {chr}.haplotypecaller.vcf.gz.tbi {config.out_dir}/variant_calling/haplotypecaller/{sample}/scatter/
+gatk --java-options "-Xmx{effective_memory_mb}m -XX:-UsePerfData" HaplotypeCaller --input {input[0]} --output "$SCRATCH/{chr}.haplotypecaller.vcf.gz" --reference "$REF" --native-pair-hmm-threads 2 --dbsnp $DBSNP --tmp-dir "$SCRATCH/tmp" --pcr-indel-model {config.gatk_pcr_indel_model} --intervals {config.out_dir}/intervals/{chr}.bed.gz
+mv "$SCRATCH/{chr}.haplotypecaller.vcf.gz" "$SCRATCH/{chr}.haplotypecaller.vcf.gz.tbi" {config.out_dir}/variant_calling/haplotypecaller/{sample}/scatter/
 """
 
 [rules.resources]
@@ -5611,6 +5767,7 @@ trap 'rm -rf "$SCRATCH"' EXIT
 export TMPDIR="$SCRATCH/tmp"
 mkdir -p "$SCRATCH/tmp" "$SCRATCH/ref" "$SCRATCH/res"
 die() { echo "ERROR: $*" >&2; exit 1; }
+abspath() { case "$1" in /*) printf '%s' "$1" ;; *) printf '%s/%s' "$PWD" "$1" ;; esac; }
 mkdir -p {config.out_dir}/variant_calling/haplotypecaller/{sample}
 gatk --java-options "-Xmx{effective_memory_mb}m -XX:-UsePerfData" MergeVcfs $(for v in {input}; do echo -n "--INPUT $v "; done) --OUTPUT {sample}.haplotypecaller.vcf.gz --TMP_DIR "$SCRATCH/tmp"
 tabix -f {sample}.haplotypecaller.vcf.gz
@@ -5648,22 +5805,23 @@ trap 'rm -rf "$SCRATCH"' EXIT
 export TMPDIR="$SCRATCH/tmp"
 mkdir -p "$SCRATCH/tmp" "$SCRATCH/ref" "$SCRATCH/res"
 die() { echo "ERROR: $*" >&2; exit 1; }
+abspath() { case "$1" in /*) printf '%s' "$1" ;; *) printf '%s/%s' "$PWD" "$1" ;; esac; }
 [ -f "{config.fasta}" ] || die "reference FASTA not found: {config.fasta} (set [config] fasta or pass --arg fasta=...)"
-ln -sf "{config.fasta}" "$SCRATCH/ref/reference.fasta"
+ln -sf "$(abspath "{config.fasta}")" "$SCRATCH/ref/reference.fasta"
 REF="$SCRATCH/ref/reference.fasta"
 [ -f "{config.fasta_fai}" ] || die "reference FASTA index not found: {config.fasta_fai} (set [config] fasta_fai or pass --arg fasta_fai=...)"
-ln -sf "{config.fasta_fai}" "$SCRATCH/ref/reference.fasta.fai"
+ln -sf "$(abspath "{config.fasta_fai}")" "$SCRATCH/ref/reference.fasta.fai"
 REF_FAI="$SCRATCH/ref/reference.fasta.fai"
 [ -f "{config.dict}" ] || die "reference sequence dictionary not found: {config.dict} (set [config] dict or pass --arg dict=...)"
-ln -sf "{config.dict}" "$SCRATCH/ref/reference.dict"
+ln -sf "$(abspath "{config.dict}")" "$SCRATCH/ref/reference.dict"
 [ -f "{config.dbsnp}" ] || die "dbsnp VCF not found: {config.dbsnp} (set [config] dbsnp or pass --arg dbsnp=...)"
 [ -f "{config.dbsnp_tbi}" ] || die "dbsnp index not found: {config.dbsnp_tbi} (set [config] dbsnp_tbi or pass --arg dbsnp_tbi=...)"
-ln -sf "{config.dbsnp}" "$SCRATCH/res/$(basename "{config.dbsnp}")"
-ln -sf "{config.dbsnp_tbi}" "$SCRATCH/res/$(basename "{config.dbsnp_tbi}")"
+ln -sf "$(abspath "{config.dbsnp}")" "$SCRATCH/res/$(basename "{config.dbsnp}")"
+ln -sf "$(abspath "{config.dbsnp_tbi}")" "$SCRATCH/res/$(basename "{config.dbsnp_tbi}")"
 DBSNP="$SCRATCH/res/$(basename "{config.dbsnp}")"
 mkdir -p {config.out_dir}/variant_calling/haplotypecaller/{sample}/scatter
-gatk --java-options "-Xmx{effective_memory_mb}m -XX:-UsePerfData" HaplotypeCaller --input {input[0]} --output {chr}.haplotypecaller.g.vcf.gz --reference "$REF" --native-pair-hmm-threads 2 --dbsnp $DBSNP --tmp-dir "$SCRATCH/tmp" --pcr-indel-model {config.gatk_pcr_indel_model} -ERC GVCF --intervals {config.out_dir}/intervals/{chr}.bed.gz
-mv {chr}.haplotypecaller.g.vcf.gz {chr}.haplotypecaller.g.vcf.gz.tbi {config.out_dir}/variant_calling/haplotypecaller/{sample}/scatter/
+gatk --java-options "-Xmx{effective_memory_mb}m -XX:-UsePerfData" HaplotypeCaller --input {input[0]} --output "$SCRATCH/{chr}.haplotypecaller.g.vcf.gz" --reference "$REF" --native-pair-hmm-threads 2 --dbsnp $DBSNP --tmp-dir "$SCRATCH/tmp" --pcr-indel-model {config.gatk_pcr_indel_model} -ERC GVCF --intervals {config.out_dir}/intervals/{chr}.bed.gz
+mv "$SCRATCH/{chr}.haplotypecaller.g.vcf.gz" "$SCRATCH/{chr}.haplotypecaller.g.vcf.gz.tbi" {config.out_dir}/variant_calling/haplotypecaller/{sample}/scatter/
 """
 
 [rules.resources]
@@ -5687,6 +5845,7 @@ trap 'rm -rf "$SCRATCH"' EXIT
 export TMPDIR="$SCRATCH/tmp"
 mkdir -p "$SCRATCH/tmp" "$SCRATCH/ref" "$SCRATCH/res"
 die() { echo "ERROR: $*" >&2; exit 1; }
+abspath() { case "$1" in /*) printf '%s' "$1" ;; *) printf '%s/%s' "$PWD" "$1" ;; esac; }
 mkdir -p {config.out_dir}/variant_calling/haplotypecaller/joint_variant_calling/scatter
 GVCFS=""
 for v in {config.out_dir}/variant_calling/haplotypecaller/*/scatter/{chr}.haplotypecaller.g.vcf.gz; do GVCFS="$GVCFS --variant $v"; done
@@ -5721,18 +5880,19 @@ trap 'rm -rf "$SCRATCH"' EXIT
 export TMPDIR="$SCRATCH/tmp"
 mkdir -p "$SCRATCH/tmp" "$SCRATCH/ref" "$SCRATCH/res"
 die() { echo "ERROR: $*" >&2; exit 1; }
+abspath() { case "$1" in /*) printf '%s' "$1" ;; *) printf '%s/%s' "$PWD" "$1" ;; esac; }
 [ -f "{config.fasta}" ] || die "reference FASTA not found: {config.fasta} (set [config] fasta or pass --arg fasta=...)"
-ln -sf "{config.fasta}" "$SCRATCH/ref/reference.fasta"
+ln -sf "$(abspath "{config.fasta}")" "$SCRATCH/ref/reference.fasta"
 REF="$SCRATCH/ref/reference.fasta"
 [ -f "{config.fasta_fai}" ] || die "reference FASTA index not found: {config.fasta_fai} (set [config] fasta_fai or pass --arg fasta_fai=...)"
-ln -sf "{config.fasta_fai}" "$SCRATCH/ref/reference.fasta.fai"
+ln -sf "$(abspath "{config.fasta_fai}")" "$SCRATCH/ref/reference.fasta.fai"
 REF_FAI="$SCRATCH/ref/reference.fasta.fai"
 [ -f "{config.dict}" ] || die "reference sequence dictionary not found: {config.dict} (set [config] dict or pass --arg dict=...)"
-ln -sf "{config.dict}" "$SCRATCH/ref/reference.dict"
+ln -sf "$(abspath "{config.dict}")" "$SCRATCH/ref/reference.dict"
 [ -f "{config.dbsnp}" ] || die "dbsnp VCF not found: {config.dbsnp} (set [config] dbsnp or pass --arg dbsnp=...)"
 [ -f "{config.dbsnp_tbi}" ] || die "dbsnp index not found: {config.dbsnp_tbi} (set [config] dbsnp_tbi or pass --arg dbsnp_tbi=...)"
-ln -sf "{config.dbsnp}" "$SCRATCH/res/$(basename "{config.dbsnp}")"
-ln -sf "{config.dbsnp_tbi}" "$SCRATCH/res/$(basename "{config.dbsnp_tbi}")"
+ln -sf "$(abspath "{config.dbsnp}")" "$SCRATCH/res/$(basename "{config.dbsnp}")"
+ln -sf "$(abspath "{config.dbsnp_tbi}")" "$SCRATCH/res/$(basename "{config.dbsnp_tbi}")"
 DBSNP="$SCRATCH/res/$(basename "{config.dbsnp}")"
 mkdir -p {config.out_dir}/variant_calling/haplotypecaller/joint_variant_calling/scatter
 gatk --java-options "-Xmx{effective_memory_mb}m -XX:-UsePerfData" GenotypeGVCFs --variant gendb://{config.out_dir}/variant_calling/haplotypecaller/joint_variant_calling/scatter/{chr}.joint --output {chr}.vcf.gz --reference "$REF" --dbsnp $DBSNP --genomicsdb-shared-posixfs-optimizations true --intervals {config.out_dir}/intervals/{chr}.bed.gz --tmp-dir "$SCRATCH/tmp"
@@ -5760,6 +5920,7 @@ trap 'rm -rf "$SCRATCH"' EXIT
 export TMPDIR="$SCRATCH/tmp"
 mkdir -p "$SCRATCH/tmp" "$SCRATCH/ref" "$SCRATCH/res"
 die() { echo "ERROR: $*" >&2; exit 1; }
+abspath() { case "$1" in /*) printf '%s' "$1" ;; *) printf '%s/%s' "$PWD" "$1" ;; esac; }
 mkdir -p {config.out_dir}/variant_calling/haplotypecaller/joint_variant_calling/scatter
 bcftools sort --output {chr}.sort.vcf.gz --temp-dir "$SCRATCH/tmp" --output-type z {input[0]}
 mv {chr}.sort.vcf.gz {config.out_dir}/variant_calling/haplotypecaller/joint_variant_calling/scatter/
@@ -5791,6 +5952,7 @@ trap 'rm -rf "$SCRATCH"' EXIT
 export TMPDIR="$SCRATCH/tmp"
 mkdir -p "$SCRATCH/tmp" "$SCRATCH/ref" "$SCRATCH/res"
 die() { echo "ERROR: $*" >&2; exit 1; }
+abspath() { case "$1" in /*) printf '%s' "$1" ;; *) printf '%s/%s' "$PWD" "$1" ;; esac; }
 mkdir -p {config.out_dir}/variant_calling/haplotypecaller/joint_variant_calling
 gatk --java-options "-Xmx{effective_memory_mb}m -XX:-UsePerfData" MergeVcfs $(for v in {input}; do echo -n "--INPUT $v "; done) --OUTPUT joint_germline.vcf.gz --TMP_DIR "$SCRATCH/tmp"
 mv joint_germline.vcf.gz joint_germline.vcf.gz.tbi {config.out_dir}/variant_calling/haplotypecaller/joint_variant_calling/
@@ -5902,6 +6064,7 @@ trap 'rm -rf "$SCRATCH"' EXIT
 export TMPDIR="$SCRATCH/tmp"
 mkdir -p "$SCRATCH/tmp" "$SCRATCH/ref" "$SCRATCH/res"
 die() { echo "ERROR: $*" >&2; exit 1; }
+abspath() { case "$1" in /*) printf '%s' "$1" ;; *) printf '%s/%s' "$PWD" "$1" ;; esac; }
 mkdir -p {config.out_dir}
 cp -L assets/nf-core-sarek_logo_light.png {config.out_dir}/
 cd {config.out_dir}
