@@ -16,10 +16,12 @@ whole-exome sequencing (WGS/WES) data, germline by default: FastQC quality
 control, fastp trimming and splitting, BWA-MEM alignment with read-group
 metadata, GATK MarkDuplicates with CRAM conversion, base quality score
 recalibration (BQSR), single-sample HaplotypeCaller variant calling, CNN 1D
-scoring with tranche filtering, VEP annotation, per-sample QC (mosdepth,
-samtools stats, bcftools stats, vcftools TsTv/FILTER summaries) and a final
-MultiQC report. You get CRAM alignments, recalibration tables, filtered and
-annotated VCFs, per-sample QC reports and a MultiQC report.
+scoring with tranche filtering, VEP annotation (opt-in through the VEP-cache
+gate: `vep_cache_ready = true` with a cache at `vep_dir_cache`), per-sample QC
+(mosdepth, samtools stats, bcftools stats, vcftools TsTv/FILTER summaries)
+and a final MultiQC report. You get CRAM alignments, recalibration tables,
+filtered VCFs (annotated VCFs when the VEP cache is enabled), per-sample QC
+reports and a MultiQC report.
 
 Every optional upstream branch is ported alongside the default path and gated
 by config flags: reference preparation (`prepare_reference`), the `bwa-mem2`
@@ -33,9 +35,15 @@ varlociraptor, ASCAT, Control-FREEC, MSIsensor2 and
 NGSCheckMate (`call_*` / `tools_ngscheckmate`), and joint germline genotyping
 with VQSR (`joint_germline = true`), per-chromosome scatter/gather for the
 GATK steps (`scatter_gatk = true`), and per-caller VCF QC + VEP annotation
-(auto-enabled with each `call_*` caller). The default configuration
-reproduces the upstream default plan exactly — every added branch appears
-only as a skip until its flag is set.
+(auto-enabled with each `call_*` caller; VEP rules additionally require
+`vep_cache_ready`). The default configuration reproduces the upstream default
+plan with one deliberate gate: upstream's default tool set includes VEP, but
+the VEP cache is user data that is not shipped here (upstream bundles it in
+the container at `/.vep`). The port therefore keeps `annotate_vep = true`
+while `vep_cache_ready = false` skips the VEP rules until a cache is staged
+at `vep_dir_cache` and the flag is set; every other added branch appears only
+as a skip until its flag is set. A default run without a cache is the
+upstream default plan minus VEP annotation.
 
 ## Installation
 
@@ -76,9 +84,17 @@ cd oxo-flow-sarek
   - NGSCheckMate only: the SNP position BED (`ngscheckmate_bed`);
   - a VEP cache (GRCh38, homo_sapiens, cache version 112 — must match the
     ensembl-vep 112 binary in envs/vep.yaml; a gtf2vep-built subset cache
-    works too) at `vep_dir_cache` (default `/.vep`, as upstream) + `vep_cache_ready = true`
-    for the annotation step (upstream fails hard without the cache; the
-    port gates the VEP rule on the flag instead).
+    works too) at `vep_dir_cache` (default `/.vep`, as upstream) +
+    `vep_cache_ready = true` for the annotation step (upstream fails hard
+    without the cache; the port gates the VEP rules on the flag instead, so
+    with the shipped `vep_cache_ready = false` VEP annotation is skipped;
+    `annotate_vep = true` still requests it, and setting `annotate_vep = false`
+    opts out explicitly).
+  The shipped reference defaults (`/data/references/GRCh38/...`, `/.vep`)
+  mirror the upstream GRCh38 igenomes/container layout and are placeholders:
+  point them at your local bundle in `[config]` (or override with `--arg`,
+  e.g. a bench host profile). Rule shells fail fast with a clear message
+  naming the missing setting instead of staging a missing file.
 - **Input reads** — paired-end FASTQ at `raw/{sample}_R1.fastq.gz` and
   `raw/{sample}_R2.fastq.gz`; supported input size is capped at ~50M read
   pairs per sample (fastp split cap; the default `split_parts = true` path
@@ -99,7 +115,7 @@ cd oxo-flow-sarek
 
 ```bash
 # 1. install oxo-flow (see Requirements)
-# 2. prepare data: raw/<sample>_R1.fastq.gz / _R2.fastq.gz (see fixtures/)
+# 2. prepare data: raw/<sample>_R1.fastq.gz / _R2.fastq.gz (see bundled raw/ fixtures)
 # 3. point the reference config at your GRCh38 bundle
 #    (main.oxoflow [config] fasta/fasta_fai/dict/bwa_index_dir/dbsnp/known_indels)
 # 4. preview the plan
@@ -110,11 +126,12 @@ oxo-flow run main.oxoflow -j 8
 oxo-flow run main.oxoflow -t multiqc --samples first:2
 ```
 
-The bundled fixtures (`test/fixtures/raw/test_R1.fastq.gz` /
-`test_R2.fastq.gz`, from nf-core/test-datasets) let you exercise the DAG from
-FastQC through BWA-MEM; the BWA-MEM step itself needs a GRCh38 index
-(`config.bwa_index_dir`), and the BQSR/Haplotypecaller/VEP steps need the
-corresponding GATK bundle files and a VEP cache.
+The bundled fixtures (`raw/test_R1.fastq.gz` / `raw/test_R2.fastq.gz`, from
+nf-core/test-datasets; `raw/test2_R1.fastq.gz` / `raw/test2_R2.fastq.gz` are
+symlinks to the same files for the default two-sample cohort) let you
+exercise the DAG from FastQC through BWA-MEM; the BWA-MEM step itself needs a
+GRCh38 index (`config.bwa_index_dir`), and the BQSR/Haplotypecaller/VEP steps
+need the corresponding GATK bundle files and a VEP cache.
 
 ## Source
 
@@ -126,8 +143,9 @@ Upstream: **[nf-core/sarek](https://github.com/nf-core/sarek)** @ `3.12.0`
 ## Fidelity
 
 Rows cover every upstream process/rule on the default main execution path plus
-every ported optional branch (gated by config flags — all default-off).
-"not ported" rows carry a reason + evidence.
+every ported optional branch (gated by config flags; branch defaults are noted
+in the table — e.g. `split_parts = true` is on by default). "not ported" rows
+carry a reason + evidence.
 
 | Upstream process/rule | oxo-flow rule | Tool (version) | Notes |
 |---|---|---|---|
@@ -151,11 +169,11 @@ every ported optional branch (gated by config flags — all default-off).
 | VCFTOOLS_TSTV_COUNT | `vcftools_tstv_count` | vcftools 0.1.17 (envs/vcftools.yaml) | VCF_QC_BCFTOOLS_VCFTOOLS part 2; runs on the filtered VCF |
 | VCFTOOLS_TSTV_QUAL | `vcftools_tstv_qual` | vcftools 0.1.17 (envs/vcftools.yaml) | VCF_QC_BCFTOOLS_VCFTOOLS part 3; runs on the filtered VCF |
 | VCFTOOLS_SUMMARY | `vcftools_filter_summary` | vcftools 0.1.17 (envs/vcftools.yaml) | VCF_QC_BCFTOOLS_VCFTOOLS part 4; runs on the filtered VCF |
-| ENSEMBLVEP_VEP | `ensemblvep_vep` | ensembl-vep 112.0 | annotates the filtered VCF (`{sample}.haplotypecaller.filtered_VEP.ann.vcf.gz`); **gated on `vep_cache_ready`** — upstream fails hard without the cache (bundled at `/.vep` via `--vep_cache`); set the flag after placing a cache at `vep_dir_cache`; `--cache_version 112` (matches the env binary — VEP caches are version-locked), GRCh38 |
+| ENSEMBLVEP_VEP | `ensemblvep_vep` | ensembl-vep 112.0 | annotates the filtered VCF (`{sample}.haplotypecaller.filtered_VEP.ann.vcf.gz`); **gated on `vep_cache_ready`** — upstream fails hard without the cache (bundled at `/.vep` via `--vep_cache`); default `annotate_vep = true` + `vep_cache_ready = false` skips the rule; set the flag after placing a cache at `vep_dir_cache`; `--cache_version 112` (matches the env binary — VEP caches are version-locked), GRCh38 |
 | PREPARE_GENOME (BWA_INDEX) | `bwa_index` | bwa 0.7.19 | `prepare_reference = true`; builds `results/reference/bwa/index.{amb,ann,bwt,pac,sa}` — fixed `index` prefix (upstream: fasta basename; irrelevant downstream, the BWA rules find the index by extension). Deviation: upstream does not publish the index unless `save_reference`; the port publishes it because oxo-flow outputs must be tracked |
 | PREPARE_GENOME (BWAMEM2_INDEX) | `bwamem2_index` | bwa-mem2 2.2.1 | same gating/prefix note; `results/reference/bwamem2/index.{0123,amb,ann,bwt.2bit.64,pac}` |
-| PREPARE_GENOME (GATK4_CREATESEQUENCEDICTIONARY) | `gatk_createsequencedictionary` | gatk4 4.5.0.0 (envs/gatk4.yaml; upstream module pin at this tag is 4.6.2.0 for some processes) | `--URI` is the fasta basename as upstream; GATK writes `<fasta-basename>.dict`, the port renames it to `reference.dict` for a fixed output path |
-| PREPARE_GENOME (SAMTOOLS_FAIDX) | `samtools_faidx` | samtools 1.24 | indexes a workdir copy of the fasta (the `{config.fasta}` path is treated as read-only); output `results/reference/fai/reference.fasta.fai` |
+| PREPARE_GENOME (GATK4_CREATESEQUENCEDICTIONARY) | `gatk_createsequencedictionary` | gatk4 4.5.0.0 (envs/gatk4.yaml; upstream module pin at this tag is 4.6.2.0 for some processes) | `--URI` is the fasta basename as upstream; the port passes an explicit `--OUTPUT "$SCRATCH/ref/reference.dict"` so the dictionary lands at the fixed output path (the earlier implicit-output/mv assumed GATK wrote the dict into the repo root, while GATK writes it beside the reference, so that path would fail when `prepare_reference` runs) |
+| PREPARE_GENOME (SAMTOOLS_FAIDX) | `samtools_faidx` | samtools 1.24 | indexes a scratch-dir symlink of the fasta (the `{config.fasta}` path is treated as read-only; no multi-GB copy); output `results/reference/fai/reference.fasta.fai` |
 | SAREK_UMI (FGBIO_FASTQTOBAM → SAMTOOLS_BAM2FQ → BWA_MEM → FGBIO_GROUPREADSBYUMI → FGBIO_CALLMOLECULARCONSENSUSREADS → BAM_CONVERT_SAMTOOLS → FASTP) | `fgbio_fastqtobam`, `samtools_bam2fq_umi`, `bwa_mem_umi`, `fgbio_groupreadsbyumi`, `fgbio_callmolecularconsensusreads`, `samtools_bam2fq_consensus`, `fastp_umi` | fgbio 3.1.2, bwa 0.7.17 (envs/bwa-samtools.yaml), samtools 1.24, fastp 1.1.0 | `umi_read_structure` set (e.g. `"3M2S+T"`); `fastp_umi` shares the fastp output paths so BWA-MEM downstream is untouched; GroupReadsByUmi histogram/metrics go to `reports/umi/`; see deviations for the BAM_CONVERT_SAMTOOLS collapse |
 | BAM_VARIANT_CALLING_FREEBAYES (FREEBAYES_GERMLINE, BCFTOOLS_SORT, TABIX_VC, VCFLIB_VCF_FILTER, TABIX_FILT) | `freebayes`, `bcftools_sort_freebayes`, `tabix_freebayes`, `vcffilter_freebayes`, `tabix_freebayes_filt` | freebayes 1.3.10, bcftools 1.23.1, vcflib 1.0.14 | `call_freebayes = true`; `--min-alternate-fraction 0.1 --min-mapping-quality 1`; QUAL filter threshold from `freebayes_filter` (30, upstream `params.freebayes_filter`); all four VCFs/TBI published to `variant_calling/freebayes/{sample}/` as upstream |
 | STRELKA_GERMLINE | `strelka_germline` | strelka 2.9.10 | `call_strelka = true`; ext.prefix `{meta.id}.strelka`; email-check disabled via the upstream `sed`; all six outputs (SNP/INDEL/variants × vcf+tbi) published as upstream |
@@ -188,7 +206,7 @@ every ported optional branch (gated by config flags — all default-off).
 | gatk4spark / bbsplit / SPRING / untar | — not ported | — | upstream Spark BQSR/ApplyBQSR/MarkDuplicates (`modules/nf-core/gatk4spark` + `*_spark` subworkflows), `bbsplit` contaminant split (`fastq_preprocess_gatk`), SPRING compressed FASTQ input (`samplesheet_to_channel` spring_1/spring_2 + `nf-core/spring`), and untar-based reference download in `prepare_genome` (UNTAR_BBSPLIT_INDEX / UNTAR_CHR_DIR / UNTAR_MSISENSOR2_MODELS); the port runs non-Spark GATK4, accepts raw FASTQ.gz, and requires user-provided reference files (the `assets/multiqc_config.yml` bbmap entry is an inert MultiQC glob leftover; the snpeff entry is now live — snpEff CSV stats auto-parse once `annotate_snpeff` runs) |
 | Sentieon / Parabricks / DRAGMAP | — not ported | — | commercial accelerators (licensed binaries); out of scope |
 | Upstream 3.11/3.12 additions declined (not ported) | — | — | `--tools deepsomatic` / `parabricks_*` GPU callers (`modules/nf-core/deepsomatic`, `modules/nf-core/parabricks/{applybqsr,deepsomatic,deepvariant,fq2bam,haplotypecaller,mutectcaller}` @ 3.12.0 ship **no `environment.yml`** — containers-only GPU stacks, outside this conda-first port; the licensed ones ride the commercial row above); `--joint_mutect2` patient-level joint calling (#2349/#2358 — it rides the somatic interval scatter the port does not run); `samtools fixmate` before fgbio UMI consensus on the `bwa-mem2` path (#2333 — the port's UMI branch is bwa-mem-only, there is no bwa-mem2 UMI leg to patch); `bedtools sort` of `--intervals` before splitting (#2352 — the port's intervals are the static per-chromosome `config.chromosomes` list, there is no split BED to sort; bedtools accordingly stays out of the tools census); the `MUTECT2_PAIRED`→`MUTECT2` process-label merge (#2349 — pure Nextflow `withName` relabeling, the port has no process labels to retarget) |
-| VCF_QC + ENSEMBLVEP_VEP fan-out over the optional callers | `bcftools_stats_{freebayes,strelka,mpileup,deepvariant,manta,tiddit,lofreq}`, `vcftools_tstv_count_{...}`, `vcftools_tstv_qual_{...}`, `vcftools_filter_summary_{...}`, `ensemblvep_vep_{...}` (+ the paired `_somatic` variants for freebayes) | bcftools 1.23.1, vcftools 0.1.17, ensembl-vep 112.0 | upstream runs VCF_QC + VEP on every caller VCF (`vcf_all`); the port now mirrors that: when `call_freebayes`/`call_strelka`/`call_mpileup`/`call_deepvariant`/`call_manta`/`call_tiddit`/`call_lofreq` enables a caller, its VCF is QC'd (`reports/bcftools/<caller>/`, `reports/vcftools/<caller>/`) and annotated (`annotation/<caller>/`) with the same prefix conventions as the haplotypecaller rules; the somatic FreeBayes pair leg gets its own `_somatic` QC/VEP family over the paired filtered VCF (`reports/*/freebayessomatic/`, `annotation/freebayessomatic/`); tiddit's uncompressed `.vcf` uses `--vcf` instead of `--gzvcf` (as upstream). All rules are gated on their caller's flag (+ `skip_bcftools`/`skip_vcftools`/`annotate_vep`/`vep_cache_ready`) and feed the multiqc `depends_on`. Needs live verification (see Test) |
+| VCF_QC + ENSEMBLVEP_VEP fan-out over the optional callers | `bcftools_stats_{freebayes,strelka,mpileup,deepvariant,manta,tiddit,lofreq}`, `vcftools_tstv_count_{...}`, `vcftools_tstv_qual_{...}`, `vcftools_filter_summary_{...}`, `ensemblvep_vep_{...}` (+ the paired `_somatic` variants for freebayes) | bcftools 1.23.1, vcftools 0.1.17, ensembl-vep 112.0 | upstream runs VCF_QC + VEP on every caller VCF (`vcf_all`); the port now mirrors that: when `call_freebayes`/`call_strelka`/`call_mpileup`/`call_deepvariant`/`call_manta`/`call_tiddit`/`call_lofreq` enables a caller, its VCF is QC'd (`reports/bcftools/<caller>/`, `reports/vcftools/<caller>/`) and annotated (`annotation/<caller>/`) with the same prefix conventions as the haplotypecaller rules; the somatic FreeBayes pair leg gets its own `_somatic` QC/VEP family over the paired filtered VCF (`reports/*/freebayessomatic/`, `annotation/freebayessomatic/`); tiddit's uncompressed `.vcf` uses `--vcf` instead of `--gzvcf` (as upstream). All rules are gated on their caller's flag (+ `skip_bcftools`/`skip_vcftools`/`annotate_vep`/`vep_cache_ready`) and feed the multiqc `depends_on`. Verified coverage: the per-caller VCF_QC legs and VEP annotation were exercised in the bioinfo-wsx 2026-09-09 two-sample WES run described under Test (QC + ensembl-vep 115.2 with a v111 cache); the current pinned ensembl-vep 112.0 / cache-v112 combination and the fleet default-path live run do not cover VEP (`vep_cache_ready = false`) |
 
 Deviations (all documented, nothing silently dropped):
 
@@ -243,10 +261,20 @@ Deviations (all documented, nothing silently dropped):
   tumor samples (`meta.status == 1`, longer insert-size penalty for
   tumor/normal pairs); the port's `bwa_mem` rules always run
   `-K 100000000 -Y` without `-B 3`, for all samples.
-- **Docker staging**: only the rule workdir is mounted, so reference files are
-  copied into the workdir under fixed local names (`reference.fasta`,
-  `reference.fasta.fai`, `reference.dict`) — same effect as Nextflow's
-  staging of the reference into the task directory.
+- **Per-rule reference staging**: rules do not copy the reference into the
+  shared repository working directory. Each rule that needs the reference
+  creates a private `mktemp -d` scratch tree
+  (`${TMPDIR:-/tmp}/sarek.<rule>.<instance>.XXXXXX`, removed on exit), stages
+  the reference FASTA/`.fai`/`.dict` and known-sites VCFs as symlinks inside
+  it under the local names GATK expects (`reference.fasta`,
+  `reference.fasta.fai`, `reference.dict`), and points `--tmp-dir`/`--TMP_DIR`
+  (and `TMPDIR`) at its own scratch tmp directory. BWA rules read the index
+  directly from `bwa_index_dir`/`bwa_mem2_index_dir` with discovery scoped to
+  that directory (and fail fast unless exactly one `*.amb` index set is
+  present, avoiding a silent pick between 32-bit/64-bit sets). This removes
+  the shared-cwd overwrite and temp-namespace
+  races between concurrent samples/rules; `samtools_faidx` indexes a scratch
+  symlink so the configured FASTA stays read-only.
 - **`known_indels`** is a TOML array (2 GRCh38 files); both it and
   `known_indels_tbi` must be updated together when changing references.
 
@@ -257,7 +285,24 @@ bash test/run.sh
 ```
 
 Runs `oxo-flow validate`, `oxo-flow lint` and a `dry-run` smoke check; CI runs
-the same script on every push.
+the same script on every push. The script backs up `config/somatic_pairs.tsv`
+and restores it from that backup (it no longer uses `git checkout`, so user
+edits survive and the script works outside a git worktree).
+
+Live-test coverage boundary (fleet bench, 2026-12-15):
+
+- The default-path live run on `csu-bioinfo-login01` (oxo-flow 0.35.1)
+  succeeded on all 35 scheduled rules against a staged Broad GRCh38 reference
+  passed through host profile overrides for `fasta`, `fasta_fai`, `dict`,
+  `bwa_index_dir`, `dbsnp`, `dbsnp_tbi`, `known_indels` and
+  `known_indels_tbi`.
+- That host profile runs the single-part path (`split_parts = false`,
+  `mapped_bam = "0001"`) and leaves the VEP cache unstaged
+  (`vep_cache_ready = false`), so the default `split_parts = true`
+  runtime-discovered fan-out and VEP annotation are not exercised by that
+  live run.
+- The notes below describe a separate early bioinfo-wsx test run; they are
+  not the fleet bench default-path evidence.
 
 Live-verification status of the two newest gated branches:
 
@@ -268,9 +313,11 @@ Live-verification status of the two newest gated branches:
   (samtools 1.24 default) which the gatk4 4.5.0.0 reader rejects
   (`CRAM version 3.1 is not supported`); the merge now pins
   `-O cram,version=3.0` like the markduplicates rule.
-- the per-caller VCF_QC + VEP fan-out (QC + `ensembl-vep 115.2` with a
-  26 GB GRCh38 v111 cache, `--fork 6`) — **live-verified on bioinfo-wsx
-  2026-09-09** against a two-sample WES slice. FreeBayes annotation passed
+- the per-caller VCF_QC + VEP fan-out — exercised on bioinfo-wsx
+  2026-09-09 against a two-sample WES slice with `ensembl-vep 115.2` and a
+  26 GB GRCh38 v111 cache (`--fork 6`; the env now pins ensembl-vep 112.0 /
+  cache v112, which has not been re-run live, and the fleet bench profile
+  leaves VEP off). FreeBayes annotation passed
   end-to-end (20 records, full CSQ, summary.html, tabix indexes); a manual
   VEP run on the unfiltered Haplotypecaller VCF annotated all 22 records,
   proving the germline annotation path itself. Two data/engine findings
