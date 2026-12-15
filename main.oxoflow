@@ -291,12 +291,12 @@ when = "config.prepare_reference"
 log = "logs/bwa_index.log"
 shell = """
 set -euo pipefail
-SCRATCH=$(mktemp -d "${TMPDIR:-/tmp}/sarek.bwa_index.cohort.XXXXXX")
+SCRATCH=$(mktemp -d "${TMPDIR:-/tmp}/sarek.bwa_index.cohort.XXXXXX") || exit 1
 trap 'rm -rf "$SCRATCH"' EXIT
 export TMPDIR="$SCRATCH/tmp"
-mkdir -p "$SCRATCH/tmp" "$SCRATCH/bwa" {config.out_dir}/reference/bwa
+mkdir -p "$SCRATCH/tmp" "$SCRATCH/bwa" {config.out_dir}/reference/bwa || exit 1
 die() { echo "ERROR: $*" >&2; exit 1; }
-abspath() { case "$1" in /*) printf '%s' "$1" ;; *) printf '%s/%s' "$PWD" "$1" ;; esac; }
+abspath() { if [ -z "$1" ]; then echo "ERROR: empty path passed to abspath" >&2; return 1; fi; case "$1" in /*) printf '%s' "$1" ;; *) printf '%s/%s' "$PWD" "$1" ;; esac; }
 [ -f "{config.fasta}" ] || die "reference FASTA not found: {config.fasta} (set [config] fasta or pass --arg fasta=...)"
 bwa index -p "$SCRATCH/bwa/index" {config.fasta}
 mv "$SCRATCH/bwa/index.amb" "$SCRATCH/bwa/index.ann" "$SCRATCH/bwa/index.bwt" "$SCRATCH/bwa/index.pac" "$SCRATCH/bwa/index.sa" {config.out_dir}/reference/bwa/
@@ -325,12 +325,12 @@ when = "config.prepare_reference"
 log = "logs/bwamem2_index.log"
 shell = """
 set -euo pipefail
-SCRATCH=$(mktemp -d "${TMPDIR:-/tmp}/sarek.bwamem2_index.cohort.XXXXXX")
+SCRATCH=$(mktemp -d "${TMPDIR:-/tmp}/sarek.bwamem2_index.cohort.XXXXXX") || exit 1
 trap 'rm -rf "$SCRATCH"' EXIT
 export TMPDIR="$SCRATCH/tmp"
-mkdir -p "$SCRATCH/tmp" "$SCRATCH/bwamem2" {config.out_dir}/reference/bwamem2
+mkdir -p "$SCRATCH/tmp" "$SCRATCH/bwamem2" {config.out_dir}/reference/bwamem2 || exit 1
 die() { echo "ERROR: $*" >&2; exit 1; }
-abspath() { case "$1" in /*) printf '%s' "$1" ;; *) printf '%s/%s' "$PWD" "$1" ;; esac; }
+abspath() { if [ -z "$1" ]; then echo "ERROR: empty path passed to abspath" >&2; return 1; fi; case "$1" in /*) printf '%s' "$1" ;; *) printf '%s/%s' "$PWD" "$1" ;; esac; }
 [ -f "{config.fasta}" ] || die "reference FASTA not found: {config.fasta} (set [config] fasta or pass --arg fasta=...)"
 bwa-mem2 index -p "$SCRATCH/bwamem2/index" {config.fasta}
 mv "$SCRATCH/bwamem2/index.0123" "$SCRATCH/bwamem2/index.amb" "$SCRATCH/bwamem2/index.ann" "$SCRATCH/bwamem2/index.bwt.2bit.64" "$SCRATCH/bwamem2/index.pac" {config.out_dir}/reference/bwamem2/
@@ -353,12 +353,12 @@ when = "config.prepare_reference"
 log = "logs/gatk_createsequencedictionary.log"
 shell = """
 set -euo pipefail
-SCRATCH=$(mktemp -d "${TMPDIR:-/tmp}/sarek.gatk_createsequencedictionary.cohort.XXXXXX")
+SCRATCH=$(mktemp -d "${TMPDIR:-/tmp}/sarek.gatk_createsequencedictionary.cohort.XXXXXX") || exit 1
 trap 'rm -rf "$SCRATCH"' EXIT
 export TMPDIR="$SCRATCH/tmp"
-mkdir -p "$SCRATCH/tmp" "$SCRATCH/ref" {config.out_dir}/reference/dict
+mkdir -p "$SCRATCH/tmp" "$SCRATCH/ref" {config.out_dir}/reference/dict || exit 1
 die() { echo "ERROR: $*" >&2; exit 1; }
-abspath() { case "$1" in /*) printf '%s' "$1" ;; *) printf '%s/%s' "$PWD" "$1" ;; esac; }
+abspath() { if [ -z "$1" ]; then echo "ERROR: empty path passed to abspath" >&2; return 1; fi; case "$1" in /*) printf '%s' "$1" ;; *) printf '%s/%s' "$PWD" "$1" ;; esac; }
 [ -f "{config.fasta}" ] || die "reference FASTA not found: {config.fasta} (set [config] fasta or pass --arg fasta=...)"
 ln -sf "$(abspath "{config.fasta}")" "$SCRATCH/ref/reference.fasta"
 REF="$SCRATCH/ref/reference.fasta"
@@ -384,12 +384,12 @@ when = "config.prepare_reference"
 log = "logs/samtools_faidx.log"
 shell = """
 set -euo pipefail
-SCRATCH=$(mktemp -d "${TMPDIR:-/tmp}/sarek.samtools_faidx.cohort.XXXXXX")
+SCRATCH=$(mktemp -d "${TMPDIR:-/tmp}/sarek.samtools_faidx.cohort.XXXXXX") || exit 1
 trap 'rm -rf "$SCRATCH"' EXIT
 export TMPDIR="$SCRATCH/tmp"
-mkdir -p "$SCRATCH/tmp" "$SCRATCH/ref" {config.out_dir}/reference/fai
+mkdir -p "$SCRATCH/tmp" "$SCRATCH/ref" {config.out_dir}/reference/fai || exit 1
 die() { echo "ERROR: $*" >&2; exit 1; }
-abspath() { case "$1" in /*) printf '%s' "$1" ;; *) printf '%s/%s' "$PWD" "$1" ;; esac; }
+abspath() { if [ -z "$1" ]; then echo "ERROR: empty path passed to abspath" >&2; return 1; fi; case "$1" in /*) printf '%s' "$1" ;; *) printf '%s/%s' "$PWD" "$1" ;; esac; }
 [ -f "{config.fasta}" ] || die "reference FASTA not found: {config.fasta} (set [config] fasta or pass --arg fasta=...)"
 ln -sf "$(abspath "{config.fasta}")" "$SCRATCH/ref/reference.fasta"
 samtools faidx "$SCRATCH/ref/reference.fasta"
@@ -420,12 +420,12 @@ description = "FastQC quality control on raw reads (nf-core FASTQC, ext.args '--
 when = "!config.skip_fastqc"
 shell = """
 set -euo pipefail
-SCRATCH=$(mktemp -d "${TMPDIR:-/tmp}/sarek.fastqc.{sample}.XXXXXX")
+SCRATCH=$(mktemp -d "${TMPDIR:-/tmp}/sarek.fastqc.{sample}.XXXXXX") || exit 1
 trap 'rm -rf "$SCRATCH"' EXIT
 export TMPDIR="$SCRATCH/tmp"
-mkdir -p "$SCRATCH/tmp" "$SCRATCH/ref" "$SCRATCH/res"
+mkdir -p "$SCRATCH/tmp" "$SCRATCH/ref" "$SCRATCH/res" || exit 1
 die() { echo "ERROR: $*" >&2; exit 1; }
-abspath() { case "$1" in /*) printf '%s' "$1" ;; *) printf '%s/%s' "$PWD" "$1" ;; esac; }
+abspath() { if [ -z "$1" ]; then echo "ERROR: empty path passed to abspath" >&2; return 1; fi; case "$1" in /*) printf '%s' "$1" ;; *) printf '%s/%s' "$PWD" "$1" ;; esac; }
 mkdir -p {config.out_dir}/reports/fastqc/{sample}-{config.lane}
 rm -f {sample}-{config.lane}_1_fastqc.html {sample}-{config.lane}_1_fastqc.zip {sample}-{config.lane}_2_fastqc.html {sample}-{config.lane}_2_fastqc.zip
 ln -sf "$PWD/raw/{sample}_R1.fastq.gz" "$SCRATCH/{sample}-{config.lane}_1.fastq.gz"
@@ -459,12 +459,12 @@ description = "Read trimming and splitting (nf-core FASTP; --split_by_lines = 4 
 when = "(config.trim_fastq || config.split_fastq > 0) && config.umi_read_structure == '' && !config.split_parts"
 shell = """
 set -euo pipefail
-SCRATCH=$(mktemp -d "${TMPDIR:-/tmp}/sarek.fastp.{sample}.XXXXXX")
+SCRATCH=$(mktemp -d "${TMPDIR:-/tmp}/sarek.fastp.{sample}.XXXXXX") || exit 1
 trap 'rm -rf "$SCRATCH"' EXIT
 export TMPDIR="$SCRATCH/tmp"
-mkdir -p "$SCRATCH/tmp" "$SCRATCH/ref" "$SCRATCH/res"
+mkdir -p "$SCRATCH/tmp" "$SCRATCH/ref" "$SCRATCH/res" || exit 1
 die() { echo "ERROR: $*" >&2; exit 1; }
-abspath() { case "$1" in /*) printf '%s' "$1" ;; *) printf '%s/%s' "$PWD" "$1" ;; esac; }
+abspath() { if [ -z "$1" ]; then echo "ERROR: empty path passed to abspath" >&2; return 1; fi; case "$1" in /*) printf '%s' "$1" ;; *) printf '%s/%s' "$PWD" "$1" ;; esac; }
 ln -sf "$PWD/raw/{sample}_R1.fastq.gz" "$SCRATCH/{sample}-{config.lane}_R1.fastq.gz"
 ln -sf "$PWD/raw/{sample}_R2.fastq.gz" "$SCRATCH/{sample}-{config.lane}_R2.fastq.gz"
 rm -f [0-9]*.{sample}-{config.lane}_R[12].fastp.fastq.gz {sample}-{config.lane}.fastp.json {sample}-{config.lane}.fastp.html {sample}-{config.lane}.fastp.log
@@ -499,12 +499,12 @@ description = "Read trimming and splitting into runtime-discovered parts (nf-cor
 when = "(config.trim_fastq || config.split_fastq > 0) && config.umi_read_structure == '' && config.split_parts"
 shell = """
 set -euo pipefail
-SCRATCH=$(mktemp -d "${TMPDIR:-/tmp}/sarek.fastp_split.{sample}.XXXXXX")
+SCRATCH=$(mktemp -d "${TMPDIR:-/tmp}/sarek.fastp_split.{sample}.XXXXXX") || exit 1
 trap 'rm -rf "$SCRATCH"' EXIT
 export TMPDIR="$SCRATCH/tmp"
-mkdir -p "$SCRATCH/tmp" "$SCRATCH/ref" "$SCRATCH/res"
+mkdir -p "$SCRATCH/tmp" "$SCRATCH/ref" "$SCRATCH/res" || exit 1
 die() { echo "ERROR: $*" >&2; exit 1; }
-abspath() { case "$1" in /*) printf '%s' "$1" ;; *) printf '%s/%s' "$PWD" "$1" ;; esac; }
+abspath() { if [ -z "$1" ]; then echo "ERROR: empty path passed to abspath" >&2; return 1; fi; case "$1" in /*) printf '%s' "$1" ;; *) printf '%s/%s' "$PWD" "$1" ;; esac; }
 ln -sf "$PWD/raw/{sample}_R1.fastq.gz" "$SCRATCH/{sample}-{config.lane}_R1.fastq.gz"
 ln -sf "$PWD/raw/{sample}_R2.fastq.gz" "$SCRATCH/{sample}-{config.lane}_R2.fastq.gz"
 rm -f [0-9]*.{sample}-{config.lane}_R[12].fastp.fastq.gz {sample}-{config.lane}.fastp.json {sample}-{config.lane}.fastp.html {sample}-{config.lane}.fastp.log
@@ -540,12 +540,12 @@ description = "fgbio FastqToBam: tag reads with UMI structures (nf-core FGBIO_FA
 when = "config.umi_read_structure != ''"
 log = "logs/fgbio_fastqtobam.log"
 shell = """
-SCRATCH=$(mktemp -d "${TMPDIR:-/tmp}/sarek.fgbio_fastqtobam.{sample}.XXXXXX")
+SCRATCH=$(mktemp -d "${TMPDIR:-/tmp}/sarek.fgbio_fastqtobam.{sample}.XXXXXX") || exit 1
 trap 'rm -rf "$SCRATCH"' EXIT
 export TMPDIR="$SCRATCH/tmp"
-mkdir -p "$SCRATCH/tmp" "$SCRATCH/ref" "$SCRATCH/res"
+mkdir -p "$SCRATCH/tmp" "$SCRATCH/ref" "$SCRATCH/res" || exit 1
 die() { echo "ERROR: $*" >&2; exit 1; }
-abspath() { case "$1" in /*) printf '%s' "$1" ;; *) printf '%s/%s' "$PWD" "$1" ;; esac; }
+abspath() { if [ -z "$1" ]; then echo "ERROR: empty path passed to abspath" >&2; return 1; fi; case "$1" in /*) printf '%s' "$1" ;; *) printf '%s/%s' "$PWD" "$1" ;; esac; }
 mkdir -p {config.out_dir}/preprocessing/umi/{sample}
 fgbio -Xmx{effective_memory_mb}m --tmp-dir="$SCRATCH/tmp" --async-io=true FastqToBam --read-structures {config.umi_read_structure} --input raw/{sample}_R1.fastq.gz raw/{sample}_R2.fastq.gz --output {sample}-{config.lane}.bam --sample {sample}-{config.lane} --library {sample}-{config.lane}
 mv {sample}-{config.lane}.bam {config.out_dir}/preprocessing/umi/{sample}/
@@ -589,16 +589,17 @@ when = "config.umi_read_structure != ''"
 log = "logs/bwa_mem_umi.log"
 shell = """
 set -euo pipefail
-SCRATCH=$(mktemp -d "${TMPDIR:-/tmp}/sarek.bwa_mem_umi.{sample}.XXXXXX")
+SCRATCH=$(mktemp -d "${TMPDIR:-/tmp}/sarek.bwa_mem_umi.{sample}.XXXXXX") || exit 1
 trap 'rm -rf "$SCRATCH"' EXIT
 export TMPDIR="$SCRATCH/tmp"
-mkdir -p "$SCRATCH/tmp" "$SCRATCH/ref" "$SCRATCH/res"
+mkdir -p "$SCRATCH/tmp" "$SCRATCH/ref" "$SCRATCH/res" || exit 1
 die() { echo "ERROR: $*" >&2; exit 1; }
-abspath() { case "$1" in /*) printf '%s' "$1" ;; *) printf '%s/%s' "$PWD" "$1" ;; esac; }
+abspath() { if [ -z "$1" ]; then echo "ERROR: empty path passed to abspath" >&2; return 1; fi; case "$1" in /*) printf '%s' "$1" ;; *) printf '%s/%s' "$PWD" "$1" ;; esac; }
 [ -f "{config.fasta}" ] || die "reference FASTA not found: {config.fasta} (set [config] fasta or pass --arg fasta=...)"
 ln -sf "$(abspath "{config.fasta}")" "$SCRATCH/ref/reference.fasta"
 REF="$SCRATCH/ref/reference.fasta"
 mkdir -p {config.out_dir}/preprocessing/umi/{sample}
+[ -n "{config.bwa_index_dir}" ] || die "config.bwa_index_dir is empty (set [config] bwa_index_dir or pass --arg bwa_index_dir=...)"
 IDX_DIR="$(abspath "{config.bwa_index_dir}")"
 [ -d "$IDX_DIR" ] || die "BWA index directory not found: {config.bwa_index_dir} (set [config] bwa_index_dir or pass --arg bwa_index_dir=...)"
 AMB_COUNT=$(find -L "$IDX_DIR" -maxdepth 1 -type f -name '*.amb' | wc -l | tr -d ' ')
@@ -631,12 +632,12 @@ description = "fgbio GroupReadsByUmi (nf-core FGBIO_GROUPREADSBYUMI, -s from gro
 when = "config.umi_read_structure != ''"
 log = "logs/fgbio_groupreadsbyumi.log"
 shell = """
-SCRATCH=$(mktemp -d "${TMPDIR:-/tmp}/sarek.fgbio_groupreadsbyumi.{sample}.XXXXXX")
+SCRATCH=$(mktemp -d "${TMPDIR:-/tmp}/sarek.fgbio_groupreadsbyumi.{sample}.XXXXXX") || exit 1
 trap 'rm -rf "$SCRATCH"' EXIT
 export TMPDIR="$SCRATCH/tmp"
-mkdir -p "$SCRATCH/tmp" "$SCRATCH/ref" "$SCRATCH/res"
+mkdir -p "$SCRATCH/tmp" "$SCRATCH/ref" "$SCRATCH/res" || exit 1
 die() { echo "ERROR: $*" >&2; exit 1; }
-abspath() { case "$1" in /*) printf '%s' "$1" ;; *) printf '%s/%s' "$PWD" "$1" ;; esac; }
+abspath() { if [ -z "$1" ]; then echo "ERROR: empty path passed to abspath" >&2; return 1; fi; case "$1" in /*) printf '%s' "$1" ;; *) printf '%s/%s' "$PWD" "$1" ;; esac; }
 mkdir -p {config.out_dir}/preprocessing/umi/{sample} {config.out_dir}/reports/umi/{sample}
 fgbio -Xmx{effective_memory_mb}m --tmp-dir="$SCRATCH/tmp" GroupReadsByUmi -s {config.group_by_umi_strategy} -i {input[0]} -o {sample}-{config.lane}_umi-grouped.bam -f {sample}-{config.lane}_umi-grouped_histogram.txt --grouping-metrics {sample}-{config.lane}_umi-grouped_read-metrics.txt
 mv {sample}-{config.lane}_umi-grouped.bam {config.out_dir}/preprocessing/umi/{sample}/
@@ -659,12 +660,12 @@ description = "fgbio CallMolecularConsensusReads (nf-core FGBIO_CALLMOLECULARCON
 when = "config.umi_read_structure != ''"
 log = "logs/fgbio_callmolecularconsensusreads.log"
 shell = """
-SCRATCH=$(mktemp -d "${TMPDIR:-/tmp}/sarek.fgbio_callmolecularconsensusreads.{sample}.XXXXXX")
+SCRATCH=$(mktemp -d "${TMPDIR:-/tmp}/sarek.fgbio_callmolecularconsensusreads.{sample}.XXXXXX") || exit 1
 trap 'rm -rf "$SCRATCH"' EXIT
 export TMPDIR="$SCRATCH/tmp"
-mkdir -p "$SCRATCH/tmp" "$SCRATCH/ref" "$SCRATCH/res"
+mkdir -p "$SCRATCH/tmp" "$SCRATCH/ref" "$SCRATCH/res" || exit 1
 die() { echo "ERROR: $*" >&2; exit 1; }
-abspath() { case "$1" in /*) printf '%s' "$1" ;; *) printf '%s/%s' "$PWD" "$1" ;; esac; }
+abspath() { if [ -z "$1" ]; then echo "ERROR: empty path passed to abspath" >&2; return 1; fi; case "$1" in /*) printf '%s' "$1" ;; *) printf '%s/%s' "$PWD" "$1" ;; esac; }
 mkdir -p {config.out_dir}/preprocessing/umi/{sample}
 fgbio -Xmx{effective_memory_mb}m --tmp-dir="$SCRATCH/tmp" --async-io=true --compression=1 CallMolecularConsensusReads --input {input[0]} --output {sample}-{config.lane}_umi-consensus.bam --min-reads 1 --min-input-base-quality 10 --threads {effective_threads} -S Coordinate
 mv {sample}-{config.lane}_umi-consensus.bam {config.out_dir}/preprocessing/umi/{sample}/
@@ -726,12 +727,12 @@ when = "(config.trim_fastq || config.split_fastq > 0) && config.umi_read_structu
 log = "logs/fastp_umi.log"
 shell = """
 set -euo pipefail
-SCRATCH=$(mktemp -d "${TMPDIR:-/tmp}/sarek.fastp_umi.{sample}.XXXXXX")
+SCRATCH=$(mktemp -d "${TMPDIR:-/tmp}/sarek.fastp_umi.{sample}.XXXXXX") || exit 1
 trap 'rm -rf "$SCRATCH"' EXIT
 export TMPDIR="$SCRATCH/tmp"
-mkdir -p "$SCRATCH/tmp" "$SCRATCH/ref" "$SCRATCH/res"
+mkdir -p "$SCRATCH/tmp" "$SCRATCH/ref" "$SCRATCH/res" || exit 1
 die() { echo "ERROR: $*" >&2; exit 1; }
-abspath() { case "$1" in /*) printf '%s' "$1" ;; *) printf '%s/%s' "$PWD" "$1" ;; esac; }
+abspath() { if [ -z "$1" ]; then echo "ERROR: empty path passed to abspath" >&2; return 1; fi; case "$1" in /*) printf '%s' "$1" ;; *) printf '%s/%s' "$PWD" "$1" ;; esac; }
 OUT="$(abspath "{config.out_dir}")"
 ln -sf "$OUT/preprocessing/umi/{sample}/{sample}-{config.lane}_1.fq.gz" "$SCRATCH/{sample}-{config.lane}_R1.fastq.gz"
 ln -sf "$OUT/preprocessing/umi/{sample}/{sample}-{config.lane}_2.fq.gz" "$SCRATCH/{sample}-{config.lane}_R2.fastq.gz"
@@ -764,16 +765,17 @@ description = "BWA-MEM alignment + coordinate sort (nf-core BWA_MEM, ext.args '-
 when = "config.aligner == 'bwa-mem' && !config.split_parts"
 shell = """
 set -euo pipefail
-SCRATCH=$(mktemp -d "${TMPDIR:-/tmp}/sarek.bwa_mem.{sample}.XXXXXX")
+SCRATCH=$(mktemp -d "${TMPDIR:-/tmp}/sarek.bwa_mem.{sample}.XXXXXX") || exit 1
 trap 'rm -rf "$SCRATCH"' EXIT
 export TMPDIR="$SCRATCH/tmp"
-mkdir -p "$SCRATCH/tmp" "$SCRATCH/ref" "$SCRATCH/res"
+mkdir -p "$SCRATCH/tmp" "$SCRATCH/ref" "$SCRATCH/res" || exit 1
 die() { echo "ERROR: $*" >&2; exit 1; }
-abspath() { case "$1" in /*) printf '%s' "$1" ;; *) printf '%s/%s' "$PWD" "$1" ;; esac; }
+abspath() { if [ -z "$1" ]; then echo "ERROR: empty path passed to abspath" >&2; return 1; fi; case "$1" in /*) printf '%s' "$1" ;; *) printf '%s/%s' "$PWD" "$1" ;; esac; }
 [ -f "{config.fasta}" ] || die "reference FASTA not found: {config.fasta} (set [config] fasta or pass --arg fasta=...)"
 ln -sf "$(abspath "{config.fasta}")" "$SCRATCH/ref/reference.fasta"
 REF="$SCRATCH/ref/reference.fasta"
 mkdir -p {config.out_dir}/preprocessing/mapped/{sample}
+[ -n "{config.bwa_index_dir}" ] || die "config.bwa_index_dir is empty (set [config] bwa_index_dir or pass --arg bwa_index_dir=...)"
 IDX_DIR="$(abspath "{config.bwa_index_dir}")"
 [ -d "$IDX_DIR" ] || die "BWA index directory not found: {config.bwa_index_dir} (set [config] bwa_index_dir or pass --arg bwa_index_dir=...)"
 AMB_COUNT=$(find -L "$IDX_DIR" -maxdepth 1 -type f -name '*.amb' | wc -l | tr -d ' ')
@@ -815,16 +817,17 @@ description = "Per-part BWA-MEM alignment + coordinate sort (nf-core BWA_MEM on 
 when = "config.aligner == 'bwa-mem' && config.split_parts"
 shell = """
 set -euo pipefail
-SCRATCH=$(mktemp -d "${TMPDIR:-/tmp}/sarek.bwa_mem_split.{sample}.XXXXXX")
+SCRATCH=$(mktemp -d "${TMPDIR:-/tmp}/sarek.bwa_mem_split.{sample}.XXXXXX") || exit 1
 trap 'rm -rf "$SCRATCH"' EXIT
 export TMPDIR="$SCRATCH/tmp"
-mkdir -p "$SCRATCH/tmp" "$SCRATCH/ref" "$SCRATCH/res"
+mkdir -p "$SCRATCH/tmp" "$SCRATCH/ref" "$SCRATCH/res" || exit 1
 die() { echo "ERROR: $*" >&2; exit 1; }
-abspath() { case "$1" in /*) printf '%s' "$1" ;; *) printf '%s/%s' "$PWD" "$1" ;; esac; }
+abspath() { if [ -z "$1" ]; then echo "ERROR: empty path passed to abspath" >&2; return 1; fi; case "$1" in /*) printf '%s' "$1" ;; *) printf '%s/%s' "$PWD" "$1" ;; esac; }
 [ -f "{config.fasta}" ] || die "reference FASTA not found: {config.fasta} (set [config] fasta or pass --arg fasta=...)"
 ln -sf "$(abspath "{config.fasta}")" "$SCRATCH/ref/reference.fasta"
 REF="$SCRATCH/ref/reference.fasta"
 mkdir -p {config.out_dir}/preprocessing/mapped/{sample}
+[ -n "{config.bwa_index_dir}" ] || die "config.bwa_index_dir is empty (set [config] bwa_index_dir or pass --arg bwa_index_dir=...)"
 IDX_DIR="$(abspath "{config.bwa_index_dir}")"
 [ -d "$IDX_DIR" ] || die "BWA index directory not found: {config.bwa_index_dir} (set [config] bwa_index_dir or pass --arg bwa_index_dir=...)"
 AMB_COUNT=$(find -L "$IDX_DIR" -maxdepth 1 -type f -name '*.amb' | wc -l | tr -d ' ')
@@ -861,16 +864,17 @@ when = "config.aligner == 'bwa-mem2' && !config.split_parts"
 log = "logs/bwa_mem2.log"
 shell = """
 set -euo pipefail
-SCRATCH=$(mktemp -d "${TMPDIR:-/tmp}/sarek.bwa_mem2.{sample}.XXXXXX")
+SCRATCH=$(mktemp -d "${TMPDIR:-/tmp}/sarek.bwa_mem2.{sample}.XXXXXX") || exit 1
 trap 'rm -rf "$SCRATCH"' EXIT
 export TMPDIR="$SCRATCH/tmp"
-mkdir -p "$SCRATCH/tmp" "$SCRATCH/ref" "$SCRATCH/res"
+mkdir -p "$SCRATCH/tmp" "$SCRATCH/ref" "$SCRATCH/res" || exit 1
 die() { echo "ERROR: $*" >&2; exit 1; }
-abspath() { case "$1" in /*) printf '%s' "$1" ;; *) printf '%s/%s' "$PWD" "$1" ;; esac; }
+abspath() { if [ -z "$1" ]; then echo "ERROR: empty path passed to abspath" >&2; return 1; fi; case "$1" in /*) printf '%s' "$1" ;; *) printf '%s/%s' "$PWD" "$1" ;; esac; }
 [ -f "{config.fasta}" ] || die "reference FASTA not found: {config.fasta} (set [config] fasta or pass --arg fasta=...)"
 ln -sf "$(abspath "{config.fasta}")" "$SCRATCH/ref/reference.fasta"
 REF="$SCRATCH/ref/reference.fasta"
 mkdir -p {config.out_dir}/preprocessing/mapped/{sample}
+[ -n "{config.bwa_mem2_index_dir}" ] || die "config.bwa_mem2_index_dir is empty (set [config] bwa_mem2_index_dir or pass --arg bwa_mem2_index_dir=...)"
 IDX_DIR="$(abspath "{config.bwa_mem2_index_dir}")"
 [ -d "$IDX_DIR" ] || die "BWA index directory not found: {config.bwa_mem2_index_dir} (set [config] bwa_mem2_index_dir or pass --arg bwa_mem2_index_dir=...)"
 AMB_COUNT=$(find -L "$IDX_DIR" -maxdepth 1 -type f -name '*.amb' | wc -l | tr -d ' ')
@@ -906,16 +910,17 @@ when = "config.aligner == 'bwa-mem2' && config.split_parts"
 log = "logs/bwa_mem2_split.log"
 shell = """
 set -euo pipefail
-SCRATCH=$(mktemp -d "${TMPDIR:-/tmp}/sarek.bwa_mem2_split.{sample}.XXXXXX")
+SCRATCH=$(mktemp -d "${TMPDIR:-/tmp}/sarek.bwa_mem2_split.{sample}.XXXXXX") || exit 1
 trap 'rm -rf "$SCRATCH"' EXIT
 export TMPDIR="$SCRATCH/tmp"
-mkdir -p "$SCRATCH/tmp" "$SCRATCH/ref" "$SCRATCH/res"
+mkdir -p "$SCRATCH/tmp" "$SCRATCH/ref" "$SCRATCH/res" || exit 1
 die() { echo "ERROR: $*" >&2; exit 1; }
-abspath() { case "$1" in /*) printf '%s' "$1" ;; *) printf '%s/%s' "$PWD" "$1" ;; esac; }
+abspath() { if [ -z "$1" ]; then echo "ERROR: empty path passed to abspath" >&2; return 1; fi; case "$1" in /*) printf '%s' "$1" ;; *) printf '%s/%s' "$PWD" "$1" ;; esac; }
 [ -f "{config.fasta}" ] || die "reference FASTA not found: {config.fasta} (set [config] fasta or pass --arg fasta=...)"
 ln -sf "$(abspath "{config.fasta}")" "$SCRATCH/ref/reference.fasta"
 REF="$SCRATCH/ref/reference.fasta"
 mkdir -p {config.out_dir}/preprocessing/mapped/{sample}
+[ -n "{config.bwa_mem2_index_dir}" ] || die "config.bwa_mem2_index_dir is empty (set [config] bwa_mem2_index_dir or pass --arg bwa_mem2_index_dir=...)"
 IDX_DIR="$(abspath "{config.bwa_mem2_index_dir}")"
 [ -d "$IDX_DIR" ] || die "BWA index directory not found: {config.bwa_mem2_index_dir} (set [config] bwa_mem2_index_dir or pass --arg bwa_mem2_index_dir=...)"
 AMB_COUNT=$(find -L "$IDX_DIR" -maxdepth 1 -type f -name '*.amb' | wc -l | tr -d ' ')
@@ -958,10 +963,10 @@ description = "Merge per-part aligned bams + index (upstream BAM_MERGE_INDEX_SAM
 when = "config.split_parts"
 shell = """
 set -euo pipefail
-SCRATCH=$(mktemp -d "${TMPDIR:-/tmp}/sarek.bam_merge_index_samtools.{sample}.XXXXXX")
+SCRATCH=$(mktemp -d "${TMPDIR:-/tmp}/sarek.bam_merge_index_samtools.{sample}.XXXXXX") || exit 1
 trap 'rm -rf "$SCRATCH"' EXIT
 export TMPDIR="$SCRATCH/tmp"
-mkdir -p "$SCRATCH/tmp"
+mkdir -p "$SCRATCH/tmp" || exit 1
 # Wait for the fastp parts (fastp_split's final mv lands all of them at once),
 # then for the 1:1 part bams; the engine cancels this rule on fail-fast if a
 # bwa_mem_split / bwa_mem2_split instance fails before the count is reached.
@@ -1005,12 +1010,12 @@ description = "Mark duplicates with GATK4 MarkDuplicates and convert to CRAM (nf
 when = "!config.save_output_as_bam"
 shell = """
 set -euo pipefail
-SCRATCH=$(mktemp -d "${TMPDIR:-/tmp}/sarek.gatk_markduplicates.{sample}.XXXXXX")
+SCRATCH=$(mktemp -d "${TMPDIR:-/tmp}/sarek.gatk_markduplicates.{sample}.XXXXXX") || exit 1
 trap 'rm -rf "$SCRATCH"' EXIT
 export TMPDIR="$SCRATCH/tmp"
-mkdir -p "$SCRATCH/tmp" "$SCRATCH/ref" "$SCRATCH/res"
+mkdir -p "$SCRATCH/tmp" "$SCRATCH/ref" "$SCRATCH/res" || exit 1
 die() { echo "ERROR: $*" >&2; exit 1; }
-abspath() { case "$1" in /*) printf '%s' "$1" ;; *) printf '%s/%s' "$PWD" "$1" ;; esac; }
+abspath() { if [ -z "$1" ]; then echo "ERROR: empty path passed to abspath" >&2; return 1; fi; case "$1" in /*) printf '%s' "$1" ;; *) printf '%s/%s' "$PWD" "$1" ;; esac; }
 [ -f "{config.fasta}" ] || die "reference FASTA not found: {config.fasta} (set [config] fasta or pass --arg fasta=...)"
 ln -sf "$(abspath "{config.fasta}")" "$SCRATCH/ref/reference.fasta"
 REF="$SCRATCH/ref/reference.fasta"
@@ -1059,12 +1064,12 @@ when = "config.save_output_as_bam"
 log = "logs/gatk_markduplicates_bam.log"
 shell = """
 set -euo pipefail
-SCRATCH=$(mktemp -d "${TMPDIR:-/tmp}/sarek.gatk_markduplicates_bam.{sample}.XXXXXX")
+SCRATCH=$(mktemp -d "${TMPDIR:-/tmp}/sarek.gatk_markduplicates_bam.{sample}.XXXXXX") || exit 1
 trap 'rm -rf "$SCRATCH"' EXIT
 export TMPDIR="$SCRATCH/tmp"
-mkdir -p "$SCRATCH/tmp" "$SCRATCH/ref" "$SCRATCH/res"
+mkdir -p "$SCRATCH/tmp" "$SCRATCH/ref" "$SCRATCH/res" || exit 1
 die() { echo "ERROR: $*" >&2; exit 1; }
-abspath() { case "$1" in /*) printf '%s' "$1" ;; *) printf '%s/%s' "$PWD" "$1" ;; esac; }
+abspath() { if [ -z "$1" ]; then echo "ERROR: empty path passed to abspath" >&2; return 1; fi; case "$1" in /*) printf '%s' "$1" ;; *) printf '%s/%s' "$PWD" "$1" ;; esac; }
 [ -f "{config.fasta}" ] || die "reference FASTA not found: {config.fasta} (set [config] fasta or pass --arg fasta=...)"
 ln -sf "$(abspath "{config.fasta}")" "$SCRATCH/ref/reference.fasta"
 REF="$SCRATCH/ref/reference.fasta"
@@ -1105,12 +1110,12 @@ description = "Mosdepth coverage on MarkDuplicates CRAM (upstream MOSDEPTH ext.a
 when = "!config.skip_mosdepth"
 shell = """
 set -euo pipefail
-SCRATCH=$(mktemp -d "${TMPDIR:-/tmp}/sarek.mosdepth_md.{sample}.XXXXXX")
+SCRATCH=$(mktemp -d "${TMPDIR:-/tmp}/sarek.mosdepth_md.{sample}.XXXXXX") || exit 1
 trap 'rm -rf "$SCRATCH"' EXIT
 export TMPDIR="$SCRATCH/tmp"
-mkdir -p "$SCRATCH/tmp" "$SCRATCH/ref" "$SCRATCH/res"
+mkdir -p "$SCRATCH/tmp" "$SCRATCH/ref" "$SCRATCH/res" || exit 1
 die() { echo "ERROR: $*" >&2; exit 1; }
-abspath() { case "$1" in /*) printf '%s' "$1" ;; *) printf '%s/%s' "$PWD" "$1" ;; esac; }
+abspath() { if [ -z "$1" ]; then echo "ERROR: empty path passed to abspath" >&2; return 1; fi; case "$1" in /*) printf '%s' "$1" ;; *) printf '%s/%s' "$PWD" "$1" ;; esac; }
 [ -f "{config.fasta}" ] || die "reference FASTA not found: {config.fasta} (set [config] fasta or pass --arg fasta=...)"
 ln -sf "$(abspath "{config.fasta}")" "$SCRATCH/ref/reference.fasta"
 REF="$SCRATCH/ref/reference.fasta"
@@ -1142,12 +1147,12 @@ description = "Samtools stats on MarkDuplicates alignment (nf-core SAMTOOLS_STAT
 when = "!config.skip_samtools"
 shell = """
 set -euo pipefail
-SCRATCH=$(mktemp -d "${TMPDIR:-/tmp}/sarek.samtools_stats_md.{sample}.XXXXXX")
+SCRATCH=$(mktemp -d "${TMPDIR:-/tmp}/sarek.samtools_stats_md.{sample}.XXXXXX") || exit 1
 trap 'rm -rf "$SCRATCH"' EXIT
 export TMPDIR="$SCRATCH/tmp"
-mkdir -p "$SCRATCH/tmp" "$SCRATCH/ref" "$SCRATCH/res"
+mkdir -p "$SCRATCH/tmp" "$SCRATCH/ref" "$SCRATCH/res" || exit 1
 die() { echo "ERROR: $*" >&2; exit 1; }
-abspath() { case "$1" in /*) printf '%s' "$1" ;; *) printf '%s/%s' "$PWD" "$1" ;; esac; }
+abspath() { if [ -z "$1" ]; then echo "ERROR: empty path passed to abspath" >&2; return 1; fi; case "$1" in /*) printf '%s' "$1" ;; *) printf '%s/%s' "$PWD" "$1" ;; esac; }
 [ -f "{config.fasta}" ] || die "reference FASTA not found: {config.fasta} (set [config] fasta or pass --arg fasta=...)"
 ln -sf "$(abspath "{config.fasta}")" "$SCRATCH/ref/reference.fasta"
 REF="$SCRATCH/ref/reference.fasta"
@@ -1181,12 +1186,12 @@ description = "Base quality score recalibration table (nf-core GATK4_BASERECALIB
 when = "!config.scatter_gatk"
 shell = """
 set -euo pipefail
-SCRATCH=$(mktemp -d "${TMPDIR:-/tmp}/sarek.gatk_baserecalibrator.{sample}.XXXXXX")
+SCRATCH=$(mktemp -d "${TMPDIR:-/tmp}/sarek.gatk_baserecalibrator.{sample}.XXXXXX") || exit 1
 trap 'rm -rf "$SCRATCH"' EXIT
 export TMPDIR="$SCRATCH/tmp"
-mkdir -p "$SCRATCH/tmp" "$SCRATCH/ref" "$SCRATCH/res"
+mkdir -p "$SCRATCH/tmp" "$SCRATCH/ref" "$SCRATCH/res" || exit 1
 die() { echo "ERROR: $*" >&2; exit 1; }
-abspath() { case "$1" in /*) printf '%s' "$1" ;; *) printf '%s/%s' "$PWD" "$1" ;; esac; }
+abspath() { if [ -z "$1" ]; then echo "ERROR: empty path passed to abspath" >&2; return 1; fi; case "$1" in /*) printf '%s' "$1" ;; *) printf '%s/%s' "$PWD" "$1" ;; esac; }
 [ -f "{config.fasta}" ] || die "reference FASTA not found: {config.fasta} (set [config] fasta or pass --arg fasta=...)"
 ln -sf "$(abspath "{config.fasta}")" "$SCRATCH/ref/reference.fasta"
 REF="$SCRATCH/ref/reference.fasta"
@@ -1243,12 +1248,12 @@ description = "Apply base quality score recalibration, streaming form (upstream 
 when = "!config.scatter_gatk"
 shell = """
 set -euo pipefail
-SCRATCH=$(mktemp -d "${TMPDIR:-/tmp}/sarek.gatk_applybqsr.{sample}.XXXXXX")
+SCRATCH=$(mktemp -d "${TMPDIR:-/tmp}/sarek.gatk_applybqsr.{sample}.XXXXXX") || exit 1
 trap 'rm -rf "$SCRATCH"' EXIT
 export TMPDIR="$SCRATCH/tmp"
-mkdir -p "$SCRATCH/tmp" "$SCRATCH/ref" "$SCRATCH/res"
+mkdir -p "$SCRATCH/tmp" "$SCRATCH/ref" "$SCRATCH/res" || exit 1
 die() { echo "ERROR: $*" >&2; exit 1; }
-abspath() { case "$1" in /*) printf '%s' "$1" ;; *) printf '%s/%s' "$PWD" "$1" ;; esac; }
+abspath() { if [ -z "$1" ]; then echo "ERROR: empty path passed to abspath" >&2; return 1; fi; case "$1" in /*) printf '%s' "$1" ;; *) printf '%s/%s' "$PWD" "$1" ;; esac; }
 [ -f "{config.fasta}" ] || die "reference FASTA not found: {config.fasta} (set [config] fasta or pass --arg fasta=...)"
 ln -sf "$(abspath "{config.fasta}")" "$SCRATCH/ref/reference.fasta"
 REF="$SCRATCH/ref/reference.fasta"
@@ -1300,12 +1305,12 @@ description = "Mosdepth coverage on recalibrated CRAM (nf-core MOSDEPTH, ext.pre
 when = "!config.skip_mosdepth"
 shell = """
 set -euo pipefail
-SCRATCH=$(mktemp -d "${TMPDIR:-/tmp}/sarek.mosdepth_recal.{sample}.XXXXXX")
+SCRATCH=$(mktemp -d "${TMPDIR:-/tmp}/sarek.mosdepth_recal.{sample}.XXXXXX") || exit 1
 trap 'rm -rf "$SCRATCH"' EXIT
 export TMPDIR="$SCRATCH/tmp"
-mkdir -p "$SCRATCH/tmp" "$SCRATCH/ref" "$SCRATCH/res"
+mkdir -p "$SCRATCH/tmp" "$SCRATCH/ref" "$SCRATCH/res" || exit 1
 die() { echo "ERROR: $*" >&2; exit 1; }
-abspath() { case "$1" in /*) printf '%s' "$1" ;; *) printf '%s/%s' "$PWD" "$1" ;; esac; }
+abspath() { if [ -z "$1" ]; then echo "ERROR: empty path passed to abspath" >&2; return 1; fi; case "$1" in /*) printf '%s' "$1" ;; *) printf '%s/%s' "$PWD" "$1" ;; esac; }
 [ -f "{config.fasta}" ] || die "reference FASTA not found: {config.fasta} (set [config] fasta or pass --arg fasta=...)"
 ln -sf "$(abspath "{config.fasta}")" "$SCRATCH/ref/reference.fasta"
 REF="$SCRATCH/ref/reference.fasta"
@@ -1337,12 +1342,12 @@ description = "Samtools stats on recalibrated alignment (nf-core SAMTOOLS_STATS,
 when = "!config.skip_samtools"
 shell = """
 set -euo pipefail
-SCRATCH=$(mktemp -d "${TMPDIR:-/tmp}/sarek.samtools_stats_recal.{sample}.XXXXXX")
+SCRATCH=$(mktemp -d "${TMPDIR:-/tmp}/sarek.samtools_stats_recal.{sample}.XXXXXX") || exit 1
 trap 'rm -rf "$SCRATCH"' EXIT
 export TMPDIR="$SCRATCH/tmp"
-mkdir -p "$SCRATCH/tmp" "$SCRATCH/ref" "$SCRATCH/res"
+mkdir -p "$SCRATCH/tmp" "$SCRATCH/ref" "$SCRATCH/res" || exit 1
 die() { echo "ERROR: $*" >&2; exit 1; }
-abspath() { case "$1" in /*) printf '%s' "$1" ;; *) printf '%s/%s' "$PWD" "$1" ;; esac; }
+abspath() { if [ -z "$1" ]; then echo "ERROR: empty path passed to abspath" >&2; return 1; fi; case "$1" in /*) printf '%s' "$1" ;; *) printf '%s/%s' "$PWD" "$1" ;; esac; }
 [ -f "{config.fasta}" ] || die "reference FASTA not found: {config.fasta} (set [config] fasta or pass --arg fasta=...)"
 ln -sf "$(abspath "{config.fasta}")" "$SCRATCH/ref/reference.fasta"
 REF="$SCRATCH/ref/reference.fasta"
@@ -1380,12 +1385,12 @@ description = "Germline variant calling with GATK4 HaplotypeCaller (nf-core GATK
 when = "config.call_haplotypecaller && !config.joint_germline && !config.scatter_gatk"
 shell = """
 set -euo pipefail
-SCRATCH=$(mktemp -d "${TMPDIR:-/tmp}/sarek.gatk_haplotypecaller.{sample}.XXXXXX")
+SCRATCH=$(mktemp -d "${TMPDIR:-/tmp}/sarek.gatk_haplotypecaller.{sample}.XXXXXX") || exit 1
 trap 'rm -rf "$SCRATCH"' EXIT
 export TMPDIR="$SCRATCH/tmp"
-mkdir -p "$SCRATCH/tmp" "$SCRATCH/ref" "$SCRATCH/res"
+mkdir -p "$SCRATCH/tmp" "$SCRATCH/ref" "$SCRATCH/res" || exit 1
 die() { echo "ERROR: $*" >&2; exit 1; }
-abspath() { case "$1" in /*) printf '%s' "$1" ;; *) printf '%s/%s' "$PWD" "$1" ;; esac; }
+abspath() { if [ -z "$1" ]; then echo "ERROR: empty path passed to abspath" >&2; return 1; fi; case "$1" in /*) printf '%s' "$1" ;; *) printf '%s/%s' "$PWD" "$1" ;; esac; }
 [ -f "{config.fasta}" ] || die "reference FASTA not found: {config.fasta} (set [config] fasta or pass --arg fasta=...)"
 ln -sf "$(abspath "{config.fasta}")" "$SCRATCH/ref/reference.fasta"
 REF="$SCRATCH/ref/reference.fasta"
@@ -1431,12 +1436,12 @@ description = "CNN 1D variant score annotation (nf-core GATK4_CNNSCOREVARIANTS, 
 when = "config.call_haplotypecaller && !config.joint_germline"
 shell = """
 set -euo pipefail
-SCRATCH=$(mktemp -d "${TMPDIR:-/tmp}/sarek.gatk_cnnscorevariants.{sample}.XXXXXX")
+SCRATCH=$(mktemp -d "${TMPDIR:-/tmp}/sarek.gatk_cnnscorevariants.{sample}.XXXXXX") || exit 1
 trap 'rm -rf "$SCRATCH"' EXIT
 export TMPDIR="$SCRATCH/tmp"
-mkdir -p "$SCRATCH/tmp" "$SCRATCH/ref" "$SCRATCH/res"
+mkdir -p "$SCRATCH/tmp" "$SCRATCH/ref" "$SCRATCH/res" || exit 1
 die() { echo "ERROR: $*" >&2; exit 1; }
-abspath() { case "$1" in /*) printf '%s' "$1" ;; *) printf '%s/%s' "$PWD" "$1" ;; esac; }
+abspath() { if [ -z "$1" ]; then echo "ERROR: empty path passed to abspath" >&2; return 1; fi; case "$1" in /*) printf '%s' "$1" ;; *) printf '%s/%s' "$PWD" "$1" ;; esac; }
 [ -f "{config.fasta}" ] || die "reference FASTA not found: {config.fasta} (set [config] fasta or pass --arg fasta=...)"
 ln -sf "$(abspath "{config.fasta}")" "$SCRATCH/ref/reference.fasta"
 REF="$SCRATCH/ref/reference.fasta"
@@ -1479,12 +1484,12 @@ description = "Tranche filtering of CNN-scored variants (nf-core GATK4_FILTERVAR
 when = "config.call_haplotypecaller && !config.joint_germline"
 shell = """
 set -euo pipefail
-SCRATCH=$(mktemp -d "${TMPDIR:-/tmp}/sarek.gatk_filtervarianttranches.{sample}.XXXXXX")
+SCRATCH=$(mktemp -d "${TMPDIR:-/tmp}/sarek.gatk_filtervarianttranches.{sample}.XXXXXX") || exit 1
 trap 'rm -rf "$SCRATCH"' EXIT
 export TMPDIR="$SCRATCH/tmp"
-mkdir -p "$SCRATCH/tmp" "$SCRATCH/ref" "$SCRATCH/res"
+mkdir -p "$SCRATCH/tmp" "$SCRATCH/ref" "$SCRATCH/res" || exit 1
 die() { echo "ERROR: $*" >&2; exit 1; }
-abspath() { case "$1" in /*) printf '%s' "$1" ;; *) printf '%s/%s' "$PWD" "$1" ;; esac; }
+abspath() { if [ -z "$1" ]; then echo "ERROR: empty path passed to abspath" >&2; return 1; fi; case "$1" in /*) printf '%s' "$1" ;; *) printf '%s/%s' "$PWD" "$1" ;; esac; }
 [ -f "{config.fasta}" ] || die "reference FASTA not found: {config.fasta} (set [config] fasta or pass --arg fasta=...)"
 ln -sf "$(abspath "{config.fasta}")" "$SCRATCH/ref/reference.fasta"
 REF="$SCRATCH/ref/reference.fasta"
@@ -1541,12 +1546,12 @@ description = "FreeBayes germline variant calling (nf-core FREEBAYES, ext.args '
 when = "config.call_freebayes"
 log = "logs/freebayes.log"
 shell = """
-SCRATCH=$(mktemp -d "${TMPDIR:-/tmp}/sarek.freebayes.{sample}.XXXXXX")
+SCRATCH=$(mktemp -d "${TMPDIR:-/tmp}/sarek.freebayes.{sample}.XXXXXX") || exit 1
 trap 'rm -rf "$SCRATCH"' EXIT
 export TMPDIR="$SCRATCH/tmp"
-mkdir -p "$SCRATCH/tmp" "$SCRATCH/ref" "$SCRATCH/res"
+mkdir -p "$SCRATCH/tmp" "$SCRATCH/ref" "$SCRATCH/res" || exit 1
 die() { echo "ERROR: $*" >&2; exit 1; }
-abspath() { case "$1" in /*) printf '%s' "$1" ;; *) printf '%s/%s' "$PWD" "$1" ;; esac; }
+abspath() { if [ -z "$1" ]; then echo "ERROR: empty path passed to abspath" >&2; return 1; fi; case "$1" in /*) printf '%s' "$1" ;; *) printf '%s/%s' "$PWD" "$1" ;; esac; }
 [ -f "{config.fasta}" ] || die "reference FASTA not found: {config.fasta} (set [config] fasta or pass --arg fasta=...)"
 ln -sf "$(abspath "{config.fasta}")" "$SCRATCH/ref/reference.fasta"
 REF="$SCRATCH/ref/reference.fasta"
@@ -1576,12 +1581,12 @@ description = "Sort FreeBayes VCF with bcftools (nf-core BCFTOOLS_SORT, ext.pref
 when = "config.call_freebayes"
 log = "logs/bcftools_sort_freebayes.log"
 shell = """
-SCRATCH=$(mktemp -d "${TMPDIR:-/tmp}/sarek.bcftools_sort_freebayes.{sample}.XXXXXX")
+SCRATCH=$(mktemp -d "${TMPDIR:-/tmp}/sarek.bcftools_sort_freebayes.{sample}.XXXXXX") || exit 1
 trap 'rm -rf "$SCRATCH"' EXIT
 export TMPDIR="$SCRATCH/tmp"
-mkdir -p "$SCRATCH/tmp" "$SCRATCH/ref" "$SCRATCH/res"
+mkdir -p "$SCRATCH/tmp" "$SCRATCH/ref" "$SCRATCH/res" || exit 1
 die() { echo "ERROR: $*" >&2; exit 1; }
-abspath() { case "$1" in /*) printf '%s' "$1" ;; *) printf '%s/%s' "$PWD" "$1" ;; esac; }
+abspath() { if [ -z "$1" ]; then echo "ERROR: empty path passed to abspath" >&2; return 1; fi; case "$1" in /*) printf '%s' "$1" ;; *) printf '%s/%s' "$PWD" "$1" ;; esac; }
 mkdir -p {config.out_dir}/variant_calling/freebayes/{sample}
 bcftools sort --output {sample}.freebayes.vcf.gz --temp-dir "$SCRATCH/tmp" --output-type z {input[0]}
 mv {sample}.freebayes.vcf.gz {config.out_dir}/variant_calling/freebayes/{sample}/
@@ -1670,12 +1675,12 @@ description = "Strelka2 germline variant calling (nf-core STRELKA_GERMLINE; ext.
 when = "config.call_strelka"
 log = "logs/strelka_germline.log"
 shell = """
-SCRATCH=$(mktemp -d "${TMPDIR:-/tmp}/sarek.strelka_germline.{sample}.XXXXXX")
+SCRATCH=$(mktemp -d "${TMPDIR:-/tmp}/sarek.strelka_germline.{sample}.XXXXXX") || exit 1
 trap 'rm -rf "$SCRATCH"' EXIT
 export TMPDIR="$SCRATCH/tmp"
-mkdir -p "$SCRATCH/tmp" "$SCRATCH/ref" "$SCRATCH/res"
+mkdir -p "$SCRATCH/tmp" "$SCRATCH/ref" "$SCRATCH/res" || exit 1
 die() { echo "ERROR: $*" >&2; exit 1; }
-abspath() { case "$1" in /*) printf '%s' "$1" ;; *) printf '%s/%s' "$PWD" "$1" ;; esac; }
+abspath() { if [ -z "$1" ]; then echo "ERROR: empty path passed to abspath" >&2; return 1; fi; case "$1" in /*) printf '%s' "$1" ;; *) printf '%s/%s' "$PWD" "$1" ;; esac; }
 [ -f "{config.fasta}" ] || die "reference FASTA not found: {config.fasta} (set [config] fasta or pass --arg fasta=...)"
 ln -sf "$(abspath "{config.fasta}")" "$SCRATCH/ref/reference.fasta"
 REF="$SCRATCH/ref/reference.fasta"
@@ -1717,12 +1722,12 @@ description = "Manta germline structural variant calling (nf-core MANTA_GERMLINE
 when = "config.call_manta"
 log = "logs/manta_germline.log"
 shell = """
-SCRATCH=$(mktemp -d "${TMPDIR:-/tmp}/sarek.manta_germline.{sample}.XXXXXX")
+SCRATCH=$(mktemp -d "${TMPDIR:-/tmp}/sarek.manta_germline.{sample}.XXXXXX") || exit 1
 trap 'rm -rf "$SCRATCH"' EXIT
 export TMPDIR="$SCRATCH/tmp"
-mkdir -p "$SCRATCH/tmp" "$SCRATCH/ref" "$SCRATCH/res"
+mkdir -p "$SCRATCH/tmp" "$SCRATCH/ref" "$SCRATCH/res" || exit 1
 die() { echo "ERROR: $*" >&2; exit 1; }
-abspath() { case "$1" in /*) printf '%s' "$1" ;; *) printf '%s/%s' "$PWD" "$1" ;; esac; }
+abspath() { if [ -z "$1" ]; then echo "ERROR: empty path passed to abspath" >&2; return 1; fi; case "$1" in /*) printf '%s' "$1" ;; *) printf '%s/%s' "$PWD" "$1" ;; esac; }
 [ -f "{config.fasta}" ] || die "reference FASTA not found: {config.fasta} (set [config] fasta or pass --arg fasta=...)"
 ln -sf "$(abspath "{config.fasta}")" "$SCRATCH/ref/reference.fasta"
 REF="$SCRATCH/ref/reference.fasta"
@@ -1760,12 +1765,12 @@ description = "Germline variant calling with bcftools mpileup + call (nf-core BC
 when = "config.call_mpileup"
 log = "logs/bcftools_mpileup_call.log"
 shell = """
-SCRATCH=$(mktemp -d "${TMPDIR:-/tmp}/sarek.bcftools_mpileup_call.{sample}.XXXXXX")
+SCRATCH=$(mktemp -d "${TMPDIR:-/tmp}/sarek.bcftools_mpileup_call.{sample}.XXXXXX") || exit 1
 trap 'rm -rf "$SCRATCH"' EXIT
 export TMPDIR="$SCRATCH/tmp"
-mkdir -p "$SCRATCH/tmp" "$SCRATCH/ref" "$SCRATCH/res"
+mkdir -p "$SCRATCH/tmp" "$SCRATCH/ref" "$SCRATCH/res" || exit 1
 die() { echo "ERROR: $*" >&2; exit 1; }
-abspath() { case "$1" in /*) printf '%s' "$1" ;; *) printf '%s/%s' "$PWD" "$1" ;; esac; }
+abspath() { if [ -z "$1" ]; then echo "ERROR: empty path passed to abspath" >&2; return 1; fi; case "$1" in /*) printf '%s' "$1" ;; *) printf '%s/%s' "$PWD" "$1" ;; esac; }
 [ -f "{config.fasta}" ] || die "reference FASTA not found: {config.fasta} (set [config] fasta or pass --arg fasta=...)"
 ln -sf "$(abspath "{config.fasta}")" "$SCRATCH/ref/reference.fasta"
 REF="$SCRATCH/ref/reference.fasta"
@@ -1811,12 +1816,12 @@ description = "Somatic variant calling with bcftools mpileup + call on the tumor
 when = "config.call_mpileup && wildcard.control != ''"
 log = "logs/bcftools_mpileup_call_somatic_{experiment}_vs_{control}.log"
 shell = """
-SCRATCH=$(mktemp -d "${TMPDIR:-/tmp}/sarek.bcftools_mpileup_call_somatic.{experiment}_vs_{control}.XXXXXX")
+SCRATCH=$(mktemp -d "${TMPDIR:-/tmp}/sarek.bcftools_mpileup_call_somatic.{experiment}_vs_{control}.XXXXXX") || exit 1
 trap 'rm -rf "$SCRATCH"' EXIT
 export TMPDIR="$SCRATCH/tmp"
-mkdir -p "$SCRATCH/tmp" "$SCRATCH/ref" "$SCRATCH/res"
+mkdir -p "$SCRATCH/tmp" "$SCRATCH/ref" "$SCRATCH/res" || exit 1
 die() { echo "ERROR: $*" >&2; exit 1; }
-abspath() { case "$1" in /*) printf '%s' "$1" ;; *) printf '%s/%s' "$PWD" "$1" ;; esac; }
+abspath() { if [ -z "$1" ]; then echo "ERROR: empty path passed to abspath" >&2; return 1; fi; case "$1" in /*) printf '%s' "$1" ;; *) printf '%s/%s' "$PWD" "$1" ;; esac; }
 [ -f "{config.fasta}" ] || die "reference FASTA not found: {config.fasta} (set [config] fasta or pass --arg fasta=...)"
 ln -sf "$(abspath "{config.fasta}")" "$SCRATCH/ref/reference.fasta"
 REF="$SCRATCH/ref/reference.fasta"
@@ -1853,12 +1858,12 @@ description = "Tumor-only variant calling with bcftools mpileup + call (nf-core 
 when = "config.call_mpileup && wildcard.control == ''"
 log = "logs/bcftools_mpileup_call_somatic_{experiment}.log"
 shell = """
-SCRATCH=$(mktemp -d "${TMPDIR:-/tmp}/sarek.bcftools_mpileup_call_somatic_tumor_only.{experiment}.XXXXXX")
+SCRATCH=$(mktemp -d "${TMPDIR:-/tmp}/sarek.bcftools_mpileup_call_somatic_tumor_only.{experiment}.XXXXXX") || exit 1
 trap 'rm -rf "$SCRATCH"' EXIT
 export TMPDIR="$SCRATCH/tmp"
-mkdir -p "$SCRATCH/tmp" "$SCRATCH/ref" "$SCRATCH/res"
+mkdir -p "$SCRATCH/tmp" "$SCRATCH/ref" "$SCRATCH/res" || exit 1
 die() { echo "ERROR: $*" >&2; exit 1; }
-abspath() { case "$1" in /*) printf '%s' "$1" ;; *) printf '%s/%s' "$PWD" "$1" ;; esac; }
+abspath() { if [ -z "$1" ]; then echo "ERROR: empty path passed to abspath" >&2; return 1; fi; case "$1" in /*) printf '%s' "$1" ;; *) printf '%s/%s' "$PWD" "$1" ;; esac; }
 [ -f "{config.fasta}" ] || die "reference FASTA not found: {config.fasta} (set [config] fasta or pass --arg fasta=...)"
 ln -sf "$(abspath "{config.fasta}")" "$SCRATCH/ref/reference.fasta"
 REF="$SCRATCH/ref/reference.fasta"
@@ -1896,12 +1901,12 @@ description = "TIDDIT structural variant calling (nf-core TIDDIT_SV, --skip_asse
 when = "config.call_tiddit"
 log = "logs/tiddit_sv.log"
 shell = """
-SCRATCH=$(mktemp -d "${TMPDIR:-/tmp}/sarek.tiddit_sv.{sample}.XXXXXX")
+SCRATCH=$(mktemp -d "${TMPDIR:-/tmp}/sarek.tiddit_sv.{sample}.XXXXXX") || exit 1
 trap 'rm -rf "$SCRATCH"' EXIT
 export TMPDIR="$SCRATCH/tmp"
-mkdir -p "$SCRATCH/tmp" "$SCRATCH/ref" "$SCRATCH/res"
+mkdir -p "$SCRATCH/tmp" "$SCRATCH/ref" "$SCRATCH/res" || exit 1
 die() { echo "ERROR: $*" >&2; exit 1; }
-abspath() { case "$1" in /*) printf '%s' "$1" ;; *) printf '%s/%s' "$PWD" "$1" ;; esac; }
+abspath() { if [ -z "$1" ]; then echo "ERROR: empty path passed to abspath" >&2; return 1; fi; case "$1" in /*) printf '%s' "$1" ;; *) printf '%s/%s' "$PWD" "$1" ;; esac; }
 [ -f "{config.fasta}" ] || die "reference FASTA not found: {config.fasta} (set [config] fasta or pass --arg fasta=...)"
 ln -sf "$(abspath "{config.fasta}")" "$SCRATCH/ref/reference.fasta"
 REF="$SCRATCH/ref/reference.fasta"
@@ -1971,12 +1976,12 @@ description = "Somatic SV calling with TIDDIT, tumor-normal pair (nf-core TIDDIT
 when = "config.call_tiddit && wildcard.control != ''"
 log = "logs/tiddit_sv_somatic_{experiment}_vs_{control}.log"
 shell = """
-SCRATCH=$(mktemp -d "${TMPDIR:-/tmp}/sarek.tiddit_sv_somatic.{experiment}_vs_{control}.XXXXXX")
+SCRATCH=$(mktemp -d "${TMPDIR:-/tmp}/sarek.tiddit_sv_somatic.{experiment}_vs_{control}.XXXXXX") || exit 1
 trap 'rm -rf "$SCRATCH"' EXIT
 export TMPDIR="$SCRATCH/tmp"
-mkdir -p "$SCRATCH/tmp" "$SCRATCH/ref" "$SCRATCH/res"
+mkdir -p "$SCRATCH/tmp" "$SCRATCH/ref" "$SCRATCH/res" || exit 1
 die() { echo "ERROR: $*" >&2; exit 1; }
-abspath() { case "$1" in /*) printf '%s' "$1" ;; *) printf '%s/%s' "$PWD" "$1" ;; esac; }
+abspath() { if [ -z "$1" ]; then echo "ERROR: empty path passed to abspath" >&2; return 1; fi; case "$1" in /*) printf '%s' "$1" ;; *) printf '%s/%s' "$PWD" "$1" ;; esac; }
 [ -f "{config.fasta}" ] || die "reference FASTA not found: {config.fasta} (set [config] fasta or pass --arg fasta=...)"
 ln -sf "$(abspath "{config.fasta}")" "$SCRATCH/ref/reference.fasta"
 REF="$SCRATCH/ref/reference.fasta"
@@ -2046,12 +2051,12 @@ description = "Samtools reindex pass for goleft indexcov (nf-core SAMTOOLS_REIND
 when = "!config.wes && config.call_indexcov"
 log = "logs/samtools_reindex_bam.log"
 shell = """
-SCRATCH=$(mktemp -d "${TMPDIR:-/tmp}/sarek.samtools_reindex_bam.{sample}.XXXXXX")
+SCRATCH=$(mktemp -d "${TMPDIR:-/tmp}/sarek.samtools_reindex_bam.{sample}.XXXXXX") || exit 1
 trap 'rm -rf "$SCRATCH"' EXIT
 export TMPDIR="$SCRATCH/tmp"
-mkdir -p "$SCRATCH/tmp" "$SCRATCH/ref" "$SCRATCH/res"
+mkdir -p "$SCRATCH/tmp" "$SCRATCH/ref" "$SCRATCH/res" || exit 1
 die() { echo "ERROR: $*" >&2; exit 1; }
-abspath() { case "$1" in /*) printf '%s' "$1" ;; *) printf '%s/%s' "$PWD" "$1" ;; esac; }
+abspath() { if [ -z "$1" ]; then echo "ERROR: empty path passed to abspath" >&2; return 1; fi; case "$1" in /*) printf '%s' "$1" ;; *) printf '%s/%s' "$PWD" "$1" ;; esac; }
 [ -f "{config.fasta}" ] || die "reference FASTA not found: {config.fasta} (set [config] fasta or pass --arg fasta=...)"
 ln -sf "$(abspath "{config.fasta}")" "$SCRATCH/ref/reference.fasta"
 REF="$SCRATCH/ref/reference.fasta"
@@ -2085,20 +2090,20 @@ description = "Cohort coverage-index with goleft indexcov (nf-core GOLEFT_INDEXC
 when = "!config.wes && config.call_indexcov"
 log = "logs/goleft_indexcov.log"
 shell = """
-SCRATCH=$(mktemp -d "${TMPDIR:-/tmp}/sarek.goleft_indexcov.cohort.XXXXXX")
+SCRATCH=$(mktemp -d "${TMPDIR:-/tmp}/sarek.goleft_indexcov.cohort.XXXXXX") || exit 1
 trap 'rm -rf "$SCRATCH"' EXIT
 export TMPDIR="$SCRATCH/tmp"
-mkdir -p "$SCRATCH/tmp" "$SCRATCH/ref" "$SCRATCH/res"
+mkdir -p "$SCRATCH/tmp" "$SCRATCH/ref" "$SCRATCH/res" || exit 1
 die() { echo "ERROR: $*" >&2; exit 1; }
-abspath() { case "$1" in /*) printf '%s' "$1" ;; *) printf '%s/%s' "$PWD" "$1" ;; esac; }
+abspath() { if [ -z "$1" ]; then echo "ERROR: empty path passed to abspath" >&2; return 1; fi; case "$1" in /*) printf '%s' "$1" ;; *) printf '%s/%s' "$PWD" "$1" ;; esac; }
 [ -f "{config.fasta_fai}" ] || die "reference FASTA index not found: {config.fasta_fai} (set [config] fasta_fai or pass --arg fasta_fai=...)"
 ln -sf "$(abspath "{config.fasta_fai}")" "$SCRATCH/ref/reference.fasta.fai"
 REF_FAI="$SCRATCH/ref/reference.fasta.fai"
 REPO="$PWD"
 OUT="{config.out_dir}"; case "$OUT" in /*) ;; *) OUT="$REPO/$OUT" ;; esac
-mkdir -p "$OUT/variant_calling/indexcov/indexcov"
-cd "$SCRATCH"
-mkdir -p bams
+mkdir -p "$OUT/variant_calling/indexcov/indexcov" || exit 1
+cd "$SCRATCH" || exit 1
+mkdir -p bams || exit 1
 for b in "$OUT/variant_calling/indexcov/reindex/"*/*.reindex.bam; do ln -sf "$b" "bams/$(basename "$b")"; done
 goleft indexcov --fai "$REF_FAI" --directory indexcov -- bams/*.reindex.bam
 mv indexcov/indexcov-indexcov.bed.gz indexcov/indexcov-indexcov.bed.gz.tbi "$OUT/variant_calling/indexcov/indexcov/"
@@ -2143,12 +2148,12 @@ description = "Somatic SNV/indel calling, tumor-normal pair (nf-core GATK4_MUTEC
 when = "config.call_mutect2 && wildcard.control != '' && config.force_call_alleles == ''"
 log = "logs/gatk_mutect2_{experiment}_vs_{control}.log"
 shell = """
-SCRATCH=$(mktemp -d "${TMPDIR:-/tmp}/sarek.gatk_mutect2_paired.{experiment}_vs_{control}.XXXXXX")
+SCRATCH=$(mktemp -d "${TMPDIR:-/tmp}/sarek.gatk_mutect2_paired.{experiment}_vs_{control}.XXXXXX") || exit 1
 trap 'rm -rf "$SCRATCH"' EXIT
 export TMPDIR="$SCRATCH/tmp"
-mkdir -p "$SCRATCH/tmp" "$SCRATCH/ref" "$SCRATCH/res"
+mkdir -p "$SCRATCH/tmp" "$SCRATCH/ref" "$SCRATCH/res" || exit 1
 die() { echo "ERROR: $*" >&2; exit 1; }
-abspath() { case "$1" in /*) printf '%s' "$1" ;; *) printf '%s/%s' "$PWD" "$1" ;; esac; }
+abspath() { if [ -z "$1" ]; then echo "ERROR: empty path passed to abspath" >&2; return 1; fi; case "$1" in /*) printf '%s' "$1" ;; *) printf '%s/%s' "$PWD" "$1" ;; esac; }
 [ -f "{config.fasta}" ] || die "reference FASTA not found: {config.fasta} (set [config] fasta or pass --arg fasta=...)"
 ln -sf "$(abspath "{config.fasta}")" "$SCRATCH/ref/reference.fasta"
 REF="$SCRATCH/ref/reference.fasta"
@@ -2185,12 +2190,12 @@ description = "Somatic SNV/indel calling, tumor-only (nf-core GATK4_MUTECT2 with
 when = "config.call_mutect2 && wildcard.control == '' && config.force_call_alleles == ''"
 log = "logs/gatk_mutect2_{experiment}.log"
 shell = """
-SCRATCH=$(mktemp -d "${TMPDIR:-/tmp}/sarek.gatk_mutect2_tumor_only.{experiment}.XXXXXX")
+SCRATCH=$(mktemp -d "${TMPDIR:-/tmp}/sarek.gatk_mutect2_tumor_only.{experiment}.XXXXXX") || exit 1
 trap 'rm -rf "$SCRATCH"' EXIT
 export TMPDIR="$SCRATCH/tmp"
-mkdir -p "$SCRATCH/tmp" "$SCRATCH/ref" "$SCRATCH/res"
+mkdir -p "$SCRATCH/tmp" "$SCRATCH/ref" "$SCRATCH/res" || exit 1
 die() { echo "ERROR: $*" >&2; exit 1; }
-abspath() { case "$1" in /*) printf '%s' "$1" ;; *) printf '%s/%s' "$PWD" "$1" ;; esac; }
+abspath() { if [ -z "$1" ]; then echo "ERROR: empty path passed to abspath" >&2; return 1; fi; case "$1" in /*) printf '%s' "$1" ;; *) printf '%s/%s' "$PWD" "$1" ;; esac; }
 [ -f "{config.fasta}" ] || die "reference FASTA not found: {config.fasta} (set [config] fasta or pass --arg fasta=...)"
 ln -sf "$(abspath "{config.fasta}")" "$SCRATCH/ref/reference.fasta"
 REF="$SCRATCH/ref/reference.fasta"
@@ -2234,12 +2239,12 @@ description = "Somatic SNV/indel calling with forced alleles, tumor-normal pair 
 when = "config.call_mutect2 && wildcard.control != '' && config.force_call_alleles != ''"
 log = "logs/gatk_mutect2_{experiment}_vs_{control}.log"
 shell = """
-SCRATCH=$(mktemp -d "${TMPDIR:-/tmp}/sarek.gatk_mutect2_paired_alleles.{experiment}_vs_{control}.XXXXXX")
+SCRATCH=$(mktemp -d "${TMPDIR:-/tmp}/sarek.gatk_mutect2_paired_alleles.{experiment}_vs_{control}.XXXXXX") || exit 1
 trap 'rm -rf "$SCRATCH"' EXIT
 export TMPDIR="$SCRATCH/tmp"
-mkdir -p "$SCRATCH/tmp" "$SCRATCH/ref" "$SCRATCH/res"
+mkdir -p "$SCRATCH/tmp" "$SCRATCH/ref" "$SCRATCH/res" || exit 1
 die() { echo "ERROR: $*" >&2; exit 1; }
-abspath() { case "$1" in /*) printf '%s' "$1" ;; *) printf '%s/%s' "$PWD" "$1" ;; esac; }
+abspath() { if [ -z "$1" ]; then echo "ERROR: empty path passed to abspath" >&2; return 1; fi; case "$1" in /*) printf '%s' "$1" ;; *) printf '%s/%s' "$PWD" "$1" ;; esac; }
 [ -f "{config.fasta}" ] || die "reference FASTA not found: {config.fasta} (set [config] fasta or pass --arg fasta=...)"
 ln -sf "$(abspath "{config.fasta}")" "$SCRATCH/ref/reference.fasta"
 REF="$SCRATCH/ref/reference.fasta"
@@ -2281,12 +2286,12 @@ description = "Somatic SNV/indel calling with forced alleles, tumor-only (nf-cor
 when = "config.call_mutect2 && wildcard.control == '' && config.force_call_alleles != ''"
 log = "logs/gatk_mutect2_{experiment}.log"
 shell = """
-SCRATCH=$(mktemp -d "${TMPDIR:-/tmp}/sarek.gatk_mutect2_tumor_only_alleles.{experiment}.XXXXXX")
+SCRATCH=$(mktemp -d "${TMPDIR:-/tmp}/sarek.gatk_mutect2_tumor_only_alleles.{experiment}.XXXXXX") || exit 1
 trap 'rm -rf "$SCRATCH"' EXIT
 export TMPDIR="$SCRATCH/tmp"
-mkdir -p "$SCRATCH/tmp" "$SCRATCH/ref" "$SCRATCH/res"
+mkdir -p "$SCRATCH/tmp" "$SCRATCH/ref" "$SCRATCH/res" || exit 1
 die() { echo "ERROR: $*" >&2; exit 1; }
-abspath() { case "$1" in /*) printf '%s' "$1" ;; *) printf '%s/%s' "$PWD" "$1" ;; esac; }
+abspath() { if [ -z "$1" ]; then echo "ERROR: empty path passed to abspath" >&2; return 1; fi; case "$1" in /*) printf '%s' "$1" ;; *) printf '%s/%s' "$PWD" "$1" ;; esac; }
 [ -f "{config.fasta}" ] || die "reference FASTA not found: {config.fasta} (set [config] fasta or pass --arg fasta=...)"
 ln -sf "$(abspath "{config.fasta}")" "$SCRATCH/ref/reference.fasta"
 REF="$SCRATCH/ref/reference.fasta"
@@ -2325,12 +2330,12 @@ output = [
 description = "Pileup summaries for contamination estimation, tumor + normal (nf-core GATK4_GETPILEUPSUMMARIES; small SAM only)"
 when = "config.call_mutect2 && config.contamination_estimation && wildcard.control != ''"
 shell = """
-SCRATCH=$(mktemp -d "${TMPDIR:-/tmp}/sarek.gatk_getpileupsummaries_paired.{experiment}_vs_{control}.XXXXXX")
+SCRATCH=$(mktemp -d "${TMPDIR:-/tmp}/sarek.gatk_getpileupsummaries_paired.{experiment}_vs_{control}.XXXXXX") || exit 1
 trap 'rm -rf "$SCRATCH"' EXIT
 export TMPDIR="$SCRATCH/tmp"
-mkdir -p "$SCRATCH/tmp" "$SCRATCH/ref" "$SCRATCH/res"
+mkdir -p "$SCRATCH/tmp" "$SCRATCH/ref" "$SCRATCH/res" || exit 1
 die() { echo "ERROR: $*" >&2; exit 1; }
-abspath() { case "$1" in /*) printf '%s' "$1" ;; *) printf '%s/%s' "$PWD" "$1" ;; esac; }
+abspath() { if [ -z "$1" ]; then echo "ERROR: empty path passed to abspath" >&2; return 1; fi; case "$1" in /*) printf '%s' "$1" ;; *) printf '%s/%s' "$PWD" "$1" ;; esac; }
 [ -f "{config.fasta}" ] || die "reference FASTA not found: {config.fasta} (set [config] fasta or pass --arg fasta=...)"
 ln -sf "$(abspath "{config.fasta}")" "$SCRATCH/ref/reference.fasta"
 REF="$SCRATCH/ref/reference.fasta"
@@ -2398,12 +2403,12 @@ when = "config.call_mutect2 && wildcard.control != ''"
 depends_on = ["gatk_mutect2_paired", "gatk_calculatecontamination_paired"]
 log = "logs/gatk_filtermutectcalls_{experiment}_vs_{control}.log"
 shell = """
-SCRATCH=$(mktemp -d "${TMPDIR:-/tmp}/sarek.gatk_filtermutectcalls_paired.{experiment}_vs_{control}.XXXXXX")
+SCRATCH=$(mktemp -d "${TMPDIR:-/tmp}/sarek.gatk_filtermutectcalls_paired.{experiment}_vs_{control}.XXXXXX") || exit 1
 trap 'rm -rf "$SCRATCH"' EXIT
 export TMPDIR="$SCRATCH/tmp"
-mkdir -p "$SCRATCH/tmp" "$SCRATCH/ref" "$SCRATCH/res"
+mkdir -p "$SCRATCH/tmp" "$SCRATCH/ref" "$SCRATCH/res" || exit 1
 die() { echo "ERROR: $*" >&2; exit 1; }
-abspath() { case "$1" in /*) printf '%s' "$1" ;; *) printf '%s/%s' "$PWD" "$1" ;; esac; }
+abspath() { if [ -z "$1" ]; then echo "ERROR: empty path passed to abspath" >&2; return 1; fi; case "$1" in /*) printf '%s' "$1" ;; *) printf '%s/%s' "$PWD" "$1" ;; esac; }
 [ -f "{config.fasta}" ] || die "reference FASTA not found: {config.fasta} (set [config] fasta or pass --arg fasta=...)"
 ln -sf "$(abspath "{config.fasta}")" "$SCRATCH/ref/reference.fasta"
 REF="$SCRATCH/ref/reference.fasta"
@@ -2448,12 +2453,12 @@ when = "config.call_mutect2 && wildcard.control == ''"
 depends_on = ["gatk_mutect2_tumor_only"]
 log = "logs/gatk_filtermutectcalls_{experiment}.log"
 shell = """
-SCRATCH=$(mktemp -d "${TMPDIR:-/tmp}/sarek.gatk_filtermutectcalls_tumor_only.{experiment}.XXXXXX")
+SCRATCH=$(mktemp -d "${TMPDIR:-/tmp}/sarek.gatk_filtermutectcalls_tumor_only.{experiment}.XXXXXX") || exit 1
 trap 'rm -rf "$SCRATCH"' EXIT
 export TMPDIR="$SCRATCH/tmp"
-mkdir -p "$SCRATCH/tmp" "$SCRATCH/ref" "$SCRATCH/res"
+mkdir -p "$SCRATCH/tmp" "$SCRATCH/ref" "$SCRATCH/res" || exit 1
 die() { echo "ERROR: $*" >&2; exit 1; }
-abspath() { case "$1" in /*) printf '%s' "$1" ;; *) printf '%s/%s' "$PWD" "$1" ;; esac; }
+abspath() { if [ -z "$1" ]; then echo "ERROR: empty path passed to abspath" >&2; return 1; fi; case "$1" in /*) printf '%s' "$1" ;; *) printf '%s/%s' "$PWD" "$1" ;; esac; }
 [ -f "{config.fasta}" ] || die "reference FASTA not found: {config.fasta} (set [config] fasta or pass --arg fasta=...)"
 ln -sf "$(abspath "{config.fasta}")" "$SCRATCH/ref/reference.fasta"
 REF="$SCRATCH/ref/reference.fasta"
@@ -2493,12 +2498,12 @@ description = "Somatic SNV/indel calling with Strelka2 (nf-core STRELKA_SOMATIC;
 when = "config.call_strelka_somatic && wildcard.control != ''"
 log = "logs/strelka_somatic_{experiment}_vs_{control}.log"
 shell = """
-SCRATCH=$(mktemp -d "${TMPDIR:-/tmp}/sarek.strelka_somatic.{experiment}_vs_{control}.XXXXXX")
+SCRATCH=$(mktemp -d "${TMPDIR:-/tmp}/sarek.strelka_somatic.{experiment}_vs_{control}.XXXXXX") || exit 1
 trap 'rm -rf "$SCRATCH"' EXIT
 export TMPDIR="$SCRATCH/tmp"
-mkdir -p "$SCRATCH/tmp" "$SCRATCH/ref" "$SCRATCH/res"
+mkdir -p "$SCRATCH/tmp" "$SCRATCH/ref" "$SCRATCH/res" || exit 1
 die() { echo "ERROR: $*" >&2; exit 1; }
-abspath() { case "$1" in /*) printf '%s' "$1" ;; *) printf '%s/%s' "$PWD" "$1" ;; esac; }
+abspath() { if [ -z "$1" ]; then echo "ERROR: empty path passed to abspath" >&2; return 1; fi; case "$1" in /*) printf '%s' "$1" ;; *) printf '%s/%s' "$PWD" "$1" ;; esac; }
 [ -f "{config.fasta}" ] || die "reference FASTA not found: {config.fasta} (set [config] fasta or pass --arg fasta=...)"
 ln -sf "$(abspath "{config.fasta}")" "$SCRATCH/ref/reference.fasta"
 REF="$SCRATCH/ref/reference.fasta"
@@ -2550,12 +2555,12 @@ description = "MuSE call on the tumor-normal pair (nf-core MUSE_CALL; ext.args =
 when = "config.call_muse && wildcard.control != ''"
 log = "logs/muse_call_{experiment}_vs_{control}.log"
 shell = """
-SCRATCH=$(mktemp -d "${TMPDIR:-/tmp}/sarek.muse_call.{experiment}_vs_{control}.XXXXXX")
+SCRATCH=$(mktemp -d "${TMPDIR:-/tmp}/sarek.muse_call.{experiment}_vs_{control}.XXXXXX") || exit 1
 trap 'rm -rf "$SCRATCH"' EXIT
 export TMPDIR="$SCRATCH/tmp"
-mkdir -p "$SCRATCH/tmp" "$SCRATCH/ref" "$SCRATCH/res"
+mkdir -p "$SCRATCH/tmp" "$SCRATCH/ref" "$SCRATCH/res" || exit 1
 die() { echo "ERROR: $*" >&2; exit 1; }
-abspath() { case "$1" in /*) printf '%s' "$1" ;; *) printf '%s/%s' "$PWD" "$1" ;; esac; }
+abspath() { if [ -z "$1" ]; then echo "ERROR: empty path passed to abspath" >&2; return 1; fi; case "$1" in /*) printf '%s' "$1" ;; *) printf '%s/%s' "$PWD" "$1" ;; esac; }
 [ -f "{config.fasta}" ] || die "reference FASTA not found: {config.fasta} (set [config] fasta or pass --arg fasta=...)"
 ln -sf "$(abspath "{config.fasta}")" "$SCRATCH/ref/reference.fasta"
 REF="$SCRATCH/ref/reference.fasta"
@@ -2592,12 +2597,12 @@ description = "MuSE sump with dbsnp annotation (nf-core MUSE_SUMP; -ot timestamp
 when = "config.call_muse && wildcard.control != ''"
 log = "logs/muse_sump_{experiment}_vs_{control}.log"
 shell = """
-SCRATCH=$(mktemp -d "${TMPDIR:-/tmp}/sarek.muse_sump.{experiment}_vs_{control}.XXXXXX")
+SCRATCH=$(mktemp -d "${TMPDIR:-/tmp}/sarek.muse_sump.{experiment}_vs_{control}.XXXXXX") || exit 1
 trap 'rm -rf "$SCRATCH"' EXIT
 export TMPDIR="$SCRATCH/tmp"
-mkdir -p "$SCRATCH/tmp" "$SCRATCH/ref" "$SCRATCH/res"
+mkdir -p "$SCRATCH/tmp" "$SCRATCH/ref" "$SCRATCH/res" || exit 1
 die() { echo "ERROR: $*" >&2; exit 1; }
-abspath() { case "$1" in /*) printf '%s' "$1" ;; *) printf '%s/%s' "$PWD" "$1" ;; esac; }
+abspath() { if [ -z "$1" ]; then echo "ERROR: empty path passed to abspath" >&2; return 1; fi; case "$1" in /*) printf '%s' "$1" ;; *) printf '%s/%s' "$PWD" "$1" ;; esac; }
 [ -f "{config.dbsnp}" ] || die "dbsnp VCF not found: {config.dbsnp} (set [config] dbsnp or pass --arg dbsnp=...)"
 [ -f "{config.dbsnp_tbi}" ] || die "dbsnp index not found: {config.dbsnp_tbi} (set [config] dbsnp_tbi or pass --arg dbsnp_tbi=...)"
 cp -L "$(abspath "{config.dbsnp}")" "$(abspath "{config.dbsnp_tbi}")" "$SCRATCH/res/"
@@ -2645,12 +2650,12 @@ description = "LoFreq variant calling with call-parallel (nf-core LOFREQ_CALLPAR
 when = "config.call_lofreq"
 log = "logs/lofreq_call_{sample}.log"
 shell = """
-SCRATCH=$(mktemp -d "${TMPDIR:-/tmp}/sarek.lofreq_call.{sample}.XXXXXX")
+SCRATCH=$(mktemp -d "${TMPDIR:-/tmp}/sarek.lofreq_call.{sample}.XXXXXX") || exit 1
 trap 'rm -rf "$SCRATCH"' EXIT
 export TMPDIR="$SCRATCH/tmp"
-mkdir -p "$SCRATCH/tmp" "$SCRATCH/ref" "$SCRATCH/res"
+mkdir -p "$SCRATCH/tmp" "$SCRATCH/ref" "$SCRATCH/res" || exit 1
 die() { echo "ERROR: $*" >&2; exit 1; }
-abspath() { case "$1" in /*) printf '%s' "$1" ;; *) printf '%s/%s' "$PWD" "$1" ;; esac; }
+abspath() { if [ -z "$1" ]; then echo "ERROR: empty path passed to abspath" >&2; return 1; fi; case "$1" in /*) printf '%s' "$1" ;; *) printf '%s/%s' "$PWD" "$1" ;; esac; }
 [ -f "{config.fasta}" ] || die "reference FASTA not found: {config.fasta} (set [config] fasta or pass --arg fasta=...)"
 ln -sf "$(abspath "{config.fasta}")" "$SCRATCH/ref/reference.fasta"
 REF="$SCRATCH/ref/reference.fasta"
@@ -2709,12 +2714,12 @@ description = "Varlociraptor statistical germline calling on the haplotypecaller
 when = "config.call_varlociraptor"
 log = "logs/varlociraptor_call_germline_{sample}.log"
 shell = """
-SCRATCH=$(mktemp -d "${TMPDIR:-/tmp}/sarek.varlociraptor_call_germline.{sample}.XXXXXX")
+SCRATCH=$(mktemp -d "${TMPDIR:-/tmp}/sarek.varlociraptor_call_germline.{sample}.XXXXXX") || exit 1
 trap 'rm -rf "$SCRATCH"' EXIT
 export TMPDIR="$SCRATCH/tmp"
-mkdir -p "$SCRATCH/tmp" "$SCRATCH/ref" "$SCRATCH/res"
+mkdir -p "$SCRATCH/tmp" "$SCRATCH/ref" "$SCRATCH/res" || exit 1
 die() { echo "ERROR: $*" >&2; exit 1; }
-abspath() { case "$1" in /*) printf '%s' "$1" ;; *) printf '%s/%s' "$PWD" "$1" ;; esac; }
+abspath() { if [ -z "$1" ]; then echo "ERROR: empty path passed to abspath" >&2; return 1; fi; case "$1" in /*) printf '%s' "$1" ;; *) printf '%s/%s' "$PWD" "$1" ;; esac; }
 [ -f "{config.fasta}" ] || die "reference FASTA not found: {config.fasta} (set [config] fasta or pass --arg fasta=...)"
 ln -sf "$(abspath "{config.fasta}")" "$SCRATCH/ref/reference.fasta"
 REF="$SCRATCH/ref/reference.fasta"
@@ -2759,12 +2764,12 @@ description = "Varlociraptor statistical tumor-only calling on the mutect2 tumor
 when = "config.call_varlociraptor"
 log = "logs/varlociraptor_call_tumor_only_{sample}.log"
 shell = """
-SCRATCH=$(mktemp -d "${TMPDIR:-/tmp}/sarek.varlociraptor_call_tumor_only.{sample}.XXXXXX")
+SCRATCH=$(mktemp -d "${TMPDIR:-/tmp}/sarek.varlociraptor_call_tumor_only.{sample}.XXXXXX") || exit 1
 trap 'rm -rf "$SCRATCH"' EXIT
 export TMPDIR="$SCRATCH/tmp"
-mkdir -p "$SCRATCH/tmp" "$SCRATCH/ref" "$SCRATCH/res"
+mkdir -p "$SCRATCH/tmp" "$SCRATCH/ref" "$SCRATCH/res" || exit 1
 die() { echo "ERROR: $*" >&2; exit 1; }
-abspath() { case "$1" in /*) printf '%s' "$1" ;; *) printf '%s/%s' "$PWD" "$1" ;; esac; }
+abspath() { if [ -z "$1" ]; then echo "ERROR: empty path passed to abspath" >&2; return 1; fi; case "$1" in /*) printf '%s' "$1" ;; *) printf '%s/%s' "$PWD" "$1" ;; esac; }
 [ -f "{config.fasta}" ] || die "reference FASTA not found: {config.fasta} (set [config] fasta or pass --arg fasta=...)"
 ln -sf "$(abspath "{config.fasta}")" "$SCRATCH/ref/reference.fasta"
 REF="$SCRATCH/ref/reference.fasta"
@@ -2843,12 +2848,12 @@ description = "Build the MSIsensor-pro msi-scan list from the reference (nf-core
 when = "config.call_msisensorpro && !config.msisensorpro_scan_ready"
 log = "logs/msisensorpro_scan.log"
 shell = """
-SCRATCH=$(mktemp -d "${TMPDIR:-/tmp}/sarek.msisensorpro_scan.cohort.XXXXXX")
+SCRATCH=$(mktemp -d "${TMPDIR:-/tmp}/sarek.msisensorpro_scan.cohort.XXXXXX") || exit 1
 trap 'rm -rf "$SCRATCH"' EXIT
 export TMPDIR="$SCRATCH/tmp"
-mkdir -p "$SCRATCH/tmp" "$SCRATCH/ref" "$SCRATCH/res"
+mkdir -p "$SCRATCH/tmp" "$SCRATCH/ref" "$SCRATCH/res" || exit 1
 die() { echo "ERROR: $*" >&2; exit 1; }
-abspath() { case "$1" in /*) printf '%s' "$1" ;; *) printf '%s/%s' "$PWD" "$1" ;; esac; }
+abspath() { if [ -z "$1" ]; then echo "ERROR: empty path passed to abspath" >&2; return 1; fi; case "$1" in /*) printf '%s' "$1" ;; *) printf '%s/%s' "$PWD" "$1" ;; esac; }
 [ -f "{config.fasta}" ] || die "reference FASTA not found: {config.fasta} (set [config] fasta or pass --arg fasta=...)"
 ln -sf "$(abspath "{config.fasta}")" "$SCRATCH/ref/reference.fasta"
 REF="$SCRATCH/ref/reference.fasta"
@@ -2887,12 +2892,12 @@ description = "MSIsensor-pro msi scoring on the tumor-normal pair (nf-core MSISE
 when = "config.call_msisensorpro && wildcard.control != ''"
 log = "logs/msisensorpro_msi_{experiment}_vs_{control}.log"
 shell = """
-SCRATCH=$(mktemp -d "${TMPDIR:-/tmp}/sarek.msisensorpro_msi.{experiment}_vs_{control}.XXXXXX")
+SCRATCH=$(mktemp -d "${TMPDIR:-/tmp}/sarek.msisensorpro_msi.{experiment}_vs_{control}.XXXXXX") || exit 1
 trap 'rm -rf "$SCRATCH"' EXIT
 export TMPDIR="$SCRATCH/tmp"
-mkdir -p "$SCRATCH/tmp" "$SCRATCH/ref" "$SCRATCH/res"
+mkdir -p "$SCRATCH/tmp" "$SCRATCH/ref" "$SCRATCH/res" || exit 1
 die() { echo "ERROR: $*" >&2; exit 1; }
-abspath() { case "$1" in /*) printf '%s' "$1" ;; *) printf '%s/%s' "$PWD" "$1" ;; esac; }
+abspath() { if [ -z "$1" ]; then echo "ERROR: empty path passed to abspath" >&2; return 1; fi; case "$1" in /*) printf '%s' "$1" ;; *) printf '%s/%s' "$PWD" "$1" ;; esac; }
 [ -f "{config.fasta}" ] || die "reference FASTA not found: {config.fasta} (set [config] fasta or pass --arg fasta=...)"
 ln -sf "$(abspath "{config.fasta}")" "$SCRATCH/ref/reference.fasta"
 REF="$SCRATCH/ref/reference.fasta"
@@ -2952,12 +2957,12 @@ description = "CNVkit batch coverage/segmentation on the tumor-normal pair (nf-c
 when = "config.call_cnvkit && wildcard.control != ''"
 log = "logs/cnvkit_batch_{experiment}_vs_{control}.log"
 shell = """
-SCRATCH=$(mktemp -d "${TMPDIR:-/tmp}/sarek.cnvkit_batch.{experiment}_vs_{control}.XXXXXX")
+SCRATCH=$(mktemp -d "${TMPDIR:-/tmp}/sarek.cnvkit_batch.{experiment}_vs_{control}.XXXXXX") || exit 1
 trap 'rm -rf "$SCRATCH"' EXIT
 export TMPDIR="$SCRATCH/tmp"
-mkdir -p "$SCRATCH/tmp" "$SCRATCH/ref" "$SCRATCH/res"
+mkdir -p "$SCRATCH/tmp" "$SCRATCH/ref" "$SCRATCH/res" || exit 1
 die() { echo "ERROR: $*" >&2; exit 1; }
-abspath() { case "$1" in /*) printf '%s' "$1" ;; *) printf '%s/%s' "$PWD" "$1" ;; esac; }
+abspath() { if [ -z "$1" ]; then echo "ERROR: empty path passed to abspath" >&2; return 1; fi; case "$1" in /*) printf '%s' "$1" ;; *) printf '%s/%s' "$PWD" "$1" ;; esac; }
 [ -f "{config.fasta}" ] || die "reference FASTA not found: {config.fasta} (set [config] fasta or pass --arg fasta=...)"
 ln -sf "$(abspath "{config.fasta}")" "$SCRATCH/ref/reference.fasta"
 REF="$SCRATCH/ref/reference.fasta"
@@ -2969,10 +2974,10 @@ ln -sf "$(abspath "{config.dict}")" "$SCRATCH/ref/reference.dict"
 REPO="$PWD"
 OUT="{config.out_dir}"; case "$OUT" in /*) ;; *) OUT="$REPO/$OUT" ;; esac
 TARGET="$OUT/variant_calling/cnvkit/{experiment}_vs_{control}"
-mkdir -p "$TARGET"
+mkdir -p "$TARGET" || exit 1
 IN0="{input[0]}"; case "$IN0" in /*) ;; *) IN0="$REPO/$IN0" ;; esac
 IN1="{input[1]}"; case "$IN1" in /*) ;; *) IN1="$REPO/$IN1" ;; esac
-cd "$SCRATCH"
+cd "$SCRATCH" || exit 1
 samtools view -T "$REF" --fai-reference "$REF_FAI" "$IN0" -@ {effective_threads} -o tumor.bam
 samtools index tumor.bam
 samtools view -T "$REF" --fai-reference "$REF_FAI" "$IN1" -@ {effective_threads} -o normal.bam
@@ -3108,12 +3113,12 @@ description = "samtools mpileup on the tumor-normal pair for Control-FREEC (nf-c
 when = "config.call_controlfreec && wildcard.control != ''"
 log = "logs/controlfreec_mpileup_{experiment}_vs_{control}.log"
 shell = """
-SCRATCH=$(mktemp -d "${TMPDIR:-/tmp}/sarek.controlfreec_mpileup.{experiment}_vs_{control}.XXXXXX")
+SCRATCH=$(mktemp -d "${TMPDIR:-/tmp}/sarek.controlfreec_mpileup.{experiment}_vs_{control}.XXXXXX") || exit 1
 trap 'rm -rf "$SCRATCH"' EXIT
 export TMPDIR="$SCRATCH/tmp"
-mkdir -p "$SCRATCH/tmp" "$SCRATCH/ref" "$SCRATCH/res"
+mkdir -p "$SCRATCH/tmp" "$SCRATCH/ref" "$SCRATCH/res" || exit 1
 die() { echo "ERROR: $*" >&2; exit 1; }
-abspath() { case "$1" in /*) printf '%s' "$1" ;; *) printf '%s/%s' "$PWD" "$1" ;; esac; }
+abspath() { if [ -z "$1" ]; then echo "ERROR: empty path passed to abspath" >&2; return 1; fi; case "$1" in /*) printf '%s' "$1" ;; *) printf '%s/%s' "$PWD" "$1" ;; esac; }
 [ -f "{config.fasta}" ] || die "reference FASTA not found: {config.fasta} (set [config] fasta or pass --arg fasta=...)"
 ln -sf "$(abspath "{config.fasta}")" "$SCRATCH/ref/reference.fasta"
 REF="$SCRATCH/ref/reference.fasta"
@@ -3153,17 +3158,17 @@ description = "Control-FREEC copy-number calling on the pair mpileups (nf-core F
 when = "config.call_controlfreec && wildcard.control != ''"
 log = "logs/controlfreec_freec_{experiment}_vs_{control}.log"
 shell = """
-SCRATCH=$(mktemp -d "${TMPDIR:-/tmp}/sarek.controlfreec_freec.{experiment}_vs_{control}.XXXXXX")
+SCRATCH=$(mktemp -d "${TMPDIR:-/tmp}/sarek.controlfreec_freec.{experiment}_vs_{control}.XXXXXX") || exit 1
 trap 'rm -rf "$SCRATCH"' EXIT
 export TMPDIR="$SCRATCH/tmp"
-mkdir -p "$SCRATCH/tmp"
+mkdir -p "$SCRATCH/tmp" || exit 1
 REPO="$PWD"
 OUT="{config.out_dir}"; case "$OUT" in /*) ;; *) OUT="$REPO/$OUT" ;; esac
 TARGET="$OUT/variant_calling/controlfreec/{experiment}_vs_{control}"
 IN0="{input[0]}"; case "$IN0" in /*) ;; *) IN0="$REPO/$IN0" ;; esac
 IN1="{input[1]}"; case "$IN1" in /*) ;; *) IN1="$REPO/$IN1" ;; esac
-cd "$SCRATCH"
-mkdir -p "$TARGET" output
+cd "$SCRATCH" || exit 1
+mkdir -p "$TARGET" output || exit 1
 touch config.txt
 echo "[general]" >> config.txt
 echo "bedgraphoutput = TRUE" >> config.txt
@@ -3227,17 +3232,17 @@ description = "Control-FREEC p-value assessment of CNVs (nf-core CONTROLFREEC_AS
 when = "config.call_controlfreec && wildcard.control != ''"
 log = "logs/controlfreec_assesssignificance_{experiment}_vs_{control}.log"
 shell = """
-SCRATCH=$(mktemp -d "${TMPDIR:-/tmp}/sarek.controlfreec_assesssignificance.{experiment}_vs_{control}.XXXXXX")
+SCRATCH=$(mktemp -d "${TMPDIR:-/tmp}/sarek.controlfreec_assesssignificance.{experiment}_vs_{control}.XXXXXX") || exit 1
 trap 'rm -rf "$SCRATCH"' EXIT
 export TMPDIR="$SCRATCH/tmp"
-mkdir -p "$SCRATCH/tmp"
+mkdir -p "$SCRATCH/tmp" || exit 1
 REPO="$PWD"
 OUT="{config.out_dir}"; case "$OUT" in /*) ;; *) OUT="$REPO/$OUT" ;; esac
 TARGET="$OUT/variant_calling/controlfreec/{experiment}_vs_{control}"
-mkdir -p "$TARGET"
+mkdir -p "$TARGET" || exit 1
 IN0="{input[0]}"; case "$IN0" in /*) ;; *) IN0="$REPO/$IN0" ;; esac
 IN1="{input[1]}"; case "$IN1" in /*) ;; *) IN1="$REPO/$IN1" ;; esac
-cd "$SCRATCH"
+cd "$SCRATCH" || exit 1
 cat $(which assess_significance.R) | R --slave --args "$IN0" "$IN1"
 mv *.p.value.txt "$TARGET/{experiment}_vs_{control}.p.value.txt"
 """
@@ -3294,17 +3299,18 @@ description = "MSIsensor2 microsatellite instability scoring, tumor-only (nf-cor
 when = "config.call_msisensor2 && wildcard.control == ''"
 log = "logs/msisensor2_msi_{experiment}.log"
 shell = """
-SCRATCH=$(mktemp -d "${TMPDIR:-/tmp}/sarek.msisensor2_msi.{experiment}.XXXXXX")
+SCRATCH=$(mktemp -d "${TMPDIR:-/tmp}/sarek.msisensor2_msi.{experiment}.XXXXXX") || exit 1
 trap 'rm -rf "$SCRATCH"' EXIT
 export TMPDIR="$SCRATCH/tmp"
-mkdir -p "$SCRATCH/tmp" "$SCRATCH/ref" "$SCRATCH/res"
+mkdir -p "$SCRATCH/tmp" "$SCRATCH/ref" "$SCRATCH/res" || exit 1
 die() { echo "ERROR: $*" >&2; exit 1; }
-abspath() { case "$1" in /*) printf '%s' "$1" ;; *) printf '%s/%s' "$PWD" "$1" ;; esac; }
+abspath() { if [ -z "$1" ]; then echo "ERROR: empty path passed to abspath" >&2; return 1; fi; case "$1" in /*) printf '%s' "$1" ;; *) printf '%s/%s' "$PWD" "$1" ;; esac; }
 mkdir -p {config.out_dir}/variant_calling/msisensor2/{experiment}
 cp -L {input[0]} "$SCRATCH/tumor.{config.alignment_ext}"
 cp -L {input[1]} "$SCRATCH/tumor.{config.recal_index_ext}"
-[ -f {config.msisensor2_models} ] || die "MSIsensor2 models tarball not found: {config.msisensor2_models}"
-tar xzf {config.msisensor2_models} -C "$SCRATCH"
+[ -n "{config.msisensor2_models}" ] || die "config.msisensor2_models is empty (set [config] msisensor2_models or pass --arg msisensor2_models=...)"
+[ -f "{config.msisensor2_models}" ] || die "MSIsensor2 models tarball not found: {config.msisensor2_models} (set [config] msisensor2_models or pass --arg msisensor2_models=...)"
+tar xzf "{config.msisensor2_models}" -C "$SCRATCH" || exit 1
 msisensor2 msi -b {effective_threads} $([ "{config.wes}" = "true" ] && echo -E "-c 20" || echo -E "-c 15") -M "$SCRATCH/models" -t "$SCRATCH/tumor.{config.alignment_ext}" -o {experiment}
 mv {experiment} {experiment}_dis {experiment}_somatic {config.out_dir}/variant_calling/msisensor2/{experiment}/
 """
@@ -3333,12 +3339,12 @@ description = "Somatic SV calling with Manta (nf-core BAM_VARIANT_CALLING_MANTA 
 when = "config.call_manta_somatic && wildcard.control != ''"
 log = "logs/manta_somatic_{experiment}_vs_{control}.log"
 shell = """
-SCRATCH=$(mktemp -d "${TMPDIR:-/tmp}/sarek.manta_somatic.{experiment}_vs_{control}.XXXXXX")
+SCRATCH=$(mktemp -d "${TMPDIR:-/tmp}/sarek.manta_somatic.{experiment}_vs_{control}.XXXXXX") || exit 1
 trap 'rm -rf "$SCRATCH"' EXIT
 export TMPDIR="$SCRATCH/tmp"
-mkdir -p "$SCRATCH/tmp" "$SCRATCH/ref" "$SCRATCH/res"
+mkdir -p "$SCRATCH/tmp" "$SCRATCH/ref" "$SCRATCH/res" || exit 1
 die() { echo "ERROR: $*" >&2; exit 1; }
-abspath() { case "$1" in /*) printf '%s' "$1" ;; *) printf '%s/%s' "$PWD" "$1" ;; esac; }
+abspath() { if [ -z "$1" ]; then echo "ERROR: empty path passed to abspath" >&2; return 1; fi; case "$1" in /*) printf '%s' "$1" ;; *) printf '%s/%s' "$PWD" "$1" ;; esac; }
 [ -f "{config.fasta}" ] || die "reference FASTA not found: {config.fasta} (set [config] fasta or pass --arg fasta=...)"
 ln -sf "$(abspath "{config.fasta}")" "$SCRATCH/ref/reference.fasta"
 REF="$SCRATCH/ref/reference.fasta"
@@ -3382,12 +3388,12 @@ description = "Somatic joint calling with FreeBayes, tumor-normal pair (nf-core 
 when = "config.call_freebayes && wildcard.control != ''"
 log = "logs/freebayes_somatic_{experiment}_vs_{control}.log"
 shell = """
-SCRATCH=$(mktemp -d "${TMPDIR:-/tmp}/sarek.freebayes_somatic.{experiment}_vs_{control}.XXXXXX")
+SCRATCH=$(mktemp -d "${TMPDIR:-/tmp}/sarek.freebayes_somatic.{experiment}_vs_{control}.XXXXXX") || exit 1
 trap 'rm -rf "$SCRATCH"' EXIT
 export TMPDIR="$SCRATCH/tmp"
-mkdir -p "$SCRATCH/tmp" "$SCRATCH/ref" "$SCRATCH/res"
+mkdir -p "$SCRATCH/tmp" "$SCRATCH/ref" "$SCRATCH/res" || exit 1
 die() { echo "ERROR: $*" >&2; exit 1; }
-abspath() { case "$1" in /*) printf '%s' "$1" ;; *) printf '%s/%s' "$PWD" "$1" ;; esac; }
+abspath() { if [ -z "$1" ]; then echo "ERROR: empty path passed to abspath" >&2; return 1; fi; case "$1" in /*) printf '%s' "$1" ;; *) printf '%s/%s' "$PWD" "$1" ;; esac; }
 [ -f "{config.fasta}" ] || die "reference FASTA not found: {config.fasta} (set [config] fasta or pass --arg fasta=...)"
 ln -sf "$(abspath "{config.fasta}")" "$SCRATCH/ref/reference.fasta"
 REF="$SCRATCH/ref/reference.fasta"
@@ -3417,12 +3423,12 @@ description = "Tumor-only FreeBayes variant calling (nf-core FREEBAYES on the si
 when = "config.call_freebayes && wildcard.control == ''"
 log = "logs/freebayes_somatic_{experiment}.log"
 shell = """
-SCRATCH=$(mktemp -d "${TMPDIR:-/tmp}/sarek.freebayes_somatic_tumor_only.{experiment}.XXXXXX")
+SCRATCH=$(mktemp -d "${TMPDIR:-/tmp}/sarek.freebayes_somatic_tumor_only.{experiment}.XXXXXX") || exit 1
 trap 'rm -rf "$SCRATCH"' EXIT
 export TMPDIR="$SCRATCH/tmp"
-mkdir -p "$SCRATCH/tmp" "$SCRATCH/ref" "$SCRATCH/res"
+mkdir -p "$SCRATCH/tmp" "$SCRATCH/ref" "$SCRATCH/res" || exit 1
 die() { echo "ERROR: $*" >&2; exit 1; }
-abspath() { case "$1" in /*) printf '%s' "$1" ;; *) printf '%s/%s' "$PWD" "$1" ;; esac; }
+abspath() { if [ -z "$1" ]; then echo "ERROR: empty path passed to abspath" >&2; return 1; fi; case "$1" in /*) printf '%s' "$1" ;; *) printf '%s/%s' "$PWD" "$1" ;; esac; }
 [ -f "{config.fasta}" ] || die "reference FASTA not found: {config.fasta} (set [config] fasta or pass --arg fasta=...)"
 ln -sf "$(abspath "{config.fasta}")" "$SCRATCH/ref/reference.fasta"
 REF="$SCRATCH/ref/reference.fasta"
@@ -3452,12 +3458,12 @@ description = "Sort the somatic FreeBayes VCF with bcftools (nf-core BCFTOOLS_SO
 when = "config.call_freebayes && wildcard.control != ''"
 log = "logs/bcftools_sort_freebayes_somatic_{experiment}_vs_{control}.log"
 shell = """
-SCRATCH=$(mktemp -d "${TMPDIR:-/tmp}/sarek.bcftools_sort_freebayes_somatic.{experiment}_vs_{control}.XXXXXX")
+SCRATCH=$(mktemp -d "${TMPDIR:-/tmp}/sarek.bcftools_sort_freebayes_somatic.{experiment}_vs_{control}.XXXXXX") || exit 1
 trap 'rm -rf "$SCRATCH"' EXIT
 export TMPDIR="$SCRATCH/tmp"
-mkdir -p "$SCRATCH/tmp" "$SCRATCH/ref" "$SCRATCH/res"
+mkdir -p "$SCRATCH/tmp" "$SCRATCH/ref" "$SCRATCH/res" || exit 1
 die() { echo "ERROR: $*" >&2; exit 1; }
-abspath() { case "$1" in /*) printf '%s' "$1" ;; *) printf '%s/%s' "$PWD" "$1" ;; esac; }
+abspath() { if [ -z "$1" ]; then echo "ERROR: empty path passed to abspath" >&2; return 1; fi; case "$1" in /*) printf '%s' "$1" ;; *) printf '%s/%s' "$PWD" "$1" ;; esac; }
 mkdir -p {config.out_dir}/variant_calling/freebayessomatic/{experiment}_vs_{control}
 bcftools sort --output {experiment}_vs_{control}.freebayes.vcf.gz --temp-dir "$SCRATCH/tmp" --output-type z {input[0]}
 mv {experiment}_vs_{control}.freebayes.vcf.gz {config.out_dir}/variant_calling/freebayessomatic/{experiment}_vs_{control}/
@@ -3544,12 +3550,12 @@ description = "DeepVariant germline variant calling (nf-core RUNDEEPVARIANT, --m
 when = "config.call_deepvariant"
 log = "logs/deepvariant.log"
 shell = """
-SCRATCH=$(mktemp -d "${TMPDIR:-/tmp}/sarek.deepvariant.{sample}.XXXXXX")
+SCRATCH=$(mktemp -d "${TMPDIR:-/tmp}/sarek.deepvariant.{sample}.XXXXXX") || exit 1
 trap 'rm -rf "$SCRATCH"' EXIT
 export TMPDIR="$SCRATCH/tmp"
-mkdir -p "$SCRATCH/tmp" "$SCRATCH/ref" "$SCRATCH/res"
+mkdir -p "$SCRATCH/tmp" "$SCRATCH/ref" "$SCRATCH/res" || exit 1
 die() { echo "ERROR: $*" >&2; exit 1; }
-abspath() { case "$1" in /*) printf '%s' "$1" ;; *) printf '%s/%s' "$PWD" "$1" ;; esac; }
+abspath() { if [ -z "$1" ]; then echo "ERROR: empty path passed to abspath" >&2; return 1; fi; case "$1" in /*) printf '%s' "$1" ;; *) printf '%s/%s' "$PWD" "$1" ;; esac; }
 [ -f "{config.fasta}" ] || die "reference FASTA not found: {config.fasta} (set [config] fasta or pass --arg fasta=...)"
 ln -sf "$(abspath "{config.fasta}")" "$SCRATCH/ref/reference.fasta"
 REF="$SCRATCH/ref/reference.fasta"
@@ -3560,7 +3566,7 @@ REF_FAI="$SCRATCH/ref/reference.fasta.fai"
 ln -sf "$(abspath "{config.dict}")" "$SCRATCH/ref/reference.dict"
 mkdir -p {config.out_dir}/variant_calling/deepvariant/{sample}
 export MPLCONFIGDIR="$SCRATCH/matplotlib"
-mkdir -p $MPLCONFIGDIR
+mkdir -p "$MPLCONFIGDIR" || exit 1
 /opt/deepvariant/bin/run_deepvariant --ref="$REF" --reads={input[0]} --output_vcf={sample}.deepvariant.vcf.gz --output_gvcf={sample}.deepvariant.g.vcf.gz --model_type=WGS --sample_name {sample} --intermediate_results_dir="$SCRATCH/dv_tmp" --num_shards={effective_threads}
 mv {sample}.deepvariant.vcf.gz {sample}.deepvariant.vcf.gz.tbi {sample}.deepvariant.g.vcf.gz {sample}.deepvariant.g.vcf.gz.tbi {config.out_dir}/variant_calling/deepvariant/{sample}/
 """
@@ -3591,12 +3597,12 @@ description = "Per-sample VCFs for NGSCheckMate (nf-core BCFTOOLS_MPILEUP with a
 when = "config.tools_ngscheckmate"
 log = "logs/bcftools_mpileup_ngscheckmate.log"
 shell = """
-SCRATCH=$(mktemp -d "${TMPDIR:-/tmp}/sarek.bcftools_mpileup_ngscheckmate.{sample}.XXXXXX")
+SCRATCH=$(mktemp -d "${TMPDIR:-/tmp}/sarek.bcftools_mpileup_ngscheckmate.{sample}.XXXXXX") || exit 1
 trap 'rm -rf "$SCRATCH"' EXIT
 export TMPDIR="$SCRATCH/tmp"
-mkdir -p "$SCRATCH/tmp" "$SCRATCH/ref" "$SCRATCH/res"
+mkdir -p "$SCRATCH/tmp" "$SCRATCH/ref" "$SCRATCH/res" || exit 1
 die() { echo "ERROR: $*" >&2; exit 1; }
-abspath() { case "$1" in /*) printf '%s' "$1" ;; *) printf '%s/%s' "$PWD" "$1" ;; esac; }
+abspath() { if [ -z "$1" ]; then echo "ERROR: empty path passed to abspath" >&2; return 1; fi; case "$1" in /*) printf '%s' "$1" ;; *) printf '%s/%s' "$PWD" "$1" ;; esac; }
 [ -f "{config.fasta}" ] || die "reference FASTA not found: {config.fasta} (set [config] fasta or pass --arg fasta=...)"
 ln -sf "$(abspath "{config.fasta}")" "$SCRATCH/ref/reference.fasta"
 REF="$SCRATCH/ref/reference.fasta"
@@ -3636,12 +3642,12 @@ description = "Cohort NGSCheckMate cross-sample concordance (nf-core NGSCHECKMAT
 when = "config.tools_ngscheckmate"
 log = "logs/ngscheckmate_ncm.log"
 shell = """
-SCRATCH=$(mktemp -d "${TMPDIR:-/tmp}/sarek.ngscheckmate_ncm.cohort.XXXXXX")
+SCRATCH=$(mktemp -d "${TMPDIR:-/tmp}/sarek.ngscheckmate_ncm.cohort.XXXXXX") || exit 1
 trap 'rm -rf "$SCRATCH"' EXIT
 export TMPDIR="$SCRATCH/tmp"
-mkdir -p "$SCRATCH/tmp" "$SCRATCH/ref" "$SCRATCH/res"
+mkdir -p "$SCRATCH/tmp" "$SCRATCH/ref" "$SCRATCH/res" || exit 1
 die() { echo "ERROR: $*" >&2; exit 1; }
-abspath() { case "$1" in /*) printf '%s' "$1" ;; *) printf '%s/%s' "$PWD" "$1" ;; esac; }
+abspath() { if [ -z "$1" ]; then echo "ERROR: empty path passed to abspath" >&2; return 1; fi; case "$1" in /*) printf '%s' "$1" ;; *) printf '%s/%s' "$PWD" "$1" ;; esac; }
 [ -f "{config.fasta}" ] || die "reference FASTA not found: {config.fasta} (set [config] fasta or pass --arg fasta=...)"
 ln -sf "$(abspath "{config.fasta}")" "$SCRATCH/ref/reference.fasta"
 REF="$SCRATCH/ref/reference.fasta"
@@ -3679,12 +3685,12 @@ description = "VCF QC stats with bcftools on the filtered VCF (nf-core BCFTOOLS_
 when = "config.call_haplotypecaller && !config.joint_germline && !config.skip_bcftools"
 shell = """
 set -euo pipefail
-SCRATCH=$(mktemp -d "${TMPDIR:-/tmp}/sarek.bcftools_stats.{sample}.XXXXXX")
+SCRATCH=$(mktemp -d "${TMPDIR:-/tmp}/sarek.bcftools_stats.{sample}.XXXXXX") || exit 1
 trap 'rm -rf "$SCRATCH"' EXIT
 export TMPDIR="$SCRATCH/tmp"
-mkdir -p "$SCRATCH/tmp" "$SCRATCH/ref" "$SCRATCH/res"
+mkdir -p "$SCRATCH/tmp" "$SCRATCH/ref" "$SCRATCH/res" || exit 1
 die() { echo "ERROR: $*" >&2; exit 1; }
-abspath() { case "$1" in /*) printf '%s' "$1" ;; *) printf '%s/%s' "$PWD" "$1" ;; esac; }
+abspath() { if [ -z "$1" ]; then echo "ERROR: empty path passed to abspath" >&2; return 1; fi; case "$1" in /*) printf '%s' "$1" ;; *) printf '%s/%s' "$PWD" "$1" ;; esac; }
 mkdir -p {config.out_dir}/reports/bcftools/haplotypecaller/{sample}
 rm -f {sample}.haplotypecaller.filtered.bcftools_stats.txt
 bcftools stats {input[0]} > {sample}.haplotypecaller.filtered.bcftools_stats.txt
@@ -3706,12 +3712,12 @@ description = "VCF QC: transition/transversion by count on the filtered VCF (nf-
 when = "config.call_haplotypecaller && !config.joint_germline && !config.skip_vcftools"
 shell = """
 set -euo pipefail
-SCRATCH=$(mktemp -d "${TMPDIR:-/tmp}/sarek.vcftools_tstv_count.{sample}.XXXXXX")
+SCRATCH=$(mktemp -d "${TMPDIR:-/tmp}/sarek.vcftools_tstv_count.{sample}.XXXXXX") || exit 1
 trap 'rm -rf "$SCRATCH"' EXIT
 export TMPDIR="$SCRATCH/tmp"
-mkdir -p "$SCRATCH/tmp" "$SCRATCH/ref" "$SCRATCH/res"
+mkdir -p "$SCRATCH/tmp" "$SCRATCH/ref" "$SCRATCH/res" || exit 1
 die() { echo "ERROR: $*" >&2; exit 1; }
-abspath() { case "$1" in /*) printf '%s' "$1" ;; *) printf '%s/%s' "$PWD" "$1" ;; esac; }
+abspath() { if [ -z "$1" ]; then echo "ERROR: empty path passed to abspath" >&2; return 1; fi; case "$1" in /*) printf '%s' "$1" ;; *) printf '%s/%s' "$PWD" "$1" ;; esac; }
 mkdir -p {config.out_dir}/reports/vcftools/haplotypecaller/{sample}
 rm -f {sample}.haplotypecaller.filtered.TsTv.count
 vcftools --gzvcf {input[0]} --TsTv-by-count --out {sample}.haplotypecaller.filtered
@@ -3733,12 +3739,12 @@ description = "VCF QC: transition/transversion by quality on the filtered VCF (n
 when = "config.call_haplotypecaller && !config.joint_germline && !config.skip_vcftools"
 shell = """
 set -euo pipefail
-SCRATCH=$(mktemp -d "${TMPDIR:-/tmp}/sarek.vcftools_tstv_qual.{sample}.XXXXXX")
+SCRATCH=$(mktemp -d "${TMPDIR:-/tmp}/sarek.vcftools_tstv_qual.{sample}.XXXXXX") || exit 1
 trap 'rm -rf "$SCRATCH"' EXIT
 export TMPDIR="$SCRATCH/tmp"
-mkdir -p "$SCRATCH/tmp" "$SCRATCH/ref" "$SCRATCH/res"
+mkdir -p "$SCRATCH/tmp" "$SCRATCH/ref" "$SCRATCH/res" || exit 1
 die() { echo "ERROR: $*" >&2; exit 1; }
-abspath() { case "$1" in /*) printf '%s' "$1" ;; *) printf '%s/%s' "$PWD" "$1" ;; esac; }
+abspath() { if [ -z "$1" ]; then echo "ERROR: empty path passed to abspath" >&2; return 1; fi; case "$1" in /*) printf '%s' "$1" ;; *) printf '%s/%s' "$PWD" "$1" ;; esac; }
 mkdir -p {config.out_dir}/reports/vcftools/haplotypecaller/{sample}
 rm -f {sample}.haplotypecaller.filtered.TsTv.qual
 vcftools --gzvcf {input[0]} --TsTv-by-qual --out {sample}.haplotypecaller.filtered
@@ -3760,12 +3766,12 @@ description = "VCF QC: FILTER summary on the filtered VCF (nf-core VCFTOOLS_SUMM
 when = "config.call_haplotypecaller && !config.joint_germline && !config.skip_vcftools"
 shell = """
 set -euo pipefail
-SCRATCH=$(mktemp -d "${TMPDIR:-/tmp}/sarek.vcftools_filter_summary.{sample}.XXXXXX")
+SCRATCH=$(mktemp -d "${TMPDIR:-/tmp}/sarek.vcftools_filter_summary.{sample}.XXXXXX") || exit 1
 trap 'rm -rf "$SCRATCH"' EXIT
 export TMPDIR="$SCRATCH/tmp"
-mkdir -p "$SCRATCH/tmp" "$SCRATCH/ref" "$SCRATCH/res"
+mkdir -p "$SCRATCH/tmp" "$SCRATCH/ref" "$SCRATCH/res" || exit 1
 die() { echo "ERROR: $*" >&2; exit 1; }
-abspath() { case "$1" in /*) printf '%s' "$1" ;; *) printf '%s/%s' "$PWD" "$1" ;; esac; }
+abspath() { if [ -z "$1" ]; then echo "ERROR: empty path passed to abspath" >&2; return 1; fi; case "$1" in /*) printf '%s' "$1" ;; *) printf '%s/%s' "$PWD" "$1" ;; esac; }
 mkdir -p {config.out_dir}/reports/vcftools/haplotypecaller/{sample}
 rm -f {sample}.haplotypecaller.filtered.FILTER.summary
 vcftools --gzvcf {input[0]} --FILTER-summary --out {sample}.haplotypecaller.filtered
@@ -3797,12 +3803,12 @@ description = "VEP annotation of filtered germline variants (nf-core ENSEMBLVEP_
 when = "config.call_haplotypecaller && !config.joint_germline && config.annotate_vep && config.vep_cache_ready"
 shell = """
 set -euo pipefail
-SCRATCH=$(mktemp -d "${TMPDIR:-/tmp}/sarek.ensemblvep_vep.{sample}.XXXXXX")
+SCRATCH=$(mktemp -d "${TMPDIR:-/tmp}/sarek.ensemblvep_vep.{sample}.XXXXXX") || exit 1
 trap 'rm -rf "$SCRATCH"' EXIT
 export TMPDIR="$SCRATCH/tmp"
-mkdir -p "$SCRATCH/tmp" "$SCRATCH/ref" "$SCRATCH/res"
+mkdir -p "$SCRATCH/tmp" "$SCRATCH/ref" "$SCRATCH/res" || exit 1
 die() { echo "ERROR: $*" >&2; exit 1; }
-abspath() { case "$1" in /*) printf '%s' "$1" ;; *) printf '%s/%s' "$PWD" "$1" ;; esac; }
+abspath() { if [ -z "$1" ]; then echo "ERROR: empty path passed to abspath" >&2; return 1; fi; case "$1" in /*) printf '%s' "$1" ;; *) printf '%s/%s' "$PWD" "$1" ;; esac; }
 [ -d "{config.vep_dir_cache}" ] || die "VEP cache directory not found: {config.vep_dir_cache} (set [config] vep_dir_cache or pass --arg vep_dir_cache=...)"
 rm -f {sample}.haplotypecaller.filtered_VEP.ann.vcf.gz {sample}.haplotypecaller.filtered_VEP.ann.vcf.gz.tbi {sample}.haplotypecaller.filtered_VEP.ann.summary.html
 mkdir -p {config.out_dir}/annotation/haplotypecaller/{sample} {config.out_dir}/reports/EnsemblVEP/haplotypecaller/{sample}
@@ -4700,12 +4706,12 @@ description = "HaplotypeCaller in GVCF mode (nf-core GATK4_HAPLOTYPECALLER -ERC 
 when = "config.call_haplotypecaller && config.joint_germline && !config.scatter_gatk"
 log = "logs/gatk_haplotypecaller_gvcf.log"
 shell = """
-SCRATCH=$(mktemp -d "${TMPDIR:-/tmp}/sarek.gatk_haplotypecaller_gvcf.{sample}.XXXXXX")
+SCRATCH=$(mktemp -d "${TMPDIR:-/tmp}/sarek.gatk_haplotypecaller_gvcf.{sample}.XXXXXX") || exit 1
 trap 'rm -rf "$SCRATCH"' EXIT
 export TMPDIR="$SCRATCH/tmp"
-mkdir -p "$SCRATCH/tmp" "$SCRATCH/ref" "$SCRATCH/res"
+mkdir -p "$SCRATCH/tmp" "$SCRATCH/ref" "$SCRATCH/res" || exit 1
 die() { echo "ERROR: $*" >&2; exit 1; }
-abspath() { case "$1" in /*) printf '%s' "$1" ;; *) printf '%s/%s' "$PWD" "$1" ;; esac; }
+abspath() { if [ -z "$1" ]; then echo "ERROR: empty path passed to abspath" >&2; return 1; fi; case "$1" in /*) printf '%s' "$1" ;; *) printf '%s/%s' "$PWD" "$1" ;; esac; }
 [ -f "{config.fasta}" ] || die "reference FASTA not found: {config.fasta} (set [config] fasta or pass --arg fasta=...)"
 ln -sf "$(abspath "{config.fasta}")" "$SCRATCH/ref/reference.fasta"
 REF="$SCRATCH/ref/reference.fasta"
@@ -4739,12 +4745,12 @@ description = "Import per-sample GVCFs into a GenomicsDB workspace (nf-core GATK
 when = "config.call_haplotypecaller && config.joint_germline && !config.scatter_gatk"
 log = "logs/gatk_genomicsdbimport.log"
 shell = """
-SCRATCH=$(mktemp -d "${TMPDIR:-/tmp}/sarek.gatk_genomicsdbimport.cohort.XXXXXX")
+SCRATCH=$(mktemp -d "${TMPDIR:-/tmp}/sarek.gatk_genomicsdbimport.cohort.XXXXXX") || exit 1
 trap 'rm -rf "$SCRATCH"' EXIT
 export TMPDIR="$SCRATCH/tmp"
-mkdir -p "$SCRATCH/tmp" "$SCRATCH/ref" "$SCRATCH/res"
+mkdir -p "$SCRATCH/tmp" "$SCRATCH/ref" "$SCRATCH/res" || exit 1
 die() { echo "ERROR: $*" >&2; exit 1; }
-abspath() { case "$1" in /*) printf '%s' "$1" ;; *) printf '%s/%s' "$PWD" "$1" ;; esac; }
+abspath() { if [ -z "$1" ]; then echo "ERROR: empty path passed to abspath" >&2; return 1; fi; case "$1" in /*) printf '%s' "$1" ;; *) printf '%s/%s' "$PWD" "$1" ;; esac; }
 [ -f "{config.fasta_fai}" ] || die "reference FASTA index not found: {config.fasta_fai} (set [config] fasta_fai or pass --arg fasta_fai=...)"
 ln -sf "$(abspath "{config.fasta_fai}")" "$SCRATCH/ref/reference.fasta.fai"
 REF_FAI="$SCRATCH/ref/reference.fasta.fai"
@@ -4774,12 +4780,12 @@ description = "Joint genotyping of the GenomicsDB workspace (nf-core GATK4_GENOT
 when = "config.call_haplotypecaller && config.joint_germline && !config.scatter_gatk"
 log = "logs/gatk_genotypegvcfs.log"
 shell = """
-SCRATCH=$(mktemp -d "${TMPDIR:-/tmp}/sarek.gatk_genotypegvcfs.cohort.XXXXXX")
+SCRATCH=$(mktemp -d "${TMPDIR:-/tmp}/sarek.gatk_genotypegvcfs.cohort.XXXXXX") || exit 1
 trap 'rm -rf "$SCRATCH"' EXIT
 export TMPDIR="$SCRATCH/tmp"
-mkdir -p "$SCRATCH/tmp" "$SCRATCH/ref" "$SCRATCH/res"
+mkdir -p "$SCRATCH/tmp" "$SCRATCH/ref" "$SCRATCH/res" || exit 1
 die() { echo "ERROR: $*" >&2; exit 1; }
-abspath() { case "$1" in /*) printf '%s' "$1" ;; *) printf '%s/%s' "$PWD" "$1" ;; esac; }
+abspath() { if [ -z "$1" ]; then echo "ERROR: empty path passed to abspath" >&2; return 1; fi; case "$1" in /*) printf '%s' "$1" ;; *) printf '%s/%s' "$PWD" "$1" ;; esac; }
 [ -f "{config.fasta}" ] || die "reference FASTA not found: {config.fasta} (set [config] fasta or pass --arg fasta=...)"
 ln -sf "$(abspath "{config.fasta}")" "$SCRATCH/ref/reference.fasta"
 REF="$SCRATCH/ref/reference.fasta"
@@ -4813,12 +4819,12 @@ description = "Sort the joint-genotyped VCF (nf-core BCFTOOLS_SORT, ext.prefix =
 when = "config.call_haplotypecaller && config.joint_germline && !config.scatter_gatk"
 log = "logs/bcftools_sort_joint.log"
 shell = """
-SCRATCH=$(mktemp -d "${TMPDIR:-/tmp}/sarek.bcftools_sort_joint.cohort.XXXXXX")
+SCRATCH=$(mktemp -d "${TMPDIR:-/tmp}/sarek.bcftools_sort_joint.cohort.XXXXXX") || exit 1
 trap 'rm -rf "$SCRATCH"' EXIT
 export TMPDIR="$SCRATCH/tmp"
-mkdir -p "$SCRATCH/tmp" "$SCRATCH/ref" "$SCRATCH/res"
+mkdir -p "$SCRATCH/tmp" "$SCRATCH/ref" "$SCRATCH/res" || exit 1
 die() { echo "ERROR: $*" >&2; exit 1; }
-abspath() { case "$1" in /*) printf '%s' "$1" ;; *) printf '%s/%s' "$PWD" "$1" ;; esac; }
+abspath() { if [ -z "$1" ]; then echo "ERROR: empty path passed to abspath" >&2; return 1; fi; case "$1" in /*) printf '%s' "$1" ;; *) printf '%s/%s' "$PWD" "$1" ;; esac; }
 mkdir -p {config.out_dir}/variant_calling/haplotypecaller/joint_variant_calling
 bcftools sort --output {config.joint_interval_name}.sort.vcf.gz --temp-dir "$SCRATCH/tmp" --output-type z {input[0]}
 mv {config.joint_interval_name}.sort.vcf.gz {config.out_dir}/variant_calling/haplotypecaller/joint_variant_calling/
@@ -4842,12 +4848,12 @@ description = "Merge the per-interval joint VCFs (nf-core GATK4_MERGEVCFS, ext.p
 when = "config.call_haplotypecaller && config.joint_germline && !config.scatter_gatk"
 log = "logs/gatk_mergevcfs_joint.log"
 shell = """
-SCRATCH=$(mktemp -d "${TMPDIR:-/tmp}/sarek.gatk_mergevcfs_joint.cohort.XXXXXX")
+SCRATCH=$(mktemp -d "${TMPDIR:-/tmp}/sarek.gatk_mergevcfs_joint.cohort.XXXXXX") || exit 1
 trap 'rm -rf "$SCRATCH"' EXIT
 export TMPDIR="$SCRATCH/tmp"
-mkdir -p "$SCRATCH/tmp" "$SCRATCH/ref" "$SCRATCH/res"
+mkdir -p "$SCRATCH/tmp" "$SCRATCH/ref" "$SCRATCH/res" || exit 1
 die() { echo "ERROR: $*" >&2; exit 1; }
-abspath() { case "$1" in /*) printf '%s' "$1" ;; *) printf '%s/%s' "$PWD" "$1" ;; esac; }
+abspath() { if [ -z "$1" ]; then echo "ERROR: empty path passed to abspath" >&2; return 1; fi; case "$1" in /*) printf '%s' "$1" ;; *) printf '%s/%s' "$PWD" "$1" ;; esac; }
 mkdir -p {config.out_dir}/variant_calling/haplotypecaller/joint_variant_calling
 gatk --java-options "-Xmx{effective_memory_mb}m -XX:-UsePerfData" MergeVcfs $(for v in {config.out_dir}/variant_calling/haplotypecaller/joint_variant_calling/*.sort.vcf.gz; do echo -n "--INPUT $v "; done) --OUTPUT joint_germline.vcf.gz --TMP_DIR "$SCRATCH/tmp"
 mv joint_germline.vcf.gz joint_germline.vcf.gz.tbi {config.out_dir}/variant_calling/haplotypecaller/joint_variant_calling/
@@ -4872,12 +4878,12 @@ description = "VQSR SNP recalibration of the joint VCF (nf-core GATK4_VARIANTREC
 when = "config.call_haplotypecaller && config.joint_germline"
 log = "logs/gatk_variantrecalibrator_snp.log"
 shell = """
-SCRATCH=$(mktemp -d "${TMPDIR:-/tmp}/sarek.gatk_variantrecalibrator_snp.cohort.XXXXXX")
+SCRATCH=$(mktemp -d "${TMPDIR:-/tmp}/sarek.gatk_variantrecalibrator_snp.cohort.XXXXXX") || exit 1
 trap 'rm -rf "$SCRATCH"' EXIT
 export TMPDIR="$SCRATCH/tmp"
-mkdir -p "$SCRATCH/tmp" "$SCRATCH/ref" "$SCRATCH/res"
+mkdir -p "$SCRATCH/tmp" "$SCRATCH/ref" "$SCRATCH/res" || exit 1
 die() { echo "ERROR: $*" >&2; exit 1; }
-abspath() { case "$1" in /*) printf '%s' "$1" ;; *) printf '%s/%s' "$PWD" "$1" ;; esac; }
+abspath() { if [ -z "$1" ]; then echo "ERROR: empty path passed to abspath" >&2; return 1; fi; case "$1" in /*) printf '%s' "$1" ;; *) printf '%s/%s' "$PWD" "$1" ;; esac; }
 [ -f "{config.fasta}" ] || die "reference FASTA not found: {config.fasta} (set [config] fasta or pass --arg fasta=...)"
 ln -sf "$(abspath "{config.fasta}")" "$SCRATCH/ref/reference.fasta"
 REF="$SCRATCH/ref/reference.fasta"
@@ -4920,12 +4926,12 @@ description = "VQSR INDEL recalibration of the joint VCF (nf-core GATK4_VARIANTR
 when = "config.call_haplotypecaller && config.joint_germline"
 log = "logs/gatk_variantrecalibrator_indel.log"
 shell = """
-SCRATCH=$(mktemp -d "${TMPDIR:-/tmp}/sarek.gatk_variantrecalibrator_indel.cohort.XXXXXX")
+SCRATCH=$(mktemp -d "${TMPDIR:-/tmp}/sarek.gatk_variantrecalibrator_indel.cohort.XXXXXX") || exit 1
 trap 'rm -rf "$SCRATCH"' EXIT
 export TMPDIR="$SCRATCH/tmp"
-mkdir -p "$SCRATCH/tmp" "$SCRATCH/ref" "$SCRATCH/res"
+mkdir -p "$SCRATCH/tmp" "$SCRATCH/ref" "$SCRATCH/res" || exit 1
 die() { echo "ERROR: $*" >&2; exit 1; }
-abspath() { case "$1" in /*) printf '%s' "$1" ;; *) printf '%s/%s' "$PWD" "$1" ;; esac; }
+abspath() { if [ -z "$1" ]; then echo "ERROR: empty path passed to abspath" >&2; return 1; fi; case "$1" in /*) printf '%s' "$1" ;; *) printf '%s/%s' "$PWD" "$1" ;; esac; }
 [ -f "{config.fasta}" ] || die "reference FASTA not found: {config.fasta} (set [config] fasta or pass --arg fasta=...)"
 ln -sf "$(abspath "{config.fasta}")" "$SCRATCH/ref/reference.fasta"
 REF="$SCRATCH/ref/reference.fasta"
@@ -4982,12 +4988,12 @@ description = "Apply VQSR SNP recalibration (nf-core GATK4_APPLYVQSR SNP, --trut
 when = "config.call_haplotypecaller && config.joint_germline"
 log = "logs/gatk_applyvqsr_snp.log"
 shell = """
-SCRATCH=$(mktemp -d "${TMPDIR:-/tmp}/sarek.gatk_applyvqsr_snp.cohort.XXXXXX")
+SCRATCH=$(mktemp -d "${TMPDIR:-/tmp}/sarek.gatk_applyvqsr_snp.cohort.XXXXXX") || exit 1
 trap 'rm -rf "$SCRATCH"' EXIT
 export TMPDIR="$SCRATCH/tmp"
-mkdir -p "$SCRATCH/tmp" "$SCRATCH/ref" "$SCRATCH/res"
+mkdir -p "$SCRATCH/tmp" "$SCRATCH/ref" "$SCRATCH/res" || exit 1
 die() { echo "ERROR: $*" >&2; exit 1; }
-abspath() { case "$1" in /*) printf '%s' "$1" ;; *) printf '%s/%s' "$PWD" "$1" ;; esac; }
+abspath() { if [ -z "$1" ]; then echo "ERROR: empty path passed to abspath" >&2; return 1; fi; case "$1" in /*) printf '%s' "$1" ;; *) printf '%s/%s' "$PWD" "$1" ;; esac; }
 [ -f "{config.fasta}" ] || die "reference FASTA not found: {config.fasta} (set [config] fasta or pass --arg fasta=...)"
 ln -sf "$(abspath "{config.fasta}")" "$SCRATCH/ref/reference.fasta"
 REF="$SCRATCH/ref/reference.fasta"
@@ -5024,12 +5030,12 @@ description = "Apply VQSR INDEL recalibration to the SNP-recalibrated joint VCF 
 when = "config.call_haplotypecaller && config.joint_germline"
 log = "logs/gatk_applyvqsr_indel.log"
 shell = """
-SCRATCH=$(mktemp -d "${TMPDIR:-/tmp}/sarek.gatk_applyvqsr_indel.cohort.XXXXXX")
+SCRATCH=$(mktemp -d "${TMPDIR:-/tmp}/sarek.gatk_applyvqsr_indel.cohort.XXXXXX") || exit 1
 trap 'rm -rf "$SCRATCH"' EXIT
 export TMPDIR="$SCRATCH/tmp"
-mkdir -p "$SCRATCH/tmp" "$SCRATCH/ref" "$SCRATCH/res"
+mkdir -p "$SCRATCH/tmp" "$SCRATCH/ref" "$SCRATCH/res" || exit 1
 die() { echo "ERROR: $*" >&2; exit 1; }
-abspath() { case "$1" in /*) printf '%s' "$1" ;; *) printf '%s/%s' "$PWD" "$1" ;; esac; }
+abspath() { if [ -z "$1" ]; then echo "ERROR: empty path passed to abspath" >&2; return 1; fi; case "$1" in /*) printf '%s' "$1" ;; *) printf '%s/%s' "$PWD" "$1" ;; esac; }
 [ -f "{config.fasta}" ] || die "reference FASTA not found: {config.fasta} (set [config] fasta or pass --arg fasta=...)"
 ln -sf "$(abspath "{config.fasta}")" "$SCRATCH/ref/reference.fasta"
 REF="$SCRATCH/ref/reference.fasta"
@@ -5483,12 +5489,12 @@ when = "config.scatter_gatk"
 log = "logs/create_intervals_bed.log"
 scatter = { variable = "chr", values_from = "config.chromosomes" }
 shell = """
-SCRATCH=$(mktemp -d "${TMPDIR:-/tmp}/sarek.create_intervals_bed.{chr}.XXXXXX")
+SCRATCH=$(mktemp -d "${TMPDIR:-/tmp}/sarek.create_intervals_bed.{chr}.XXXXXX") || exit 1
 trap 'rm -rf "$SCRATCH"' EXIT
 export TMPDIR="$SCRATCH/tmp"
-mkdir -p "$SCRATCH/tmp" "$SCRATCH/ref" "$SCRATCH/res"
+mkdir -p "$SCRATCH/tmp" "$SCRATCH/ref" "$SCRATCH/res" || exit 1
 die() { echo "ERROR: $*" >&2; exit 1; }
-abspath() { case "$1" in /*) printf '%s' "$1" ;; *) printf '%s/%s' "$PWD" "$1" ;; esac; }
+abspath() { if [ -z "$1" ]; then echo "ERROR: empty path passed to abspath" >&2; return 1; fi; case "$1" in /*) printf '%s' "$1" ;; *) printf '%s/%s' "$PWD" "$1" ;; esac; }
 [ -f "{config.fasta_fai}" ] || die "reference FASTA index not found: {config.fasta_fai} (set [config] fasta_fai or pass --arg fasta_fai=...)"
 ln -sf "$(abspath "{config.fasta_fai}")" "$SCRATCH/ref/reference.fasta.fai"
 REF_FAI="$SCRATCH/ref/reference.fasta.fai"
@@ -5517,10 +5523,10 @@ log = "logs/tabix_interval.log"
 scatter = { variable = "chr", values_from = "config.chromosomes" }
 shell = """
 set -euo pipefail
-SCRATCH=$(mktemp -d "${TMPDIR:-/tmp}/sarek.tabix_interval.{chr}.XXXXXX")
+SCRATCH=$(mktemp -d "${TMPDIR:-/tmp}/sarek.tabix_interval.{chr}.XXXXXX") || exit 1
 trap 'rm -rf "$SCRATCH"' EXIT
 export TMPDIR="$SCRATCH/tmp"
-mkdir -p "$SCRATCH/tmp" {config.out_dir}/intervals
+mkdir -p "$SCRATCH/tmp" {config.out_dir}/intervals || exit 1
 cp -L {config.out_dir}/intervals/{chr}.bed "$SCRATCH/{chr}.bed"
 bgzip -f "$SCRATCH/{chr}.bed"
 tabix -p bed "$SCRATCH/{chr}.bed.gz"
@@ -5547,12 +5553,12 @@ when = "config.scatter_gatk"
 log = "logs/gatk_baserecalibrator_scatter.log"
 scatter = { variable = "chr", values_from = "config.chromosomes" }
 shell = """
-SCRATCH=$(mktemp -d "${TMPDIR:-/tmp}/sarek.gatk_baserecalibrator_scatter.{sample}.XXXXXX")
+SCRATCH=$(mktemp -d "${TMPDIR:-/tmp}/sarek.gatk_baserecalibrator_scatter.{sample}.XXXXXX") || exit 1
 trap 'rm -rf "$SCRATCH"' EXIT
 export TMPDIR="$SCRATCH/tmp"
-mkdir -p "$SCRATCH/tmp" "$SCRATCH/ref" "$SCRATCH/res"
+mkdir -p "$SCRATCH/tmp" "$SCRATCH/ref" "$SCRATCH/res" || exit 1
 die() { echo "ERROR: $*" >&2; exit 1; }
-abspath() { case "$1" in /*) printf '%s' "$1" ;; *) printf '%s/%s' "$PWD" "$1" ;; esac; }
+abspath() { if [ -z "$1" ]; then echo "ERROR: empty path passed to abspath" >&2; return 1; fi; case "$1" in /*) printf '%s' "$1" ;; *) printf '%s/%s' "$PWD" "$1" ;; esac; }
 [ -f "{config.fasta}" ] || die "reference FASTA not found: {config.fasta} (set [config] fasta or pass --arg fasta=...)"
 ln -sf "$(abspath "{config.fasta}")" "$SCRATCH/ref/reference.fasta"
 REF="$SCRATCH/ref/reference.fasta"
@@ -5601,12 +5607,12 @@ expand_inputs = [
   { pattern = "{config.out_dir}/preprocessing/recal_table/{sample}/scatter/{chr}.table", variables = { chr = "config.chromosomes" } }
 ]
 shell = """
-SCRATCH=$(mktemp -d "${TMPDIR:-/tmp}/sarek.gatk_gatherbqsrreports.{sample}.XXXXXX")
+SCRATCH=$(mktemp -d "${TMPDIR:-/tmp}/sarek.gatk_gatherbqsrreports.{sample}.XXXXXX") || exit 1
 trap 'rm -rf "$SCRATCH"' EXIT
 export TMPDIR="$SCRATCH/tmp"
-mkdir -p "$SCRATCH/tmp" "$SCRATCH/ref" "$SCRATCH/res"
+mkdir -p "$SCRATCH/tmp" "$SCRATCH/ref" "$SCRATCH/res" || exit 1
 die() { echo "ERROR: $*" >&2; exit 1; }
-abspath() { case "$1" in /*) printf '%s' "$1" ;; *) printf '%s/%s' "$PWD" "$1" ;; esac; }
+abspath() { if [ -z "$1" ]; then echo "ERROR: empty path passed to abspath" >&2; return 1; fi; case "$1" in /*) printf '%s' "$1" ;; *) printf '%s/%s' "$PWD" "$1" ;; esac; }
 mkdir -p {config.out_dir}/preprocessing/recal_table/{sample}
 gatk --java-options "-Xmx{effective_memory_mb}m -XX:-UsePerfData" GatherBQSRReports $(for t in {input}; do echo -n "--input $t "; done) --output {sample}.recal.table --tmp-dir "$SCRATCH/tmp"
 mv {sample}.recal.table {config.out_dir}/preprocessing/recal_table/{sample}/
@@ -5632,12 +5638,12 @@ when = "config.scatter_gatk"
 log = "logs/gatk_applybqsr_scatter.log"
 scatter = { variable = "chr", values_from = "config.chromosomes" }
 shell = """
-SCRATCH=$(mktemp -d "${TMPDIR:-/tmp}/sarek.gatk_applybqsr_scatter.{sample}.XXXXXX")
+SCRATCH=$(mktemp -d "${TMPDIR:-/tmp}/sarek.gatk_applybqsr_scatter.{sample}.XXXXXX") || exit 1
 trap 'rm -rf "$SCRATCH"' EXIT
 export TMPDIR="$SCRATCH/tmp"
-mkdir -p "$SCRATCH/tmp" "$SCRATCH/ref" "$SCRATCH/res"
+mkdir -p "$SCRATCH/tmp" "$SCRATCH/ref" "$SCRATCH/res" || exit 1
 die() { echo "ERROR: $*" >&2; exit 1; }
-abspath() { case "$1" in /*) printf '%s' "$1" ;; *) printf '%s/%s' "$PWD" "$1" ;; esac; }
+abspath() { if [ -z "$1" ]; then echo "ERROR: empty path passed to abspath" >&2; return 1; fi; case "$1" in /*) printf '%s' "$1" ;; *) printf '%s/%s' "$PWD" "$1" ;; esac; }
 [ -f "{config.fasta}" ] || die "reference FASTA not found: {config.fasta} (set [config] fasta or pass --arg fasta=...)"
 ln -sf "$(abspath "{config.fasta}")" "$SCRATCH/ref/reference.fasta"
 REF="$SCRATCH/ref/reference.fasta"
@@ -5672,12 +5678,12 @@ expand_inputs = [
   { pattern = "{config.out_dir}/recalibrated/{sample}/scatter/{chr}.recal.{config.alignment_ext}", variables = { chr = "config.chromosomes" } }
 ]
 shell = """
-SCRATCH=$(mktemp -d "${TMPDIR:-/tmp}/sarek.merge_index_samtools.{sample}.XXXXXX")
+SCRATCH=$(mktemp -d "${TMPDIR:-/tmp}/sarek.merge_index_samtools.{sample}.XXXXXX") || exit 1
 trap 'rm -rf "$SCRATCH"' EXIT
 export TMPDIR="$SCRATCH/tmp"
-mkdir -p "$SCRATCH/tmp" "$SCRATCH/ref" "$SCRATCH/res"
+mkdir -p "$SCRATCH/tmp" "$SCRATCH/ref" "$SCRATCH/res" || exit 1
 die() { echo "ERROR: $*" >&2; exit 1; }
-abspath() { case "$1" in /*) printf '%s' "$1" ;; *) printf '%s/%s' "$PWD" "$1" ;; esac; }
+abspath() { if [ -z "$1" ]; then echo "ERROR: empty path passed to abspath" >&2; return 1; fi; case "$1" in /*) printf '%s' "$1" ;; *) printf '%s/%s' "$PWD" "$1" ;; esac; }
 [ -f "{config.fasta}" ] || die "reference FASTA not found: {config.fasta} (set [config] fasta or pass --arg fasta=...)"
 ln -sf "$(abspath "{config.fasta}")" "$SCRATCH/ref/reference.fasta"
 REF="$SCRATCH/ref/reference.fasta"
@@ -5717,12 +5723,12 @@ when = "config.scatter_gatk && !config.joint_germline"
 log = "logs/gatk_haplotypecaller_scatter.log"
 scatter = { variable = "chr", values_from = "config.chromosomes" }
 shell = """
-SCRATCH=$(mktemp -d "${TMPDIR:-/tmp}/sarek.gatk_haplotypecaller_scatter.{sample}.XXXXXX")
+SCRATCH=$(mktemp -d "${TMPDIR:-/tmp}/sarek.gatk_haplotypecaller_scatter.{sample}.XXXXXX") || exit 1
 trap 'rm -rf "$SCRATCH"' EXIT
 export TMPDIR="$SCRATCH/tmp"
-mkdir -p "$SCRATCH/tmp" "$SCRATCH/ref" "$SCRATCH/res"
+mkdir -p "$SCRATCH/tmp" "$SCRATCH/ref" "$SCRATCH/res" || exit 1
 die() { echo "ERROR: $*" >&2; exit 1; }
-abspath() { case "$1" in /*) printf '%s' "$1" ;; *) printf '%s/%s' "$PWD" "$1" ;; esac; }
+abspath() { if [ -z "$1" ]; then echo "ERROR: empty path passed to abspath" >&2; return 1; fi; case "$1" in /*) printf '%s' "$1" ;; *) printf '%s/%s' "$PWD" "$1" ;; esac; }
 [ -f "{config.fasta}" ] || die "reference FASTA not found: {config.fasta} (set [config] fasta or pass --arg fasta=...)"
 ln -sf "$(abspath "{config.fasta}")" "$SCRATCH/ref/reference.fasta"
 REF="$SCRATCH/ref/reference.fasta"
@@ -5762,12 +5768,12 @@ expand_inputs = [
   { pattern = "{config.out_dir}/variant_calling/haplotypecaller/{sample}/scatter/{chr}.haplotypecaller.vcf.gz", variables = { chr = "config.chromosomes" } }
 ]
 shell = """
-SCRATCH=$(mktemp -d "${TMPDIR:-/tmp}/sarek.gatk_mergevcfs_scatter.{sample}.XXXXXX")
+SCRATCH=$(mktemp -d "${TMPDIR:-/tmp}/sarek.gatk_mergevcfs_scatter.{sample}.XXXXXX") || exit 1
 trap 'rm -rf "$SCRATCH"' EXIT
 export TMPDIR="$SCRATCH/tmp"
-mkdir -p "$SCRATCH/tmp" "$SCRATCH/ref" "$SCRATCH/res"
+mkdir -p "$SCRATCH/tmp" "$SCRATCH/ref" "$SCRATCH/res" || exit 1
 die() { echo "ERROR: $*" >&2; exit 1; }
-abspath() { case "$1" in /*) printf '%s' "$1" ;; *) printf '%s/%s' "$PWD" "$1" ;; esac; }
+abspath() { if [ -z "$1" ]; then echo "ERROR: empty path passed to abspath" >&2; return 1; fi; case "$1" in /*) printf '%s' "$1" ;; *) printf '%s/%s' "$PWD" "$1" ;; esac; }
 mkdir -p {config.out_dir}/variant_calling/haplotypecaller/{sample}
 gatk --java-options "-Xmx{effective_memory_mb}m -XX:-UsePerfData" MergeVcfs $(for v in {input}; do echo -n "--INPUT $v "; done) --OUTPUT {sample}.haplotypecaller.vcf.gz --TMP_DIR "$SCRATCH/tmp"
 tabix -f {sample}.haplotypecaller.vcf.gz
@@ -5800,12 +5806,12 @@ when = "config.scatter_gatk && config.joint_germline"
 log = "logs/gatk_haplotypecaller_gvcf_scatter.log"
 scatter = { variable = "chr", values_from = "config.chromosomes" }
 shell = """
-SCRATCH=$(mktemp -d "${TMPDIR:-/tmp}/sarek.gatk_haplotypecaller_gvcf_scatter.{sample}.XXXXXX")
+SCRATCH=$(mktemp -d "${TMPDIR:-/tmp}/sarek.gatk_haplotypecaller_gvcf_scatter.{sample}.XXXXXX") || exit 1
 trap 'rm -rf "$SCRATCH"' EXIT
 export TMPDIR="$SCRATCH/tmp"
-mkdir -p "$SCRATCH/tmp" "$SCRATCH/ref" "$SCRATCH/res"
+mkdir -p "$SCRATCH/tmp" "$SCRATCH/ref" "$SCRATCH/res" || exit 1
 die() { echo "ERROR: $*" >&2; exit 1; }
-abspath() { case "$1" in /*) printf '%s' "$1" ;; *) printf '%s/%s' "$PWD" "$1" ;; esac; }
+abspath() { if [ -z "$1" ]; then echo "ERROR: empty path passed to abspath" >&2; return 1; fi; case "$1" in /*) printf '%s' "$1" ;; *) printf '%s/%s' "$PWD" "$1" ;; esac; }
 [ -f "{config.fasta}" ] || die "reference FASTA not found: {config.fasta} (set [config] fasta or pass --arg fasta=...)"
 ln -sf "$(abspath "{config.fasta}")" "$SCRATCH/ref/reference.fasta"
 REF="$SCRATCH/ref/reference.fasta"
@@ -5840,12 +5846,12 @@ when = "config.scatter_gatk && config.joint_germline"
 log = "logs/gatk_genomicsdbimport_scatter.log"
 scatter = { variable = "chr", values_from = "config.chromosomes" }
 shell = """
-SCRATCH=$(mktemp -d "${TMPDIR:-/tmp}/sarek.gatk_genomicsdbimport_scatter.{chr}.XXXXXX")
+SCRATCH=$(mktemp -d "${TMPDIR:-/tmp}/sarek.gatk_genomicsdbimport_scatter.{chr}.XXXXXX") || exit 1
 trap 'rm -rf "$SCRATCH"' EXIT
 export TMPDIR="$SCRATCH/tmp"
-mkdir -p "$SCRATCH/tmp" "$SCRATCH/ref" "$SCRATCH/res"
+mkdir -p "$SCRATCH/tmp" "$SCRATCH/ref" "$SCRATCH/res" || exit 1
 die() { echo "ERROR: $*" >&2; exit 1; }
-abspath() { case "$1" in /*) printf '%s' "$1" ;; *) printf '%s/%s' "$PWD" "$1" ;; esac; }
+abspath() { if [ -z "$1" ]; then echo "ERROR: empty path passed to abspath" >&2; return 1; fi; case "$1" in /*) printf '%s' "$1" ;; *) printf '%s/%s' "$PWD" "$1" ;; esac; }
 mkdir -p {config.out_dir}/variant_calling/haplotypecaller/joint_variant_calling/scatter
 GVCFS=""
 for v in {config.out_dir}/variant_calling/haplotypecaller/*/scatter/{chr}.haplotypecaller.g.vcf.gz; do GVCFS="$GVCFS --variant $v"; done
@@ -5875,12 +5881,12 @@ when = "config.scatter_gatk && config.joint_germline"
 log = "logs/gatk_genotypegvcfs_scatter.log"
 scatter = { variable = "chr", values_from = "config.chromosomes" }
 shell = """
-SCRATCH=$(mktemp -d "${TMPDIR:-/tmp}/sarek.gatk_genotypegvcfs_scatter.{chr}.XXXXXX")
+SCRATCH=$(mktemp -d "${TMPDIR:-/tmp}/sarek.gatk_genotypegvcfs_scatter.{chr}.XXXXXX") || exit 1
 trap 'rm -rf "$SCRATCH"' EXIT
 export TMPDIR="$SCRATCH/tmp"
-mkdir -p "$SCRATCH/tmp" "$SCRATCH/ref" "$SCRATCH/res"
+mkdir -p "$SCRATCH/tmp" "$SCRATCH/ref" "$SCRATCH/res" || exit 1
 die() { echo "ERROR: $*" >&2; exit 1; }
-abspath() { case "$1" in /*) printf '%s' "$1" ;; *) printf '%s/%s' "$PWD" "$1" ;; esac; }
+abspath() { if [ -z "$1" ]; then echo "ERROR: empty path passed to abspath" >&2; return 1; fi; case "$1" in /*) printf '%s' "$1" ;; *) printf '%s/%s' "$PWD" "$1" ;; esac; }
 [ -f "{config.fasta}" ] || die "reference FASTA not found: {config.fasta} (set [config] fasta or pass --arg fasta=...)"
 ln -sf "$(abspath "{config.fasta}")" "$SCRATCH/ref/reference.fasta"
 REF="$SCRATCH/ref/reference.fasta"
@@ -5915,12 +5921,12 @@ when = "config.scatter_gatk && config.joint_germline"
 log = "logs/bcftools_sort_joint_scatter.log"
 scatter = { variable = "chr", values_from = "config.chromosomes" }
 shell = """
-SCRATCH=$(mktemp -d "${TMPDIR:-/tmp}/sarek.bcftools_sort_joint_scatter.{chr}.XXXXXX")
+SCRATCH=$(mktemp -d "${TMPDIR:-/tmp}/sarek.bcftools_sort_joint_scatter.{chr}.XXXXXX") || exit 1
 trap 'rm -rf "$SCRATCH"' EXIT
 export TMPDIR="$SCRATCH/tmp"
-mkdir -p "$SCRATCH/tmp" "$SCRATCH/ref" "$SCRATCH/res"
+mkdir -p "$SCRATCH/tmp" "$SCRATCH/ref" "$SCRATCH/res" || exit 1
 die() { echo "ERROR: $*" >&2; exit 1; }
-abspath() { case "$1" in /*) printf '%s' "$1" ;; *) printf '%s/%s' "$PWD" "$1" ;; esac; }
+abspath() { if [ -z "$1" ]; then echo "ERROR: empty path passed to abspath" >&2; return 1; fi; case "$1" in /*) printf '%s' "$1" ;; *) printf '%s/%s' "$PWD" "$1" ;; esac; }
 mkdir -p {config.out_dir}/variant_calling/haplotypecaller/joint_variant_calling/scatter
 bcftools sort --output {chr}.sort.vcf.gz --temp-dir "$SCRATCH/tmp" --output-type z {input[0]}
 mv {chr}.sort.vcf.gz {config.out_dir}/variant_calling/haplotypecaller/joint_variant_calling/scatter/
@@ -5947,12 +5953,12 @@ expand_inputs = [
   { pattern = "{config.out_dir}/variant_calling/haplotypecaller/joint_variant_calling/scatter/{chr}.sort.vcf.gz", variables = { chr = "config.chromosomes" } }
 ]
 shell = """
-SCRATCH=$(mktemp -d "${TMPDIR:-/tmp}/sarek.gatk_mergevcfs_joint_scatter.cohort.XXXXXX")
+SCRATCH=$(mktemp -d "${TMPDIR:-/tmp}/sarek.gatk_mergevcfs_joint_scatter.cohort.XXXXXX") || exit 1
 trap 'rm -rf "$SCRATCH"' EXIT
 export TMPDIR="$SCRATCH/tmp"
-mkdir -p "$SCRATCH/tmp" "$SCRATCH/ref" "$SCRATCH/res"
+mkdir -p "$SCRATCH/tmp" "$SCRATCH/ref" "$SCRATCH/res" || exit 1
 die() { echo "ERROR: $*" >&2; exit 1; }
-abspath() { case "$1" in /*) printf '%s' "$1" ;; *) printf '%s/%s' "$PWD" "$1" ;; esac; }
+abspath() { if [ -z "$1" ]; then echo "ERROR: empty path passed to abspath" >&2; return 1; fi; case "$1" in /*) printf '%s' "$1" ;; *) printf '%s/%s' "$PWD" "$1" ;; esac; }
 mkdir -p {config.out_dir}/variant_calling/haplotypecaller/joint_variant_calling
 gatk --java-options "-Xmx{effective_memory_mb}m -XX:-UsePerfData" MergeVcfs $(for v in {input}; do echo -n "--INPUT $v "; done) --OUTPUT joint_germline.vcf.gz --TMP_DIR "$SCRATCH/tmp"
 mv joint_germline.vcf.gz joint_germline.vcf.gz.tbi {config.out_dir}/variant_calling/haplotypecaller/joint_variant_calling/
@@ -6059,12 +6065,12 @@ description = "Aggregate QC reports with MultiQC (nf-core MULTIQC)"
 when = "!config.skip_multiqc"
 shell = """
 set -euo pipefail
-SCRATCH=$(mktemp -d "${TMPDIR:-/tmp}/sarek.multiqc.cohort.XXXXXX")
+SCRATCH=$(mktemp -d "${TMPDIR:-/tmp}/sarek.multiqc.cohort.XXXXXX") || exit 1
 trap 'rm -rf "$SCRATCH"' EXIT
 export TMPDIR="$SCRATCH/tmp"
-mkdir -p "$SCRATCH/tmp" "$SCRATCH/ref" "$SCRATCH/res"
+mkdir -p "$SCRATCH/tmp" "$SCRATCH/ref" "$SCRATCH/res" || exit 1
 die() { echo "ERROR: $*" >&2; exit 1; }
-abspath() { case "$1" in /*) printf '%s' "$1" ;; *) printf '%s/%s' "$PWD" "$1" ;; esac; }
+abspath() { if [ -z "$1" ]; then echo "ERROR: empty path passed to abspath" >&2; return 1; fi; case "$1" in /*) printf '%s' "$1" ;; *) printf '%s/%s' "$PWD" "$1" ;; esac; }
 mkdir -p {config.out_dir}
 cp -L assets/nf-core-sarek_logo_light.png {config.out_dir}/
 cd {config.out_dir}

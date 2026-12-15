@@ -94,7 +94,7 @@ cd oxo-flow-sarek
   mirror the upstream GRCh38 igenomes/container layout and are placeholders:
   point them at your local bundle in `[config]` (or override with `--arg`,
   e.g. a bench host profile). Rule shells fail fast with a clear message
-  naming the missing setting instead of staging a missing file.
+  naming the missing or empty setting instead of staging a missing file.
 - **Input reads** — paired-end FASTQ at `raw/{sample}_R1.fastq.gz` and
   `raw/{sample}_R2.fastq.gz`; supported input size is capped at ~50M read
   pairs per sample (fastp split cap; the default `split_parts = true` path
@@ -269,8 +269,10 @@ Deviations (all documented, nothing silently dropped):
   it under the local names GATK expects (`reference.fasta`,
   `reference.fasta.fai`, `reference.dict`), and points `--tmp-dir`/`--TMP_DIR`
   (and `TMPDIR`) at its own scratch tmp directory. Configured reference paths
-  may be relative (resolved against the repo root) or absolute; scratch links
-  always target absolute paths. BWA rules read the index directly from
+  may be relative (resolved against the repo root) or absolute (empty values
+  are rejected with a key-naming error); scratch links always target absolute
+  paths, and scratch setup (`mktemp`, scratch `mkdir`/`cd`) exits on failure
+  even in non-strict optional shells. BWA rules read the index directly from
   `bwa_index_dir`/`bwa_mem2_index_dir` with discovery scoped to that directory
   (and fail fast unless exactly one `*.amb` index set is present, avoiding a
   silent pick between 32-bit/64-bit sets). Other tool-created scratch files
