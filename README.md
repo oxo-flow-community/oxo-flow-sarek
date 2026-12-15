@@ -131,7 +131,13 @@ nf-core/test-datasets; `raw/test2_R1.fastq.gz` / `raw/test2_R2.fastq.gz` are
 symlinks to the same files for the default two-sample cohort) let you
 exercise the DAG from FastQC through BWA-MEM; the BWA-MEM step itself needs a
 GRCh38 index (`config.bwa_index_dir`), and the BQSR/Haplotypecaller/VEP steps
-need the corresponding GATK bundle files and a VEP cache.
+need the corresponding GATK bundle files and a VEP cache. For synthetic-fixture
+FilterVariantTranches runs, `test/fixtures/filtervarianttranches_fixture_resources.vcf.gz`
+(+ `.tbi`) contains the 21 chr21 SNP sites called from these bundled reads on
+Broad GRCh38; set `vqsr_snp_resources` / `vqsr_snp_resources_tbi` to it only
+for fixture runs. It is synthetic test input (not biological truth); real-data
+deployments leave the `vqsr_*_resources` lists empty and keep the Broad
+dbSNP + known_indels defaults.
 
 ## Source
 
@@ -164,7 +170,7 @@ carry a reason + evidence.
 | SAMTOOLS_STATS (recal) | `samtools_stats_recal` | samtools 1.24 | ext.prefix `{meta.id}.recal.{alignment_ext}` |
 | GATK4_HAPLOTYPECALLER | `gatk_haplotypecaller` | gatk4 4.5.0.0 (envs/gatk4.yaml; upstream module pin at this tag is 4.6.2.0 for some processes) | default `tools=haplotypecaller,vep` → `call_haplotypecaller=true`; single-sample mode (no `-ERC GVCF`), `--pcr-indel-model CONSERVATIVE`; gated off when `joint_germline = true` (upstream picks the GVCF branch); single whole-genome job by default; per-chromosome jobs under `scatter_gatk = true` (see the scatter/gather row) |
 | GATK4_CNNSCOREVARIANTS | `gatk_cnnscorevariants` | gatk4 4.5.0.0 (envs/gatk4.yaml; upstream module pin at this tag is 4.6.2.0 for some processes) | VCF_VARIANT_FILTERING_GATK part 1; CNN 1D scoring (module default `--tensor-type 1D`); upstream keeps the `{sample}.cnn.vcf.gz` intermediate unpublished — the port stores it under `results/variant_calling/cnnscorevariants/` for DAG handoff; skipped in joint mode (upstream: no filtering of the joint VCF) |
-| GATK4_FILTERVARIANTTRANCHES | `gatk_filtervarianttranches` | gatk4 4.5.0.0 (envs/gatk4.yaml; upstream module pin at this tag is 4.6.2.0 for some processes) | VCF_VARIANT_FILTERING_GATK part 2; ext.args `--info-key CNN_1D`, ext.prefix `{meta.id}.haplotypecaller`, known sites (dbsnp + 2 GRCh38 indel sets) passed as `--resource`; produces `{sample}.haplotypecaller.filtered.vcf.gz` |
+| GATK4_FILTERVARIANTTRANCHES | `gatk_filtervarianttranches` | gatk4 4.5.0.0 (envs/gatk4.yaml; upstream module pin at this tag is 4.6.2.0 for some processes) | VCF_VARIANT_FILTERING_GATK part 2; ext.args `--info-key CNN_1D`, ext.prefix `{meta.id}.haplotypecaller`, known sites passed as `--resource`; empty `vqsr_snp_resources`/`vqsr_indel_resources` (+ `_tbi`) defaults keep Broad GRCh38 dbSNP + 2 known-indels sets, while non-empty override lists replace them for synthetic fixtures (GATK 4.5 takes repeated untyped `--resource` VCFs and needs at least one overlapping SNP or indel resource); produces `{sample}.haplotypecaller.filtered.vcf.gz` |
 | BCFTOOLS_STATS | `bcftools_stats` | bcftools 1.23.1 | VCF_QC_BCFTOOLS_VCFTOOLS part 1; runs on the filtered VCF (prefix `{meta.id}.haplotypecaller.filtered`) |
 | VCFTOOLS_TSTV_COUNT | `vcftools_tstv_count` | vcftools 0.1.17 (envs/vcftools.yaml) | VCF_QC_BCFTOOLS_VCFTOOLS part 2; runs on the filtered VCF |
 | VCFTOOLS_TSTV_QUAL | `vcftools_tstv_qual` | vcftools 0.1.17 (envs/vcftools.yaml) | VCF_QC_BCFTOOLS_VCFTOOLS part 3; runs on the filtered VCF |
@@ -305,19 +311,35 @@ bash test/run.sh
 Runs `oxo-flow validate`, `oxo-flow lint` and a `dry-run` smoke check, plus
 offline staging regression checks (`test/staging_test.sh`: static assertions
 for fastqc `--outdir`/scratch staging and no repo-root `mv` source, and mock
-fastqc/fastp smoke runs proving outputs land in the declared results dirs and
-the scratch tree is cleaned); CI runs the same script on every push. The script
-backs up `config/somatic_pairs.tsv` and restores it from that backup (it no
-longer uses `git checkout`, so user edits survive and the script works outside
-a git worktree).
+fastqc/fastp/ASCAT/assess_significance smoke runs proving outputs land in the
+declared results dirs and the scratch tree is cleaned) and FilterVariantTranches
+fixture-resource checks (`test/vqsr_check.py`: override config defaults/wiring,
+committed fixture VCF/index validity, strict mode and unmasked moves); CI runs
+the same script on every push. The script backs up `config/somatic_pairs.tsv`
+and restores it from that backup (it no longer uses `git checkout`, so user
+edits survive and the script works outside a git worktree).
 
-Live-test coverage boundary (fleet bench, 2026-12-15):
+Live-test coverage boundary (fleet bench, 2026-12-15/16):
 
 - The default-path live run on `csu-bioinfo-login01` (oxo-flow 0.35.1)
   succeeded on all 35 scheduled rules against a staged Broad GRCh38 reference
   passed through host profile overrides for `fasta`, `fasta_fai`, `dict`,
   `bwa_index_dir`, `dbsnp`, `dbsnp_tbi`, `known_indels` and
-  `known_indels_tbi`.
+  `known_indels_tbi` before the strict per-rule mv staging. On `1e4fa1e`
+  (run `2026-12-15T18-35-03-550`, 2026-12-16 02:35) strict mode exposed
+  `gatk_filtervarianttranches_cohort_test`/`_test2` exit 2: the synthetic
+  chr21 calls (21 SNPs, 0 indels) do not overlap Broad dbSNP/Mills/known-indels,
+  so GATK reports "Neither SNP nor indel resource contains variants
+  overlapping input"; the previous non-strict shell had masked GATK's exit 2
+  because its trailing `mv` returned 0. The new `vqsr_snp_resources` /
+  `vqsr_indel_resources` (+ `_tbi`) overrides let fixture runs use
+  `test/fixtures/filtervarianttranches_fixture_resources.vcf.gz` (+ `.tbi`).
+  A host real-GATK 4.5.0 probe executing the rendered rule shell with those
+  overrides exited 0 for both `test` and `test2` and produced valid filtered
+  VCF/tbi (2 SNPs filtered, 19 PASS each); the default empty-override
+  dry-run still renders the same Broad dbSNP + known-indels `--resource`
+  arguments as before. The full workflow live re-run is pending the host
+  profile adding the fixture args below.
 - That host profile runs the single-part path (`split_parts = false`,
   `mapped_bam = "0001"`) and leaves the VEP cache unstaged
   (`vep_cache_ready = false`), so the default `split_parts = true`
@@ -347,10 +369,12 @@ Live-verification status of the two newest gated branches:
   proving the germline annotation path itself. Two data/engine findings
   surfaced (both documented in [#8]): FilterVariantTranches on novel WES
   variants with zero exact-start resource overlap throws a GATK UserException
-  that the engine masks as exit 0, leaving a header-only VCF that VEP then
-  cannot parse — the same "0 SNPs in region" limitation nf-core sarek
-  documents; and the bare-basename `tabix` reads in the four freebayes
-  `tabix_*` rules failed at the workdir-root cwd (`tbx_index_build3
+  — the same "0 SNPs in region" limitation nf-core sarek documents; strict mv
+  staging (#29/#30) now surfaces that exit 2 instead of masking it behind a
+  trailing `mv`, and synthetic fixture runs use the dedicated `vqsr_*`
+  resource overrides (real data still needs dbSNP/known-indels resources with
+  overlapping variants); and the bare-basename `tabix` reads in the four
+  freebayes `tabix_*` rules failed at the workdir-root cwd (`tbx_index_build3
   failed`), fixed by indexing via `{input[0]}`.
 
 ## License

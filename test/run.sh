@@ -304,6 +304,9 @@ rm -f .fca-test-tmp.oxoflow
 restore_pairs
 echo "  force_call_alleles on (both Mutect2 co-writers schedule); off by default"
 
+echo "==> VQSR fixture resource checks (config override wiring, fixture VCF/index, strict mv)"
+python3 test/vqsr_check.py
+
 echo "==> staging regression checks (fastqc --outdir, scratch mv sources, mock smoke)"
 bash test/staging_test.sh
 
