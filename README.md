@@ -149,7 +149,7 @@ carry a reason + evidence.
 
 | Upstream process/rule | oxo-flow rule | Tool (version) | Notes |
 |---|---|---|---|
-| FASTQC | `fastqc` | fastqc 0.13.0 (envs/fastqc.yaml; wave image `community.wave.seqera.io/library/fastqc:0.13.0--b342db7b694c9af4` — upstream `modules/nf-core/fastqc/main.nf` @ 3.12.0; the pre-rebaseline biocontainers 0.12.1 image is retired) | identical command |
+| FASTQC | `fastqc` | fastqc 0.13.0 (envs/fastqc.yaml; wave image `community.wave.seqera.io/library/fastqc:0.13.0--b342db7b694c9af4` — upstream `modules/nf-core/fastqc/main.nf` @ 3.12.0; the pre-rebaseline biocontainers 0.12.1 image is retired) | same FastQC invocation; the port passes an explicit `--outdir "$SCRATCH/res"` and moves the validated html/zip outputs to the declared paths — FastQC 0.13 writes each input's report next to that input file by default, so the scratch-staged symlinks would otherwise land in scratch instead of the repo cwd |
 | FASTP | `fastp` | fastp 1.1.0 | upstream default trimming/splitting module (TrimGalore does not exist in 3.12.0 — `grep -ri trimgalore` over the upstream tree is empty; the `--trim_fastq_trimgalore` param was dropped in 3.10.0) |
 | BWA_MEM | `bwa_mem` | bwa 0.7.17 (envs/bwa-samtools.yaml; the 0.7.19 image is used by the prepare_reference rules) | upstream default aligner is `bwa-mem`, not `bwa-mem2`; read-group flags from sarek.nf; prefix `{meta.id}.{reads[0] token}` = `test.0001` under split_fastq; the same image also carries samtools 1.22.1 (used for `samtools sort`) |
 | BWA_MEM2 | `bwa_mem2` | bwa-mem2 2.2.1 | `aligner = "bwa-mem2"` (upstream `params.aligner`); same `-K 100000000 -Y -R` args as BWA_MEM; shares bwa_mem's output path — the two rules are mutually exclusive via `when`, all downstream rules are unchanged; index from `bwa_mem2_index_dir` |
@@ -275,13 +275,19 @@ Deviations (all documented, nothing silently dropped):
   even in non-strict optional shells. BWA rules read the index directly from
   `bwa_index_dir`/`bwa_mem2_index_dir` with discovery scoped to that directory
   (and fail fast unless exactly one `*.amb` index set is present, avoiding a
-  silent pick between 32-bit/64-bit sets). Other tool-created scratch files
-  (fastq input links, `sample_name.list`, `alleles.vcf.gz`, strelka/manta run
-  dirs, deepvariant temp dirs, cnvkit/Control-FREEC work dirs, goleft indexcov,
-  scatter per-sample intermediates) also use per-instance scratch directories.
-  This removes the shared-cwd overwrite and temp-namespace races between
-  concurrent samples/rules; `samtools_faidx` indexes a scratch symlink so the
-  configured FASTA stays read-only.
+  silent pick between 32-bit/64-bit sets). Tool-produced outputs are also
+  written into the per-instance scratch `res/` directory (explicit tool output
+  paths/prefixes, e.g. fastqc `--outdir`, fastp `--out1/--out2/--json/--html`,
+  GATK `--output`, bcftools/vcftools `--out`, mosdepth prefixes) and moved to
+  the declared `{config.out_dir}` paths only after the tool completes; no rule
+  `mv`s a tool output from the shared repository working directory. Other
+  tool-created scratch files (fastq input links, `sample_name.list`,
+  `alleles.vcf.gz`, strelka/manta run dirs, deepvariant temp dirs,
+  cnvkit/Control-FREEC work dirs, goleft indexcov, scatter per-sample
+  intermediates) also use per-instance scratch directories. This removes the
+  shared-cwd overwrite and temp-namespace races between concurrent
+  samples/rules (including `--rerun`); `samtools_faidx` indexes a scratch
+  symlink so the configured FASTA stays read-only.
 - **`known_indels`** is a TOML array (2 GRCh38 files); both it and
   `known_indels_tbi` must be updated together when changing references.
 
@@ -291,10 +297,14 @@ Deviations (all documented, nothing silently dropped):
 bash test/run.sh
 ```
 
-Runs `oxo-flow validate`, `oxo-flow lint` and a `dry-run` smoke check; CI runs
-the same script on every push. The script backs up `config/somatic_pairs.tsv`
-and restores it from that backup (it no longer uses `git checkout`, so user
-edits survive and the script works outside a git worktree).
+Runs `oxo-flow validate`, `oxo-flow lint` and a `dry-run` smoke check, plus
+offline staging regression checks (`test/staging_test.sh`: static assertions
+for fastqc `--outdir`/scratch staging and no repo-root `mv` source, and mock
+fastqc/fastp smoke runs proving outputs land in the declared results dirs and
+the scratch tree is cleaned); CI runs the same script on every push. The script
+backs up `config/somatic_pairs.tsv` and restores it from that backup (it no
+longer uses `git checkout`, so user edits survive and the script works outside
+a git worktree).
 
 Live-test coverage boundary (fleet bench, 2026-12-15):
 
