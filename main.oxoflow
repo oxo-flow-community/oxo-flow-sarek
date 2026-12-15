@@ -234,6 +234,20 @@ ngscheckmate_bed = "/data/references/GRCh38/Annotation/NGSCheckMate/SNP_GRCh38_h
 known_snps = "/data/references/GRCh38/Annotation/GATKBundle/1000G_omni2.5.hg38.vcf.gz"
 known_snps_tbi = "/data/references/GRCh38/Annotation/GATKBundle/1000G_omni2.5.hg38.vcf.gz.tbi"
 
+# GATK FilterVariantTranches resources. Empty lists (default) preserve the
+# Broad GRCh38 real-data behavior: dbSNP is the SNP resource and known_indels
+# is the indel resource list. GATK 4.5 FilterVariantTranches accepts repeated
+# untyped `--resource` VCFs and requires at least one overlapping resource of
+# either type. For synthetic fixtures (bundled raw/ reads produce chr21 SNP
+# calls that do not overlap real human resources) set these override lists and
+# their TBI indexes; when either override list is non-empty the override lists
+# replace the defaults (SNP resources then indel resources). The committed
+# test fixture is SNP-only because the fixture calls are all SNPs.
+vqsr_snp_resources = []
+vqsr_snp_resources_tbi = []
+vqsr_indel_resources = []
+vqsr_indel_resources_tbi = []
+
 # Alignment-file mode: 'cram' (default) or 'bam' (when save_output_as_bam=true).
 # recal_index_ext must match the mode ('cram.crai' vs 'bam.bai').
 alignment_ext = "cram"
@@ -1523,25 +1537,58 @@ ln -sf "$(abspath "{config.fasta_fai}")" "$SCRATCH/ref/reference.fasta.fai"
 REF_FAI="$SCRATCH/ref/reference.fasta.fai"
 [ -f "{config.dict}" ] || die "reference sequence dictionary not found: {config.dict} (set [config] dict or pass --arg dict=...)"
 ln -sf "$(abspath "{config.dict}")" "$SCRATCH/ref/reference.dict"
-[ -f "{config.dbsnp}" ] || die "dbsnp VCF not found: {config.dbsnp} (set [config] dbsnp or pass --arg dbsnp=...)"
-[ -f "{config.dbsnp_tbi}" ] || die "dbsnp index not found: {config.dbsnp_tbi} (set [config] dbsnp_tbi or pass --arg dbsnp_tbi=...)"
-ln -sf "$(abspath "{config.dbsnp}")" "$SCRATCH/res/$(basename "{config.dbsnp}")"
-ln -sf "$(abspath "{config.dbsnp_tbi}")" "$SCRATCH/res/$(basename "{config.dbsnp_tbi}")"
-DBSNP="$SCRATCH/res/$(basename "{config.dbsnp}")"
-for v in $(echo {config.known_indels} | tr -d '[]"' | tr ',' ' '); do
-    [ -f "$v" ] || die "known-indels VCF not found: $v (set [config] known_indels or pass --arg known_indels=...)"
-    ln -sf "$(abspath "$v")" "$SCRATCH/res/$(basename "$v")"
-done
-for v in $(echo {config.known_indels_tbi} | tr -d '[]"' | tr ',' ' '); do
-    [ -f "$v" ] || die "known-indels index not found: $v (set [config] known_indels_tbi or pass --arg known_indels_tbi=...)"
-    ln -sf "$(abspath "$v")" "$SCRATCH/res/$(basename "$v")"
-done
+VQSR_SNP_RES=$(echo {config.vqsr_snp_resources} | tr -d '[]"' | tr ',' ' ')
+VQSR_SNP_TBI=$(echo {config.vqsr_snp_resources_tbi} | tr -d '[]"' | tr ',' ' ')
+VQSR_INDEL_RES=$(echo {config.vqsr_indel_resources} | tr -d '[]"' | tr ',' ' ')
+VQSR_INDEL_TBI=$(echo {config.vqsr_indel_resources_tbi} | tr -d '[]"' | tr ',' ' ')
+read -r -a VQSR_SNP_ARR <<< "$VQSR_SNP_RES"
+read -r -a VQSR_SNP_TBI_ARR <<< "$VQSR_SNP_TBI"
+read -r -a VQSR_INDEL_ARR <<< "$VQSR_INDEL_RES"
+read -r -a VQSR_INDEL_TBI_ARR <<< "$VQSR_INDEL_TBI"
+add_vqsr_resource() {
+    local v="$1" t="$2" kind="$3"
+    [ -f "$v" ] || die "FilterVariantTranches $kind resource VCF not found: $v (set [config] vqsr_${kind}_resources or pass --arg vqsr_${kind}_resources=[...])"
+    [ -f "$t" ] || die "FilterVariantTranches $kind resource index not found: $t (set [config] vqsr_${kind}_resources_tbi or pass --arg vqsr_${kind}_resources_tbi=[...])"
+    local dest="$SCRATCH/res/$(basename "$v")"
+    ln -sf "$(abspath "$v")" "$dest"
+    ln -sf "$(abspath "$t")" "$SCRATCH/res/$(basename "$t")"
+    case "$SITES" in
+        *"--resource $dest"*) ;;
+        *) SITES="$SITES --resource $dest" ;;
+    esac
+}
 rm -f "$SCRATCH/res/{sample}.haplotypecaller.filtered.vcf.gz" "$SCRATCH/res/{sample}.haplotypecaller.filtered.vcf.gz.tbi"
 mkdir -p {config.out_dir}/variant_calling/haplotypecaller/{sample}
-SITES="--resource $DBSNP"
-for v in $(echo {config.known_indels} | tr -d '[]"' | tr ',' ' '); do
-    SITES="$SITES --resource $SCRATCH/res/$(basename "$v")"
-done
+SITES=""
+if [ "${#VQSR_SNP_ARR[@]}" -gt 0 ] || [ "${#VQSR_INDEL_ARR[@]}" -gt 0 ]; then
+    [ "${#VQSR_SNP_ARR[@]}" -eq "${#VQSR_SNP_TBI_ARR[@]}" ] || die "config.vqsr_snp_resources and vqsr_snp_resources_tbi must have the same length (set both via config or --arg)"
+    [ "${#VQSR_INDEL_ARR[@]}" -eq "${#VQSR_INDEL_TBI_ARR[@]}" ] || die "config.vqsr_indel_resources and vqsr_indel_resources_tbi must have the same length (set both via config or --arg)"
+    for i in "${!VQSR_SNP_ARR[@]}"; do
+        add_vqsr_resource "${VQSR_SNP_ARR[$i]}" "${VQSR_SNP_TBI_ARR[$i]}" snp
+    done
+    for i in "${!VQSR_INDEL_ARR[@]}"; do
+        add_vqsr_resource "${VQSR_INDEL_ARR[$i]}" "${VQSR_INDEL_TBI_ARR[$i]}" indel
+    done
+    [ -n "$SITES" ] || die "FilterVariantTranches override resources are empty"
+else
+    [ -f "{config.dbsnp}" ] || die "dbsnp VCF not found: {config.dbsnp} (set [config] dbsnp or pass --arg dbsnp=...)"
+    [ -f "{config.dbsnp_tbi}" ] || die "dbsnp index not found: {config.dbsnp_tbi} (set [config] dbsnp_tbi or pass --arg dbsnp_tbi=...)"
+    ln -sf "$(abspath "{config.dbsnp}")" "$SCRATCH/res/$(basename "{config.dbsnp}")"
+    ln -sf "$(abspath "{config.dbsnp_tbi}")" "$SCRATCH/res/$(basename "{config.dbsnp_tbi}")"
+    DBSNP="$SCRATCH/res/$(basename "{config.dbsnp}")"
+    for v in $(echo {config.known_indels} | tr -d '[]"' | tr ',' ' '); do
+        [ -f "$v" ] || die "known-indels VCF not found: $v (set [config] known_indels or pass --arg known_indels=...)"
+        ln -sf "$(abspath "$v")" "$SCRATCH/res/$(basename "$v")"
+    done
+    for v in $(echo {config.known_indels_tbi} | tr -d '[]"' | tr ',' ' '); do
+        [ -f "$v" ] || die "known-indels index not found: $v (set [config] known_indels_tbi or pass --arg known_indels_tbi=...)"
+        ln -sf "$(abspath "$v")" "$SCRATCH/res/$(basename "$v")"
+    done
+    SITES="--resource $DBSNP"
+    for v in $(echo {config.known_indels} | tr -d '[]"' | tr ',' ' '); do
+        SITES="$SITES --resource $SCRATCH/res/$(basename "$v")"
+    done
+fi
 gatk --java-options "-Xmx{effective_memory_mb}m -XX:-UsePerfData" FilterVariantTranches --variant {input[0]} $SITES --output "$SCRATCH/res/{sample}.haplotypecaller.filtered.vcf.gz" --tmp-dir "$SCRATCH/tmp" --info-key CNN_1D
 mv "$SCRATCH/res/{sample}.haplotypecaller.filtered.vcf.gz" "$SCRATCH/res/{sample}.haplotypecaller.filtered.vcf.gz.tbi" {config.out_dir}/variant_calling/haplotypecaller/{sample}/
 """
