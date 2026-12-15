@@ -121,3 +121,100 @@ if [ -n "$(ls -A "$TMP/scratchroot")" ]; then
     echo "FAIL: fastp scratch was not cleaned up"; exit 1
 fi
 echo "  fastp mock smoke PASS (declared outputs in results, scratch cleaned)"
+
+# Mock ASCAT 3.2.0 path semantics: img.prefix/sample names must be relative
+# (absolute prefix -> file.path('.', ...) builds './/tmp/...' and fails) and
+# plot side files are written in the process cwd (the rule must cd into scratch).
+cat > "$TMP/bin/Rscript" <<'MOCK'
+#!/usr/bin/env bash
+set -euo pipefail
+script=$1
+prefix=$2
+[ -e "$script" ] || { echo "missing ASCAT script: $script" >&2; exit 1; }
+case "$prefix" in
+    /*|*/*) echo "FAIL: ASCAT prefix must be a relative basename, got $prefix" >&2; exit 1 ;;
+esac
+printf 'png\n' > "./${prefix}.before_correction.${prefix}.tumour.tumour.png"
+printf 'png\n' > "./${prefix}.tumour.ASPCF.png"
+for suffix in segments.txt cnvs.txt purityploidy.txt metrics.txt; do
+    printf 'ascat mock\n' > "${prefix}.${suffix}"
+done
+MOCK
+chmod +x "$TMP/bin/Rscript"
+
+W="$TMP/ascat"
+mkdir -p "$W/raw" "$W/assets" "$W/results/recalibrated/test" "$W/results/recalibrated/test2"
+cp assets/ascat_run.R "$W/assets/ascat_run.R"
+touch "$W/fasta.fa" "$W/alleles" "$W/loci"
+touch "$W/results/recalibrated/test/test.recal.cram" \
+      "$W/results/recalibrated/test2/test2.recal.cram"
+extract_rule_shell ascat_somatic | sed \
+    -e 's|{input\[0\]}|results/recalibrated/test/test.recal.cram|g' \
+    -e 's|{input\[1\]}|results/recalibrated/test2/test2.recal.cram|g' \
+    -e 's|{config.fasta}|fasta.fa|g' \
+    -e 's|{config.ascat_alleles}|alleles|g' \
+    -e 's|{config.ascat_loci}|loci|g' \
+    -e 's|{config.sex}|XX|g' \
+    -e 's|{config.ascat_purity}||g' \
+    -e 's|{config.ascat_ploidy}||g' \
+    -e 's|{config.ascat_penalty}|70|g' \
+    -e 's|{config.out_dir}|results|g' \
+    -e 's|{effective_threads}|2|g' \
+    -e 's|{experiment}|test|g' \
+    -e 's|{control}|test2|g' > "$W/rule.sh"
+( cd "$W" && TMPDIR="$TMP/scratchroot" PATH="$TMP/bin:$PATH" bash rule.sh )
+for f in segments.txt cnvs.txt purityploidy.txt metrics.txt; do
+    [ -s "$W/results/variant_calling/ascat/test_vs_test2/test_vs_test2.$f" ] \
+        || { echo "FAIL: ascat mock did not produce declared test_vs_test2.$f"; exit 1; }
+done
+if ls "$W"/*.png "$W"/test_vs_test2.* >/dev/null 2>&1; then
+    echo "FAIL: ascat mock left undeclared files in repo root"; exit 1
+fi
+if [ -n "$(ls -A "$TMP/scratchroot")" ]; then
+    echo "FAIL: ascat scratch was not cleaned up (plots must stay in scratch)"; exit 1
+fi
+echo "  ascat mock smoke PASS (relative prefix + cd scratch, declared outputs, scratch cleaned)"
+
+# Mock assess_significance.R semantics: output is ${args[4]}.p.value.txt (next
+# to the absolute CNVs input path), not in the shell cwd.
+cat > "$TMP/bin/assess_significance.R" <<'MOCK'
+# mock assess_significance.R
+MOCK
+chmod +x "$TMP/bin/assess_significance.R"
+cat > "$TMP/bin/R" <<'MOCK'
+#!/usr/bin/env bash
+set -euo pipefail
+cat >/dev/null || true
+in0=""
+seen_args=0
+for a in "$@"; do
+    if [ "$seen_args" -eq 1 ]; then
+        if [ -z "$in0" ]; then in0=$a; break; fi
+    fi
+    [ "$a" = "--args" ] && seen_args=1
+done
+[ -n "$in0" ] || { echo "mock R: missing --args IN0" >&2; exit 1; }
+printf 'pvalue\n' > "${in0}.p.value.txt"
+MOCK
+chmod +x "$TMP/bin/R"
+
+W="$TMP/assess"
+mkdir -p "$W/results/variant_calling/controlfreec/test_vs_test2"
+printf 'chr1\t1\t100\t2\t+\n' > "$W/results/variant_calling/controlfreec/test_vs_test2/test_vs_test2.CNVs"
+printf 'Chromosome\tStart\tRatio\nchr1\t1\t1.0\n' > "$W/results/variant_calling/controlfreec/test_vs_test2/test_vs_test2.ratio.txt"
+extract_rule_shell controlfreec_assesssignificance | sed \
+    -e 's|{input\[0\]}|results/variant_calling/controlfreec/test_vs_test2/test_vs_test2.CNVs|g' \
+    -e 's|{input\[1\]}|results/variant_calling/controlfreec/test_vs_test2/test_vs_test2.ratio.txt|g' \
+    -e 's|{config.out_dir}|results|g' \
+    -e 's|{experiment}|test|g' \
+    -e 's|{control}|test2|g' > "$W/rule.sh"
+( cd "$W" && TMPDIR="$TMP/scratchroot" PATH="$TMP/bin:$PATH" bash rule.sh )
+[ -s "$W/results/variant_calling/controlfreec/test_vs_test2/test_vs_test2.p.value.txt" ] \
+    || { echo "FAIL: assess_significance mock did not produce declared p.value.txt"; exit 1; }
+if [ -e "$W/results/variant_calling/controlfreec/test_vs_test2/test_vs_test2.CNVs.p.value.txt" ]; then
+    echo "FAIL: assess_significance left undeclared input-side p.value file"; exit 1
+fi
+if [ -n "$(ls -A "$TMP/scratchroot")" ]; then
+    echo "FAIL: assess_significance scratch was not cleaned up"; exit 1
+fi
+echo "  assess_significance mock smoke PASS (real script output path moved to declared result)"

@@ -54,6 +54,25 @@ if not errors:
         if 'rm -f {sample}' in body:
             fail('%s: still removes repo-root output names' % name)
 
+    asc = rules.get('ascat_somatic', '')
+    for req in ('REPO="$PWD"',
+                'cd "$SCRATCH/res" || exit 1',
+                'IN0="$REPO/$IN0"', 'IN1="$REPO/$IN1"',
+                'ALLELES="$REPO/$ALLELES"', 'LOCI="$REPO/$LOCI"',
+                'FASTA="$REPO/$FASTA"',
+                'RUNNER="$REPO/assets/ascat_run.R"',
+                'Rscript "$RUNNER" "{experiment}_vs_{control}"'):
+        if req not in asc:
+            fail('ascat_somatic: missing required scratch-cwd path wiring: ' + req)
+    if 'Rscript "$RUNNER" "$SCRATCH/res/' in asc:
+        fail('ascat_somatic: passes an absolute scratch prefix to ascat_run.R (ASCAT plots break)')
+
+    ass = rules.get('controlfreec_assesssignificance', '')
+    if 'PV_SRC="$IN0.p.value.txt"' not in ass or 'mv "$PV_SRC"' not in ass:
+        fail('controlfreec_assesssignificance: does not move the real assess_significance.R output (${IN0}.p.value.txt)')
+    if 'mv "$SCRATCH"/*.p.value.txt' in ass:
+        fail('controlfreec_assesssignificance: still expects p.value output in scratch')
+
 for name, body in rules.items():
     if '$SCRATCH/res' in body:
         if 'mkdir -p' not in body or '"$SCRATCH/res"' not in body:

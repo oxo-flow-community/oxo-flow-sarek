@@ -46,7 +46,7 @@ resolve_prefix <- function(x, what) {
     return(paste0(p, "/", basename(x), "_chr"))
   } else if (file.exists(x)) {
     # testing use of a single file: G1000_alleles_hg38_chr22.txt -> ..._chr
-    p <- basename(normalizePath(x))
+    p <- normalizePath(x)
     return(sub("_chr[0-9]+\\.txt$", "_chr", p))
   }
   stop(paste("The specified", what, "files do not exist."))

@@ -3130,9 +3130,19 @@ if [ ! -e "{config.ascat_loci}" ]; then
   echo "ERROR: ASCAT loci input not found: {config.ascat_loci} (set [config] ascat_loci or pass --arg ascat_loci=...)" >&2
   exit 1
 fi
-mkdir -p {config.out_dir}/variant_calling/ascat/{experiment}_vs_{control}
-Rscript assets/ascat_run.R "$SCRATCH/res/{experiment}_vs_{control}" {input[0]} {input[1]} {config.ascat_alleles} {config.ascat_loci} {config.fasta} {config.sex} "c(1:22, 'X')" $([ -n "{config.ascat_purity}" ] && echo -E {config.ascat_purity} || echo -E NULL) $([ -n "{config.ascat_ploidy}" ] && echo -E {config.ascat_ploidy} || echo -E NULL) {effective_threads} $([ -n "{config.ascat_penalty}" ] && echo {config.ascat_penalty} || echo NULL)
-mv "$SCRATCH/res/{experiment}_vs_{control}.segments.txt" "$SCRATCH/res/{experiment}_vs_{control}.cnvs.txt" "$SCRATCH/res/{experiment}_vs_{control}.purityploidy.txt" "$SCRATCH/res/{experiment}_vs_{control}.metrics.txt" {config.out_dir}/variant_calling/ascat/{experiment}_vs_{control}/
+REPO="$PWD"
+OUT="{config.out_dir}"; case "$OUT" in /*) ;; *) OUT="$REPO/$OUT" ;; esac
+TARGET="$OUT/variant_calling/ascat/{experiment}_vs_{control}"
+mkdir -p "$TARGET" || exit 1
+IN0="{input[0]}"; case "$IN0" in /*) ;; *) IN0="$REPO/$IN0" ;; esac
+IN1="{input[1]}"; case "$IN1" in /*) ;; *) IN1="$REPO/$IN1" ;; esac
+ALLELES="{config.ascat_alleles}"; case "$ALLELES" in /*) ;; *) ALLELES="$REPO/$ALLELES" ;; esac
+LOCI="{config.ascat_loci}"; case "$LOCI" in /*) ;; *) LOCI="$REPO/$LOCI" ;; esac
+FASTA="{config.fasta}"; case "$FASTA" in /*) ;; *) FASTA="$REPO/$FASTA" ;; esac
+RUNNER="$REPO/assets/ascat_run.R"
+cd "$SCRATCH/res" || exit 1
+Rscript "$RUNNER" "{experiment}_vs_{control}" "$IN0" "$IN1" "$ALLELES" "$LOCI" "$FASTA" {config.sex} "c(1:22, 'X')" $([ -n "{config.ascat_purity}" ] && echo -E {config.ascat_purity} || echo -E NULL) $([ -n "{config.ascat_ploidy}" ] && echo -E {config.ascat_ploidy} || echo -E NULL) {effective_threads} $([ -n "{config.ascat_penalty}" ] && echo {config.ascat_penalty} || echo NULL)
+mv "$SCRATCH/res/{experiment}_vs_{control}.segments.txt" "$SCRATCH/res/{experiment}_vs_{control}.cnvs.txt" "$SCRATCH/res/{experiment}_vs_{control}.purityploidy.txt" "$SCRATCH/res/{experiment}_vs_{control}.metrics.txt" "$TARGET/"
 """
 
 [rules.resources]
@@ -3294,8 +3304,14 @@ mkdir -p "$TARGET" || exit 1
 IN0="{input[0]}"; case "$IN0" in /*) ;; *) IN0="$REPO/$IN0" ;; esac
 IN1="{input[1]}"; case "$IN1" in /*) ;; *) IN1="$REPO/$IN1" ;; esac
 cd "$SCRATCH" || exit 1
+PV_SRC="$IN0.p.value.txt"
+rm -f "$PV_SRC"
 cat $(which assess_significance.R) | R --slave --args "$IN0" "$IN1"
-mv "$SCRATCH"/*.p.value.txt "$TARGET/{experiment}_vs_{control}.p.value.txt"
+if [ ! -s "$PV_SRC" ]; then
+  echo "ERROR: assess_significance.R did not write $PV_SRC" >&2
+  exit 1
+fi
+mv "$PV_SRC" "$TARGET/{experiment}_vs_{control}.p.value.txt"
 """
 
 [rules.resources]
