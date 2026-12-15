@@ -5,6 +5,26 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 OXO=${OXO:-oxo-flow}
 
+# Preserve the tracked somatic pairs sheet across the branch dry-runs below.
+# The old flow overwrote it and restored with `git checkout`, which destroyed
+# uncommitted user edits and failed outside a git worktree.
+PAIRS_FILE=config/somatic_pairs.tsv
+PAIRS_BACKUP=$(mktemp "${TMPDIR:-/tmp}/sarek-pairs.XXXXXX")
+PAIRS_BACKED_UP=0
+restore_pairs() {
+    if [ "$PAIRS_BACKED_UP" = 1 ]; then
+        cp -p "$PAIRS_BACKUP" "$PAIRS_FILE"
+    fi
+}
+cleanup() {
+    restore_pairs
+    rm -f "$PAIRS_BACKUP" .*-test-tmp*.oxoflow
+    rm -f /tmp/oxo-dryrun-$$.txt /tmp/oxo-dryrun-*-$$.txt
+}
+trap cleanup EXIT
+cp -p "$PAIRS_FILE" "$PAIRS_BACKUP"
+PAIRS_BACKED_UP=1
+
 echo "==> validate"
 "$OXO" validate main.oxoflow
 
@@ -29,7 +49,6 @@ echo "==> somatic pairs branch: dry-run with a filled pair sheet + call_tiddit"
 # also schedules (its flag is the same upstream tools flag).
 sed 's/^call_tiddit = false$/call_tiddit = true/' main.oxoflow > .somatic-test-tmp.oxoflow
 printf 'pair_id\texperiment\tcontrol\npair1\ttest\ttest2\n' > config/somatic_pairs.tsv
-trap 'rm -f .somatic-test-tmp.oxoflow; git checkout -q config/somatic_pairs.tsv' EXIT
 # NOTE: no --samples here — the pair instances come from the filled
 # config/somatic_pairs.tsv sheet, and --samples first:1 would prune the
 # pair fan-out before the when-gate evaluates.
@@ -45,8 +64,7 @@ if grep -qE "^  [0-9]+\. (tiddit_sv_somatic|svdb_merge_tiddit)[^ ]*  \[run" /tmp
     echo "somatic branch: rule scheduled with default config"; exit 1
 fi
 rm -f .somatic-test-tmp.oxoflow
-git checkout -q config/somatic_pairs.tsv
-trap - EXIT
+restore_pairs
 echo "  tiddit_sv_somatic + svdb_merge_tiddit on with a filled pair sheet; off by default"
 
 echo "==> somatic freebayes/mpileup branch: dry-run with call_freebayes + call_mpileup"
@@ -62,7 +80,6 @@ echo "==> somatic freebayes/mpileup branch: dry-run with call_freebayes + call_m
 sed 's/^call_freebayes = false$/call_freebayes = true/; s/^call_mpileup = false$/call_mpileup = true/' \
     main.oxoflow > .somatic-test-tmp.oxoflow
 printf 'pair_id\texperiment\tcontrol\npair1\ttest\ttest2\ntumoronly\ttest\t\n' > config/somatic_pairs.tsv
-trap 'rm -f .somatic-test-tmp.oxoflow; git checkout -q config/somatic_pairs.tsv' EXIT
 # NOTE: no --samples here — same reason as the tiddit block above.
 "$OXO" dry-run .somatic-test-tmp.oxoflow > /tmp/oxo-dryrun-fb-somatic-$$.txt 2>&1
 for r in freebayes_somatic_pair1 \
@@ -89,8 +106,7 @@ if grep -qE "^  [0-9]+\. [a-z_]*(freebayes|mpileup)_somatic[^ ]*  \[run" /tmp/ox
     echo "somatic freebayes/mpileup branch: rule scheduled with default config"; exit 1
 fi
 rm -f .somatic-test-tmp.oxoflow
-git checkout -q config/somatic_pairs.tsv
-trap - EXIT
+restore_pairs
 echo "  freebayes/mpileup somatic chain + tumor-only on with filled sheet; off by default"
 
 echo "==> somatic muse branch: dry-run with call_muse + filled pair sheet"
@@ -103,7 +119,6 @@ echo "==> somatic muse branch: dry-run with call_muse + filled pair sheet"
 # both muse rules schedule with a pair row (and stay off by default).
 sed 's/^call_muse = false$/call_muse = true/' main.oxoflow > .muse-test-tmp.oxoflow
 printf 'pair_id\texperiment\tcontrol\npair1\ttest\ttest2\n' > config/somatic_pairs.tsv
-trap 'rm -f .muse-test-tmp.oxoflow; git checkout -q config/somatic_pairs.tsv' EXIT
 # NOTE: no --samples here — same reason as the tiddit block above.
 "$OXO" dry-run .muse-test-tmp.oxoflow > /tmp/oxo-dryrun-muse-$$.txt 2>&1
 for r in muse_call_pair1 muse_sump_pair1; do
@@ -115,8 +130,7 @@ if grep -qE "^  [0-9]+\. muse_[a-z_]*[^ ]*  \[run" /tmp/oxo-dryrun-$$.txt; then
     echo "somatic muse branch: rule scheduled with default config"; exit 1
 fi
 rm -f .muse-test-tmp.oxoflow
-git checkout -q config/somatic_pairs.tsv
-trap - EXIT
+restore_pairs
 echo "  muse_call + muse_sump on with a filled pair sheet; off by default"
 
 echo "==> somatic msisensorpro branch: dry-run with call_msisensorpro + filled pair sheet"
@@ -129,7 +143,6 @@ echo "==> somatic msisensorpro branch: dry-run with call_msisensorpro + filled p
 # msisensorpro_scan_ready=true the scan rule must not schedule.
 sed 's/^call_msisensorpro = false$/call_msisensorpro = true/' main.oxoflow > .msi-test-tmp.oxoflow
 printf 'pair_id\texperiment\tcontrol\npair1\ttest\ttest2\n' > config/somatic_pairs.tsv
-trap 'rm -f .msi-test-tmp.oxoflow; git checkout -q config/somatic_pairs.tsv' EXIT
 # NOTE: no --samples here — same reason as the tiddit block above.
 "$OXO" dry-run .msi-test-tmp.oxoflow > /tmp/oxo-dryrun-msi-$$.txt 2>&1
 for r in msisensorpro_scan msisensorpro_msi_pair1; do
@@ -150,8 +163,7 @@ if grep -qE "^  [0-9]+\. msisensorpro_[a-z_]*[^ ]*  \[run" /tmp/oxo-dryrun-$$.tx
     echo "somatic msisensorpro branch: rule scheduled with default config"; exit 1
 fi
 rm -f .msi-test-tmp.oxoflow .msi-test-tmp2.oxoflow
-git checkout -q config/somatic_pairs.tsv
-trap - EXIT
+restore_pairs
 echo "  msisensorpro_scan + msisensorpro_msi on with a filled pair sheet; scan off with scan_ready; off by default"
 
 echo "==> somatic cnvkit branch: dry-run with call_cnvkit + filled pair sheet"
@@ -162,7 +174,6 @@ echo "==> somatic cnvkit branch: dry-run with call_cnvkit + filled pair sheet"
 # rules schedule with a pair row (and stay off by default).
 sed 's/^call_cnvkit = false$/call_cnvkit = true/' main.oxoflow > .cnv-test-tmp.oxoflow
 printf 'pair_id\texperiment\tcontrol\npair1\ttest\ttest2\n' > config/somatic_pairs.tsv
-trap 'rm -f .cnv-test-tmp.oxoflow; git checkout -q config/somatic_pairs.tsv' EXIT
 # NOTE: no --samples here — same reason as the tiddit block above.
 "$OXO" dry-run .cnv-test-tmp.oxoflow > /tmp/oxo-dryrun-cnv-$$.txt 2>&1
 for r in cnvkit_batch_pair1 cnvkit_genemetrics_pair1 cnvkit_export_pair1; do
@@ -174,8 +185,7 @@ if grep -qE "^  [0-9]+\. cnvkit_[a-z_]*[^ ]*  \[run" /tmp/oxo-dryrun-$$.txt; the
     echo "somatic cnvkit branch: rule scheduled with default config"; exit 1
 fi
 rm -f .cnv-test-tmp.oxoflow
-git checkout -q config/somatic_pairs.tsv
-trap - EXIT
+restore_pairs
 echo "  cnvkit_batch + cnvkit_genemetrics + cnvkit_export on with a filled pair sheet; off by default"
 
 echo "==> lofreq branch: dry-run with call_lofreq (cohort fan-out)"
@@ -186,7 +196,6 @@ echo "==> lofreq branch: dry-run with call_lofreq (cohort fan-out)"
 # samtools CRAM->BAM pre-conversion. This block flips call_lofreq and asserts
 # the cohort instances schedule (and stay off by default).
 sed 's/^call_lofreq = false$/call_lofreq = true/' main.oxoflow > .lof-test-tmp.oxoflow
-trap 'rm -f .lof-test-tmp.oxoflow' EXIT
 "$OXO" dry-run .lof-test-tmp.oxoflow > /tmp/oxo-dryrun-lof-$$.txt 2>&1
 for r in lofreq_call_cohort_test lofreq_call_cohort_test2 \
          bcftools_stats_lofreq_cohort_test \
@@ -199,7 +208,6 @@ if grep -qE "^  [0-9]+\. lofreq_[a-z_]*[^ ]*  \[run" /tmp/oxo-dryrun-$$.txt; the
     echo "lofreq branch: rule scheduled with default config"; exit 1
 fi
 rm -f .lof-test-tmp.oxoflow
-trap - EXIT
 echo "  lofreq_call on (cohort fan-out + QC family); off by default"
 
 echo "==> varlociraptor branch: dry-run with call_varlociraptor (cohort fan-out)"
@@ -218,7 +226,6 @@ echo "==> varlociraptor branch: dry-run with call_varlociraptor (cohort fan-out)
 # non-existent workflow-level file and the instance never schedules.
 sed 's/^call_varlociraptor = false$/call_varlociraptor = true/; s/^call_mutect2 = false$/call_mutect2 = true/' main.oxoflow > .var-test-tmp.oxoflow
 printf 'pair_id\texperiment\tcontrol\ntumoronly\ttest\t\n' > config/somatic_pairs.tsv
-trap 'rm -f .var-test-tmp.oxoflow; git checkout -q config/somatic_pairs.tsv' EXIT
 "$OXO" dry-run .var-test-tmp.oxoflow > /tmp/oxo-dryrun-var-$$.txt 2>&1
 for r in varlociraptor_call_germline_cohort_test varlociraptor_call_germline_cohort_test2 \
          gatk_mutect2_tumor_only_tumoronly \
@@ -232,7 +239,7 @@ if grep -qE "^  [0-9]+\. varlociraptor_[a-z_]*[^ ]*  \[run" /tmp/oxo-dryrun-$$.t
     echo "varlociraptor branch: rule scheduled with default config"; exit 1
 fi
 rm -f .var-test-tmp.oxoflow
-trap - EXIT
+restore_pairs
 echo "  call_varlociraptor on (germline + tumor-only cohort fan-out); off by default"
 
 echo "==> somatic ascat/controlfreec/msisensor2 branch: dry-run with the three flags + filled pair sheet"
@@ -247,7 +254,6 @@ echo "==> somatic ascat/controlfreec/msisensor2 branch: dry-run with the three f
 sed 's/^call_ascat = false$/call_ascat = true/; s/^call_controlfreec = false$/call_controlfreec = true/; s/^call_msisensor2 = false$/call_msisensor2 = true/' \
     main.oxoflow > .acf-test-tmp.oxoflow
 printf 'pair_id\texperiment\tcontrol\npair1\ttest\ttest2\ntumoronly\ttest\t\n' > config/somatic_pairs.tsv
-trap 'rm -f .acf-test-tmp.oxoflow; git checkout -q config/somatic_pairs.tsv' EXIT
 # NOTE: no --samples here — same reason as the tiddit block above.
 "$OXO" dry-run .acf-test-tmp.oxoflow > /tmp/oxo-dryrun-acf-$$.txt 2>&1
 for r in ascat_somatic_pair1 \
@@ -268,8 +274,7 @@ if grep -qE "^  [0-9]+\. [a-z_]*(ascat|controlfreec|msisensor2)[a-z_0-9]*[^ ]*  
     echo "ascat/controlfreec/msisensor2 branch: rule scheduled with default config"; exit 1
 fi
 rm -f .acf-test-tmp.oxoflow
-git checkout -q config/somatic_pairs.tsv
-trap - EXIT
+restore_pairs
 echo "  ascat_somatic + controlfreec chain paired; msisensor2 tumor-only; off by default"
 
 
@@ -282,7 +287,6 @@ echo "==> force_call_alleles branch: dry-run with call_mutect2 + force_call_alle
 # and never at default, with the base twins mutually excluded.
 sed 's@^call_mutect2 = false$@call_mutect2 = true@; s@^force_call_alleles = ""$@force_call_alleles = "fixtures/alleles.vcf.gz"@' main.oxoflow > .fca-test-tmp.oxoflow
 printf 'pair_id\texperiment\tcontrol\npair1\ttest\ttest2\ntumoronly\ttest\t\n' > config/somatic_pairs.tsv
-trap 'rm -f .fca-test-tmp.oxoflow; git checkout -q config/somatic_pairs.tsv' EXIT
 "$OXO" dry-run .fca-test-tmp.oxoflow > /tmp/oxo-dryrun-fca-$$.txt 2>&1
 for r in gatk_mutect2_paired_alleles_pair1 gatk_mutect2_tumor_only_alleles_tumoronly; do
     grep -qE "^  [0-9]+\. ${r}[^ ]*  \[run" /tmp/oxo-dryrun-fca-$$.txt \
@@ -297,8 +301,7 @@ if grep -qE "^  [0-9]+\. gatk_mutect2_[a-z_]*alleles[a-z_0-9]*[^ ]*  \[run" /tmp
     echo "force_call_alleles branch: alleles rule scheduled with default config"; exit 1
 fi
 rm -f .fca-test-tmp.oxoflow
-git checkout -q config/somatic_pairs.tsv
-trap - EXIT
+restore_pairs
 echo "  force_call_alleles on (both Mutect2 co-writers schedule); off by default"
 
 echo "PASS"

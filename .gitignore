@@ -1,0 +1,17 @@
+# oxo-flow runtime state
+.oxo-flow/
+
+# Generated workflow outputs / rule workdirs (rules run in the repo root)
+results/
+logs/
+intermediates/
+scratch/
+
+# Host-local launch profiles (created by the bench host, not workflow source)
+profiles/
+
+# test/run.sh temporary workflow copies
+.*-test-tmp*.oxoflow
+
+# OS/editor noise
+.DS_Store
