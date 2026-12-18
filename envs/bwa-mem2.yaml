@@ -1,0 +1,12 @@
+# Upstream nf-core/sarek module env (conda equivalent of the wave.seqera.io
+# community image bwa-mem2_htslib_samtools:db98f81f55b64113). Channel NAMES
+# only - CN users point conda at a domestic mirror, international users use
+# the defaults. Companion versions unpinned for solver alignment.
+channels:
+  - conda-forge
+  - bioconda
+  - nodefaults
+dependencies:
+  - bwa-mem2=2.2.1
+  - samtools
+  - htslib

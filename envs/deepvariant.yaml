@@ -1,0 +1,10 @@
+# Upstream nf-core/sarek module env (conda equivalent of the
+# docker.io/google/deepvariant:1.10.0 image). The bioconda package installs
+# the run_deepvariant entry point and its model data; the rule calls it on
+# PATH instead of the image's /opt/deepvariant/bin path. Channel NAMES only.
+channels:
+  - conda-forge
+  - bioconda
+  - nodefaults
+dependencies:
+  - deepvariant=1.10.0

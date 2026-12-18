@@ -1,0 +1,9 @@
+# Upstream nf-core/sarek module env (conda equivalent of the biocontainers
+# image gawk:5.3.0). conda-forge carries the matching 5.3.0 release. Channel
+# NAMES only.
+channels:
+  - conda-forge
+  - bioconda
+  - nodefaults
+dependencies:
+  - gawk=5.3.0

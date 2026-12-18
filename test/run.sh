@@ -31,6 +31,11 @@ echo "==> validate"
 echo "==> lint (warnings are acceptable, errors are not)"
 "$OXO" lint main.oxoflow
 
+echo "==> environment guard: no container directives"
+if grep -RnE '^[[:space:]]*(docker|singularity)[[:space:]]*=' --include='*.oxoflow' .; then
+    echo "container directives remain; convert every rule to conda/pixi envs"; exit 1
+fi
+
 echo "==> dry-run with default config"
 "$OXO" dry-run main.oxoflow --samples first:1 > /tmp/oxo-dryrun-$$.txt 2>&1
 grep -Eq "would execute|To execute:" /tmp/oxo-dryrun-$$.txt

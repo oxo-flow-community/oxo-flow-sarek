@@ -1,0 +1,11 @@
+# Upstream nf-core/sarek module env (conda equivalent of the wave.seqera.io
+# community image manta_python:0eb71149179b3920 / biocontainers
+# manta:1.6.0--hdfd78af_2). Manta's runWorkflow.py is Python 2.7, pulled in by
+# the bioconda package. Channel NAMES only.
+channels:
+  - conda-forge
+  - bioconda
+  - nodefaults
+dependencies:
+  - manta=1.6.0
+  - htslib

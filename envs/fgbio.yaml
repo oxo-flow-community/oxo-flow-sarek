@@ -1,0 +1,8 @@
+# Upstream nf-core/sarek module env (conda equivalent of the wave.seqera.io
+# community image fgbio:3.1.2--6e9400d507a9dc55). Channel NAMES only.
+channels:
+  - conda-forge
+  - bioconda
+  - nodefaults
+dependencies:
+  - fgbio=3.1.2

@@ -103,10 +103,10 @@ cd oxo-flow-sarek
 - **Compute** — up to 24 CPUs / 36 GB per rule (BWA-MEM: 24 threads / 30G;
   VEP: 6 threads / 36G).
 - **Tools** — conda environments declared per rule in `main.oxoflow`
-  (`[rules.environment] conda = "envs/*.yaml"`; 20 environment files under
-  `envs/`; the default main path uses conda only), with pinned Singularity
-  `docker://` image URIs as the container alternative; both execution modes
-  are supported (no Docker daemon required for the conda path).
+  (`[rules.environment] conda = "envs/*.yaml"`; all rule environments are
+  conda specs under `envs/`). The upstream module/image pins are retained
+  in comments and the fidelity table as provenance; no rule requires a
+  container runtime.
 - **Disk** — `results/` grows with per-sample CRAMs, VCFs and reports; the
   GRCh38 reference bundle and VEP cache require substantial disk space of
   their own.
@@ -216,7 +216,7 @@ carry a reason + evidence.
 
 Deviations (all documented, nothing silently dropped):
 
-- **Two environment tracks.** Each rule declares exactly one environment: a pinned container (`singularity = ...`) or a conda env (`envs/*.yaml`); the fidelity table's Tool (version) column reports the runtime track's version. Conda-track pins that deliberately differ from the upstream module/image pins are documented in the cells (bwa 0.7.17 vs upstream 0.7.19; gatk4 4.5.0.0 vs the 4.6.2.0 pins upstream uses for some processes; mosdepth `>=0.3.9,<0.4` after bioconda pruned the exact 0.3.9 pin).
+- **One conda environment track.** Every rule declares exactly one conda environment (`envs/*.yaml`); upstream container image tags are kept only as provenance comments and in the fidelity table. Pins that deliberately differ from the upstream module/image pins are documented in the cells (bwa 0.7.17 vs upstream 0.7.19; gatk4 4.5.0.0 vs the 4.6.2.0 pins upstream uses for some processes; mosdepth `>=0.3.9,<0.4` after bioconda pruned the exact 0.3.9 pin).
 
 - **fastp split parts — runtime-discovered fan-out (`split_parts = true`)**: the
   engine has no fan-in/collection over runtime-discovered values (output_pattern

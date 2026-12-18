@@ -1,0 +1,10 @@
+# Upstream nf-core/sarek module env (conda equivalent of the wave.seqera.io
+# community image vcflib:1.0.14--cc8ffb2c1a080797). htslib supplies bgzip used
+# to compress the filtered VCF. Channel NAMES only.
+channels:
+  - conda-forge
+  - bioconda
+  - nodefaults
+dependencies:
+  - vcflib=1.0.14
+  - htslib
