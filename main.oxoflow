@@ -194,6 +194,7 @@ ascat_loci = "/data/references/GRCh38/Annotation/ASCAT/G1000_loci_hg38_chr22.txt
 ascat_purity = ""           # optional manual tumor purity (rho_manual); empty = estimate
 ascat_ploidy = ""           # optional manual ploidy (psi_manual); empty = estimate
 ascat_penalty = "70"        # upstream 3.11.0 #2328 ascat_penalty (default 70): ascat.aspcf penalty
+ascat_genome = "hg38"       # upstream params.ascat_genome: ASCAT prepareHTS/loadData genomeVersion (e.g. hg19, hg38)
 # Control-FREEC somatic CNV (upstream FREEC_SOMATIC +
 # CONTROLFREEC_ASSESSSIGNIFICANCE + CONTROLFREEC_FREEC2BED, fed by the paired
 # mpileup legs). WES/WGS switches derive from the wes flag (upstream
@@ -2223,19 +2224,23 @@ input = [
 output = [
   "{config.out_dir}/variant_calling/mutect2/{experiment}_vs_{control}/{experiment}_vs_{control}.mutect2.vcf.gz",
   "{config.out_dir}/variant_calling/mutect2/{experiment}_vs_{control}/{experiment}_vs_{control}.mutect2.vcf.gz.tbi",
-  "{config.out_dir}/variant_calling/mutect2/{experiment}_vs_{control}/{experiment}_vs_{control}.mutect2.baf.tsv",
+  "{config.out_dir}/variant_calling/mutect2/{experiment}_vs_{control}/{experiment}_vs_{control}.mutect2.f1r2.tar.gz",
   "{config.out_dir}/variant_calling/mutect2/{experiment}_vs_{control}/{experiment}_vs_{control}.mutect2.stats",
 ]
 description = "Somatic SNV/indel calling, tumor-normal pair (nf-core GATK4_MUTECT2; ext.args '--create-output-bam-index false --intervals-with-mate-pagination false --add-output-vcf-command-line false')"
 when = "config.call_mutect2 && wildcard.control != '' && config.force_call_alleles == ''"
 log = "logs/gatk_mutect2_{experiment}_vs_{control}.log"
 shell = """
+set -euo pipefail
 SCRATCH=$(mktemp -d "${TMPDIR:-/tmp}/sarek.gatk_mutect2_paired.{experiment}_vs_{control}.XXXXXX") || exit 1
 trap 'rm -rf "$SCRATCH"' EXIT
 export TMPDIR="$SCRATCH/tmp"
 mkdir -p "$SCRATCH/tmp" "$SCRATCH/ref" "$SCRATCH/res" || exit 1
 die() { echo "ERROR: $*" >&2; exit 1; }
 abspath() { if [ -z "$1" ]; then echo "ERROR: empty path passed to abspath" >&2; return 1; fi; case "$1" in /*) printf '%s' "$1" ;; *) printf '%s/%s' "$PWD" "$1" ;; esac; }
+TARGET={config.out_dir}/variant_calling/mutect2/{experiment}_vs_{control}
+mkdir -p "$TARGET"
+rm -f "$TARGET/{experiment}_vs_{control}.mutect2.vcf.gz" "$TARGET/{experiment}_vs_{control}.mutect2.vcf.gz.tbi" "$TARGET/{experiment}_vs_{control}.mutect2.f1r2.tar.gz" "$TARGET/{experiment}_vs_{control}.mutect2.stats"
 [ -f "{config.fasta}" ] || die "reference FASTA not found: {config.fasta} (set [config] fasta or pass --arg fasta=...)"
 ln -sf "$(abspath "{config.fasta}")" "$SCRATCH/ref/reference.fasta"
 REF="$SCRATCH/ref/reference.fasta"
@@ -2244,10 +2249,11 @@ ln -sf "$(abspath "{config.fasta_fai}")" "$SCRATCH/ref/reference.fasta.fai"
 REF_FAI="$SCRATCH/ref/reference.fasta.fai"
 [ -f "{config.dict}" ] || die "reference sequence dictionary not found: {config.dict} (set [config] dict or pass --arg dict=...)"
 ln -sf "$(abspath "{config.dict}")" "$SCRATCH/ref/reference.dict"
-mkdir -p {config.out_dir}/variant_calling/mutect2/{experiment}_vs_{control}
-gatk --java-options "-Xmx{effective_memory_mb}m -XX:-UsePerfData" Mutect2 -R "$REF" -I {input[0]} -I {input[1]} -normal {control} -O "$SCRATCH/res/{experiment}_vs_{control}.mutect2.vcf.gz" --f1r2-tar-gz "$SCRATCH/res/{experiment}_vs_{control}.mutect2.baf.tar.gz" --stats "$SCRATCH/res/{experiment}_vs_{control}.mutect2.stats" --tmp-dir "$SCRATCH/tmp"
-ls "$SCRATCH/res/{experiment}_vs_{control}.mutect2.baf.tar.gz" >/dev/null 2>&1 && mv "$SCRATCH/res/{experiment}_vs_{control}.mutect2.baf.tar.gz" {config.out_dir}/variant_calling/mutect2/{experiment}_vs_{control}/ || true
-mv "$SCRATCH/res/{experiment}_vs_{control}.mutect2.vcf.gz" "$SCRATCH/res/{experiment}_vs_{control}.mutect2.vcf.gz.tbi" "$SCRATCH/res/{experiment}_vs_{control}.mutect2.stats" {config.out_dir}/variant_calling/mutect2/{experiment}_vs_{control}/
+gatk --java-options "-Xmx{effective_memory_mb}m -XX:-UsePerfData" Mutect2 -R "$REF" -I {input[0]} -I {input[1]} -normal {control} -O "$SCRATCH/res/{experiment}_vs_{control}.mutect2.vcf.gz" --f1r2-tar-gz "$SCRATCH/res/{experiment}_vs_{control}.mutect2.f1r2.tar.gz" --stats "$SCRATCH/res/{experiment}_vs_{control}.mutect2.stats" --tmp-dir "$SCRATCH/tmp"
+for f in "$SCRATCH/res/{experiment}_vs_{control}.mutect2.vcf.gz" "$SCRATCH/res/{experiment}_vs_{control}.mutect2.vcf.gz.tbi" "$SCRATCH/res/{experiment}_vs_{control}.mutect2.f1r2.tar.gz" "$SCRATCH/res/{experiment}_vs_{control}.mutect2.stats"; do
+  [ -s "$f" ] || die "Mutect2 did not produce required output: $f"
+done
+mv "$SCRATCH/res/{experiment}_vs_{control}.mutect2.vcf.gz" "$SCRATCH/res/{experiment}_vs_{control}.mutect2.vcf.gz.tbi" "$SCRATCH/res/{experiment}_vs_{control}.mutect2.f1r2.tar.gz" "$SCRATCH/res/{experiment}_vs_{control}.mutect2.stats" "$TARGET/"
 """
 
 [rules.resources]
@@ -2314,19 +2320,23 @@ input = [
 output = [
   "{config.out_dir}/variant_calling/mutect2/{experiment}_vs_{control}/{experiment}_vs_{control}.mutect2.vcf.gz",
   "{config.out_dir}/variant_calling/mutect2/{experiment}_vs_{control}/{experiment}_vs_{control}.mutect2.vcf.gz.tbi",
-  "{config.out_dir}/variant_calling/mutect2/{experiment}_vs_{control}/{experiment}_vs_{control}.mutect2.baf.tsv",
+  "{config.out_dir}/variant_calling/mutect2/{experiment}_vs_{control}/{experiment}_vs_{control}.mutect2.f1r2.tar.gz",
   "{config.out_dir}/variant_calling/mutect2/{experiment}_vs_{control}/{experiment}_vs_{control}.mutect2.stats",
 ]
 description = "Somatic SNV/indel calling with forced alleles, tumor-normal pair (nf-core GATK4_MUTECT2 + --alleles from config.force_call_alleles, upstream #2365)"
 when = "config.call_mutect2 && wildcard.control != '' && config.force_call_alleles != ''"
 log = "logs/gatk_mutect2_{experiment}_vs_{control}.log"
 shell = """
+set -euo pipefail
 SCRATCH=$(mktemp -d "${TMPDIR:-/tmp}/sarek.gatk_mutect2_paired_alleles.{experiment}_vs_{control}.XXXXXX") || exit 1
 trap 'rm -rf "$SCRATCH"' EXIT
 export TMPDIR="$SCRATCH/tmp"
 mkdir -p "$SCRATCH/tmp" "$SCRATCH/ref" "$SCRATCH/res" || exit 1
 die() { echo "ERROR: $*" >&2; exit 1; }
 abspath() { if [ -z "$1" ]; then echo "ERROR: empty path passed to abspath" >&2; return 1; fi; case "$1" in /*) printf '%s' "$1" ;; *) printf '%s/%s' "$PWD" "$1" ;; esac; }
+TARGET={config.out_dir}/variant_calling/mutect2/{experiment}_vs_{control}
+mkdir -p "$TARGET"
+rm -f "$TARGET/{experiment}_vs_{control}.mutect2.vcf.gz" "$TARGET/{experiment}_vs_{control}.mutect2.vcf.gz.tbi" "$TARGET/{experiment}_vs_{control}.mutect2.f1r2.tar.gz" "$TARGET/{experiment}_vs_{control}.mutect2.stats"
 [ -f "{config.fasta}" ] || die "reference FASTA not found: {config.fasta} (set [config] fasta or pass --arg fasta=...)"
 ln -sf "$(abspath "{config.fasta}")" "$SCRATCH/ref/reference.fasta"
 REF="$SCRATCH/ref/reference.fasta"
@@ -2335,12 +2345,13 @@ ln -sf "$(abspath "{config.fasta_fai}")" "$SCRATCH/ref/reference.fasta.fai"
 REF_FAI="$SCRATCH/ref/reference.fasta.fai"
 [ -f "{config.dict}" ] || die "reference sequence dictionary not found: {config.dict} (set [config] dict or pass --arg dict=...)"
 ln -sf "$(abspath "{config.dict}")" "$SCRATCH/ref/reference.dict"
-mkdir -p {config.out_dir}/variant_calling/mutect2/{experiment}_vs_{control}
 cp -L {input[2]} "$SCRATCH/alleles.vcf.gz"
 tabix -p vcf -f "$SCRATCH/alleles.vcf.gz"
-gatk --java-options "-Xmx{effective_memory_mb}m -XX:-UsePerfData" Mutect2 -R "$REF" -I {input[0]} -I {input[1]} -normal {control} -O "$SCRATCH/res/{experiment}_vs_{control}.mutect2.vcf.gz" --f1r2-tar-gz "$SCRATCH/res/{experiment}_vs_{control}.mutect2.baf.tar.gz" --stats "$SCRATCH/res/{experiment}_vs_{control}.mutect2.stats" --alleles "$SCRATCH/alleles.vcf.gz" --tmp-dir "$SCRATCH/tmp"
-ls "$SCRATCH/res/{experiment}_vs_{control}.mutect2.baf.tar.gz" >/dev/null 2>&1 && mv "$SCRATCH/res/{experiment}_vs_{control}.mutect2.baf.tar.gz" {config.out_dir}/variant_calling/mutect2/{experiment}_vs_{control}/ || true
-mv "$SCRATCH/res/{experiment}_vs_{control}.mutect2.vcf.gz" "$SCRATCH/res/{experiment}_vs_{control}.mutect2.vcf.gz.tbi" "$SCRATCH/res/{experiment}_vs_{control}.mutect2.stats" {config.out_dir}/variant_calling/mutect2/{experiment}_vs_{control}/
+gatk --java-options "-Xmx{effective_memory_mb}m -XX:-UsePerfData" Mutect2 -R "$REF" -I {input[0]} -I {input[1]} -normal {control} -O "$SCRATCH/res/{experiment}_vs_{control}.mutect2.vcf.gz" --f1r2-tar-gz "$SCRATCH/res/{experiment}_vs_{control}.mutect2.f1r2.tar.gz" --stats "$SCRATCH/res/{experiment}_vs_{control}.mutect2.stats" --alleles "$SCRATCH/alleles.vcf.gz" --tmp-dir "$SCRATCH/tmp"
+for f in "$SCRATCH/res/{experiment}_vs_{control}.mutect2.vcf.gz" "$SCRATCH/res/{experiment}_vs_{control}.mutect2.vcf.gz.tbi" "$SCRATCH/res/{experiment}_vs_{control}.mutect2.f1r2.tar.gz" "$SCRATCH/res/{experiment}_vs_{control}.mutect2.stats"; do
+  [ -s "$f" ] || die "Mutect2 did not produce required output: $f"
+done
+mv "$SCRATCH/res/{experiment}_vs_{control}.mutect2.vcf.gz" "$SCRATCH/res/{experiment}_vs_{control}.mutect2.vcf.gz.tbi" "$SCRATCH/res/{experiment}_vs_{control}.mutect2.f1r2.tar.gz" "$SCRATCH/res/{experiment}_vs_{control}.mutect2.stats" "$TARGET/"
 """
 
 [rules.resources]
@@ -2641,12 +2652,16 @@ description = "MuSE call on the tumor-normal pair (nf-core MUSE_CALL; ext.args =
 when = "config.call_muse && wildcard.control != ''"
 log = "logs/muse_call_{experiment}_vs_{control}.log"
 shell = """
+set -euo pipefail
 SCRATCH=$(mktemp -d "${TMPDIR:-/tmp}/sarek.muse_call.{experiment}_vs_{control}.XXXXXX") || exit 1
 trap 'rm -rf "$SCRATCH"' EXIT
 export TMPDIR="$SCRATCH/tmp"
 mkdir -p "$SCRATCH/tmp" "$SCRATCH/ref" "$SCRATCH/res" || exit 1
 die() { echo "ERROR: $*" >&2; exit 1; }
 abspath() { if [ -z "$1" ]; then echo "ERROR: empty path passed to abspath" >&2; return 1; fi; case "$1" in /*) printf '%s' "$1" ;; *) printf '%s/%s' "$PWD" "$1" ;; esac; }
+TARGET={config.out_dir}/variant_calling/muse/{experiment}_vs_{control}
+mkdir -p "$TARGET"
+rm -f "$TARGET/{experiment}_vs_{control}.MuSE.txt" "$TARGET/{experiment}_vs_{control}.MuSE.txt.done"
 [ -f "{config.fasta}" ] || die "reference FASTA not found: {config.fasta} (set [config] fasta or pass --arg fasta=...)"
 ln -sf "$(abspath "{config.fasta}")" "$SCRATCH/ref/reference.fasta"
 REF="$SCRATCH/ref/reference.fasta"
@@ -2655,10 +2670,11 @@ ln -sf "$(abspath "{config.fasta_fai}")" "$SCRATCH/ref/reference.fasta.fai"
 REF_FAI="$SCRATCH/ref/reference.fasta.fai"
 [ -f "{config.dict}" ] || die "reference sequence dictionary not found: {config.dict} (set [config] dict or pass --arg dict=...)"
 ln -sf "$(abspath "{config.dict}")" "$SCRATCH/ref/reference.dict"
-mkdir -p {config.out_dir}/variant_calling/muse/{experiment}_vs_{control}
-MuSE call "$( [ "{config.wes}" = "true" ] && echo -E || echo -G )" -f "$REF" -O "$SCRATCH/res/{experiment}_vs_{control}" -n {effective_threads} {input[0]} {input[1]}
-mv "$SCRATCH/res/{experiment}_vs_{control}.MuSE.txt" {config.out_dir}/variant_calling/muse/{experiment}_vs_{control}/
-touch {config.out_dir}/variant_calling/muse/{experiment}_vs_{control}/{experiment}_vs_{control}.MuSE.txt.done
+if [ "{config.wes}" = "true" ]; then MUSE_MODE="-E"; else MUSE_MODE="-G"; fi
+MuSE call "$MUSE_MODE" -f "$REF" -O "$SCRATCH/res/{experiment}_vs_{control}" -n {effective_threads} {input[0]} {input[1]}
+[ -s "$SCRATCH/res/{experiment}_vs_{control}.MuSE.txt" ] || die "MuSE call did not produce required output: $SCRATCH/res/{experiment}_vs_{control}.MuSE.txt"
+touch "$SCRATCH/res/{experiment}_vs_{control}.MuSE.txt.done"
+mv "$SCRATCH/res/{experiment}_vs_{control}.MuSE.txt" "$SCRATCH/res/{experiment}_vs_{control}.MuSE.txt.done" "$TARGET/"
 """
 
 [rules.resources]
@@ -2683,23 +2699,30 @@ description = "MuSE sump with dbsnp annotation (nf-core MUSE_SUMP; -ot timestamp
 when = "config.call_muse && wildcard.control != ''"
 log = "logs/muse_sump_{experiment}_vs_{control}.log"
 shell = """
+set -euo pipefail
 SCRATCH=$(mktemp -d "${TMPDIR:-/tmp}/sarek.muse_sump.{experiment}_vs_{control}.XXXXXX") || exit 1
 trap 'rm -rf "$SCRATCH"' EXIT
 export TMPDIR="$SCRATCH/tmp"
 mkdir -p "$SCRATCH/tmp" "$SCRATCH/ref" "$SCRATCH/res" || exit 1
 die() { echo "ERROR: $*" >&2; exit 1; }
 abspath() { if [ -z "$1" ]; then echo "ERROR: empty path passed to abspath" >&2; return 1; fi; case "$1" in /*) printf '%s' "$1" ;; *) printf '%s/%s' "$PWD" "$1" ;; esac; }
+TARGET={config.out_dir}/variant_calling/muse/{experiment}_vs_{control}
+mkdir -p "$TARGET"
+rm -f "$TARGET/{experiment}_vs_{control}.muse.vcf.gz" "$TARGET/{experiment}_vs_{control}.muse.vcf.gz.tbi"
 [ -f "{config.dbsnp}" ] || die "dbsnp VCF not found: {config.dbsnp} (set [config] dbsnp or pass --arg dbsnp=...)"
 [ -f "{config.dbsnp_tbi}" ] || die "dbsnp index not found: {config.dbsnp_tbi} (set [config] dbsnp_tbi or pass --arg dbsnp_tbi=...)"
 cp -L "$(abspath "{config.dbsnp}")" "$(abspath "{config.dbsnp_tbi}")" "$SCRATCH/res/"
 DBSNP="$SCRATCH/res/$(basename "{config.dbsnp}")"
 DBSNP_TBI="$SCRATCH/res/$(basename "{config.dbsnp_tbi}")"
-mkdir -p {config.out_dir}/variant_calling/muse/{experiment}_vs_{control}
-[ "$DBSNP_TBI" -ot "$DBSNP" ] && touch "$DBSNP_TBI"
-MuSE sump "$( [ "{config.wes}" = "true" ] && echo -E || echo -G )" -I {input[0]} -n {effective_threads} -D $DBSNP -O "$SCRATCH/res/{experiment}_vs_{control}.muse.vcf"
+if [ "$DBSNP_TBI" -ot "$DBSNP" ]; then touch "$DBSNP_TBI"; fi
+if [ "{config.wes}" = "true" ]; then MUSE_MODE="-E"; else MUSE_MODE="-G"; fi
+MuSE sump "$MUSE_MODE" -I {input[0]} -n {effective_threads} -D "$DBSNP" -O "$SCRATCH/res/{experiment}_vs_{control}.muse.vcf"
+[ -s "$SCRATCH/res/{experiment}_vs_{control}.muse.vcf" ] || die "MuSE sump did not produce required output: $SCRATCH/res/{experiment}_vs_{control}.muse.vcf"
 bgzip --threads {effective_threads} "$SCRATCH/res/{experiment}_vs_{control}.muse.vcf"
+[ -s "$SCRATCH/res/{experiment}_vs_{control}.muse.vcf.gz" ] || die "bgzip did not produce required output: $SCRATCH/res/{experiment}_vs_{control}.muse.vcf.gz"
 tabix -p vcf "$SCRATCH/res/{experiment}_vs_{control}.muse.vcf.gz"
-mv "$SCRATCH/res/{experiment}_vs_{control}.muse.vcf.gz" "$SCRATCH/res/{experiment}_vs_{control}.muse.vcf.gz.tbi" {config.out_dir}/variant_calling/muse/{experiment}_vs_{control}/
+[ -s "$SCRATCH/res/{experiment}_vs_{control}.muse.vcf.gz.tbi" ] || die "tabix did not produce required output: $SCRATCH/res/{experiment}_vs_{control}.muse.vcf.gz.tbi"
+mv "$SCRATCH/res/{experiment}_vs_{control}.muse.vcf.gz" "$SCRATCH/res/{experiment}_vs_{control}.muse.vcf.gz.tbi" "$TARGET/"
 """
 
 [rules.resources]
@@ -2900,9 +2923,18 @@ description = "Stage a user-supplied MSIsensor-pro scan list into the run layout
 when = "config.call_msisensorpro && config.msisensorpro_scan_ready"
 log = "logs/msis_scan_stage.log"
 shell = """
-mkdir -p {config.out_dir}/reference/msisensorpro
-cp -L {input[0]} {config.out_dir}/reference/msisensorpro/{config.genome}.msisensor_scan.list
-touch {config.out_dir}/reference/msisensorpro/{config.genome}.msisensor_scan.list.done
+set -euo pipefail
+SCRATCH=$(mktemp -d "${TMPDIR:-/tmp}/sarek.msis_scan_stage.cohort.XXXXXX") || exit 1
+trap 'rm -rf "$SCRATCH"' EXIT
+die() { echo "ERROR: $*" >&2; exit 1; }
+TARGET={config.out_dir}/reference/msisensorpro
+mkdir -p "$TARGET"
+rm -f "$TARGET/{config.genome}.msisensor_scan.list" "$TARGET/{config.genome}.msisensor_scan.list.done"
+[ -s "{input[0]}" ] || die "configured msisensorpro_scan is missing or empty: {input[0]}"
+cp -L "{input[0]}" "$SCRATCH/{config.genome}.msisensor_scan.list"
+[ -s "$SCRATCH/{config.genome}.msisensor_scan.list" ] || die "failed to stage msisensorpro_scan list: {input[0]}"
+touch "$SCRATCH/{config.genome}.msisensor_scan.list.done"
+mv "$SCRATCH/{config.genome}.msisensor_scan.list" "$SCRATCH/{config.genome}.msisensor_scan.list.done" "$TARGET/"
 """
 
 [rules.resources]
@@ -2934,12 +2966,16 @@ description = "Build the MSIsensor-pro msi-scan list from the reference (nf-core
 when = "config.call_msisensorpro && !config.msisensorpro_scan_ready"
 log = "logs/msisensorpro_scan.log"
 shell = """
+set -euo pipefail
 SCRATCH=$(mktemp -d "${TMPDIR:-/tmp}/sarek.msisensorpro_scan.cohort.XXXXXX") || exit 1
 trap 'rm -rf "$SCRATCH"' EXIT
 export TMPDIR="$SCRATCH/tmp"
 mkdir -p "$SCRATCH/tmp" "$SCRATCH/ref" "$SCRATCH/res" || exit 1
 die() { echo "ERROR: $*" >&2; exit 1; }
 abspath() { if [ -z "$1" ]; then echo "ERROR: empty path passed to abspath" >&2; return 1; fi; case "$1" in /*) printf '%s' "$1" ;; *) printf '%s/%s' "$PWD" "$1" ;; esac; }
+TARGET={config.out_dir}/reference/msisensorpro
+mkdir -p "$TARGET"
+rm -f "$TARGET/{config.genome}.msisensor_scan.list" "$TARGET/{config.genome}.msisensor_scan.list.done"
 [ -f "{config.fasta}" ] || die "reference FASTA not found: {config.fasta} (set [config] fasta or pass --arg fasta=...)"
 ln -sf "$(abspath "{config.fasta}")" "$SCRATCH/ref/reference.fasta"
 REF="$SCRATCH/ref/reference.fasta"
@@ -2948,10 +2984,10 @@ ln -sf "$(abspath "{config.fasta_fai}")" "$SCRATCH/ref/reference.fasta.fai"
 REF_FAI="$SCRATCH/ref/reference.fasta.fai"
 [ -f "{config.dict}" ] || die "reference sequence dictionary not found: {config.dict} (set [config] dict or pass --arg dict=...)"
 ln -sf "$(abspath "{config.dict}")" "$SCRATCH/ref/reference.dict"
-mkdir -p {config.out_dir}/reference/msisensorpro
 msisensor-pro scan -d "$REF" -o "$SCRATCH/res/{config.genome}.msisensor_scan.list"
-mv "$SCRATCH/res/{config.genome}.msisensor_scan.list" {config.out_dir}/reference/msisensorpro/
-touch {config.out_dir}/reference/msisensorpro/{config.genome}.msisensor_scan.list.done
+[ -s "$SCRATCH/res/{config.genome}.msisensor_scan.list" ] || die "msisensor-pro scan did not produce required output: $SCRATCH/res/{config.genome}.msisensor_scan.list"
+touch "$SCRATCH/res/{config.genome}.msisensor_scan.list.done"
+mv "$SCRATCH/res/{config.genome}.msisensor_scan.list" "$SCRATCH/res/{config.genome}.msisensor_scan.list.done" "$TARGET/"
 """
 
 [rules.resources]
@@ -2978,12 +3014,16 @@ description = "MSIsensor-pro msi scoring on the tumor-normal pair (nf-core MSISE
 when = "config.call_msisensorpro && wildcard.control != ''"
 log = "logs/msisensorpro_msi_{experiment}_vs_{control}.log"
 shell = """
+set -euo pipefail
 SCRATCH=$(mktemp -d "${TMPDIR:-/tmp}/sarek.msisensorpro_msi.{experiment}_vs_{control}.XXXXXX") || exit 1
 trap 'rm -rf "$SCRATCH"' EXIT
 export TMPDIR="$SCRATCH/tmp"
 mkdir -p "$SCRATCH/tmp" "$SCRATCH/ref" "$SCRATCH/res" || exit 1
 die() { echo "ERROR: $*" >&2; exit 1; }
 abspath() { if [ -z "$1" ]; then echo "ERROR: empty path passed to abspath" >&2; return 1; fi; case "$1" in /*) printf '%s' "$1" ;; *) printf '%s/%s' "$PWD" "$1" ;; esac; }
+TARGET={config.out_dir}/variant_calling/msisensorpro/{experiment}_vs_{control}
+mkdir -p "$TARGET"
+rm -f "$TARGET/{experiment}_vs_{control}" "$TARGET/{experiment}_vs_{control}_dis" "$TARGET/{experiment}_vs_{control}_all" "$TARGET/{experiment}_vs_{control}_unstable"
 [ -f "{config.fasta}" ] || die "reference FASTA not found: {config.fasta} (set [config] fasta or pass --arg fasta=...)"
 ln -sf "$(abspath "{config.fasta}")" "$SCRATCH/ref/reference.fasta"
 REF="$SCRATCH/ref/reference.fasta"
@@ -2992,11 +3032,13 @@ ln -sf "$(abspath "{config.fasta_fai}")" "$SCRATCH/ref/reference.fasta.fai"
 REF_FAI="$SCRATCH/ref/reference.fasta.fai"
 [ -f "{config.dict}" ] || die "reference sequence dictionary not found: {config.dict} (set [config] dict or pass --arg dict=...)"
 ln -sf "$(abspath "{config.dict}")" "$SCRATCH/ref/reference.dict"
-mkdir -p {config.out_dir}/variant_calling/msisensorpro/{experiment}_vs_{control}
 cp -L {input[2]} "$SCRATCH/msi_scan.list"
+[ -s "$SCRATCH/msi_scan.list" ] || die "msi-scan list is empty: {input[2]}"
 msisensor-pro msi -d "$SCRATCH/msi_scan.list" -n {input[1]} -t {input[0]} -g "$REF" -o "$SCRATCH/res/{experiment}_vs_{control}" -b {effective_threads}
-mv "$SCRATCH/res/{experiment}_vs_{control}" "$SCRATCH/res/{experiment}_vs_{control}_dis" "$SCRATCH/res/{experiment}_vs_{control}_all" "$SCRATCH/res/{experiment}_vs_{control}_unstable" {config.out_dir}/variant_calling/msisensorpro/{experiment}_vs_{control}/
-touch {config.out_dir}/variant_calling/msisensorpro/{experiment}_vs_{control}/{experiment}_vs_{control}_unstable.done
+for f in "$SCRATCH/res/{experiment}_vs_{control}" "$SCRATCH/res/{experiment}_vs_{control}_dis" "$SCRATCH/res/{experiment}_vs_{control}_all" "$SCRATCH/res/{experiment}_vs_{control}_unstable"; do
+  [ -s "$f" ] || die "msisensor-pro msi did not produce required output: $f"
+done
+mv "$SCRATCH/res/{experiment}_vs_{control}" "$SCRATCH/res/{experiment}_vs_{control}_dis" "$SCRATCH/res/{experiment}_vs_{control}_all" "$SCRATCH/res/{experiment}_vs_{control}_unstable" "$TARGET/"
 """
 
 [rules.resources]
@@ -3161,34 +3203,37 @@ description = "ASCAT somatic CNV on the tumor-normal pair (nf-core ASCAT: prepar
 when = "config.call_ascat && wildcard.control != ''"
 log = "logs/ascat_somatic_{experiment}_vs_{control}.log"
 shell = """
+set -euo pipefail
 SCRATCH=$(mktemp -d "${TMPDIR:-/tmp}/sarek.ascat_somatic.{experiment}_vs_{control}.XXXXXX") || exit 1
 trap 'rm -rf "$SCRATCH"' EXIT
 export TMPDIR="$SCRATCH/tmp"
 mkdir -p "$SCRATCH/tmp" "$SCRATCH/res" || exit 1
-if [ ! -f "{config.fasta}" ]; then
-  echo "ERROR: reference FASTA not found: {config.fasta} (set [config] fasta or pass --arg fasta=...)" >&2
-  exit 1
-fi
-if [ ! -e "{config.ascat_alleles}" ]; then
-  echo "ERROR: ASCAT allele input not found: {config.ascat_alleles} (set [config] ascat_alleles or pass --arg ascat_alleles=...)" >&2
-  exit 1
-fi
-if [ ! -e "{config.ascat_loci}" ]; then
-  echo "ERROR: ASCAT loci input not found: {config.ascat_loci} (set [config] ascat_loci or pass --arg ascat_loci=...)" >&2
-  exit 1
-fi
+die() { echo "ERROR: $*" >&2; exit 1; }
 REPO="$PWD"
 OUT="{config.out_dir}"; case "$OUT" in /*) ;; *) OUT="$REPO/$OUT" ;; esac
 TARGET="$OUT/variant_calling/ascat/{experiment}_vs_{control}"
 mkdir -p "$TARGET" || exit 1
+rm -f "$TARGET/{experiment}_vs_{control}.segments.txt" "$TARGET/{experiment}_vs_{control}.cnvs.txt" "$TARGET/{experiment}_vs_{control}.purityploidy.txt" "$TARGET/{experiment}_vs_{control}.metrics.txt"
+[ -f "{config.fasta}" ] || die "reference FASTA not found: {config.fasta} (set [config] fasta or pass --arg fasta=...)"
+[ -e "{config.ascat_alleles}" ] || die "ASCAT allele input not found: {config.ascat_alleles} (set [config] ascat_alleles or pass --arg ascat_alleles=...)"
+[ -e "{config.ascat_loci}" ] || die "ASCAT loci input not found: {config.ascat_loci} (set [config] ascat_loci or pass --arg ascat_loci=...)"
 IN0="{input[0]}"; case "$IN0" in /*) ;; *) IN0="$REPO/$IN0" ;; esac
 IN1="{input[1]}"; case "$IN1" in /*) ;; *) IN1="$REPO/$IN1" ;; esac
 ALLELES="{config.ascat_alleles}"; case "$ALLELES" in /*) ;; *) ALLELES="$REPO/$ALLELES" ;; esac
 LOCI="{config.ascat_loci}"; case "$LOCI" in /*) ;; *) LOCI="$REPO/$LOCI" ;; esac
 FASTA="{config.fasta}"; case "$FASTA" in /*) ;; *) FASTA="$REPO/$FASTA" ;; esac
 RUNNER="$REPO/assets/ascat_run.R"
+SEX="{config.sex}"; [ -n "$SEX" ] || SEX="NULL"
+if [ "$SEX" = "XX" ]; then CHROM_NAMES="c(1:22, 'X')"; else CHROM_NAMES="c(1:22, 'X', 'Y')"; fi
+PURITY="{config.ascat_purity}"; [ -n "$PURITY" ] || PURITY="NULL"
+PLOIDY="{config.ascat_ploidy}"; [ -n "$PLOIDY" ] || PLOIDY="NULL"
+PENALTY="{config.ascat_penalty}"; [ -n "$PENALTY" ] || PENALTY="NULL"
+GENOME="{config.ascat_genome}"; [ -n "$GENOME" ] || GENOME="NULL"
 cd "$SCRATCH/res" || exit 1
-Rscript "$RUNNER" "{experiment}_vs_{control}" "$IN0" "$IN1" "$ALLELES" "$LOCI" "$FASTA" {config.sex} "c(1:22, 'X')" $([ -n "{config.ascat_purity}" ] && echo -E {config.ascat_purity} || echo -E NULL) $([ -n "{config.ascat_ploidy}" ] && echo -E {config.ascat_ploidy} || echo -E NULL) {effective_threads} $([ -n "{config.ascat_penalty}" ] && echo {config.ascat_penalty} || echo NULL)
+Rscript "$RUNNER" "{experiment}_vs_{control}" "$IN0" "$IN1" "$ALLELES" "$LOCI" "$FASTA" "$SEX" "$CHROM_NAMES" "$PURITY" "$PLOIDY" {effective_threads} "$PENALTY" "$GENOME"
+for f in "$SCRATCH/res/{experiment}_vs_{control}.segments.txt" "$SCRATCH/res/{experiment}_vs_{control}.cnvs.txt" "$SCRATCH/res/{experiment}_vs_{control}.purityploidy.txt" "$SCRATCH/res/{experiment}_vs_{control}.metrics.txt"; do
+  [ -s "$f" ] || die "ASCAT did not produce required output: $f"
+done
 mv "$SCRATCH/res/{experiment}_vs_{control}.segments.txt" "$SCRATCH/res/{experiment}_vs_{control}.cnvs.txt" "$SCRATCH/res/{experiment}_vs_{control}.purityploidy.txt" "$SCRATCH/res/{experiment}_vs_{control}.metrics.txt" "$TARGET/"
 """
 
@@ -3221,12 +3266,16 @@ description = "samtools mpileup on the tumor-normal pair for Control-FREEC (nf-c
 when = "config.call_controlfreec && wildcard.control != ''"
 log = "logs/controlfreec_mpileup_{experiment}_vs_{control}.log"
 shell = """
+set -euo pipefail
 SCRATCH=$(mktemp -d "${TMPDIR:-/tmp}/sarek.controlfreec_mpileup.{experiment}_vs_{control}.XXXXXX") || exit 1
 trap 'rm -rf "$SCRATCH"' EXIT
 export TMPDIR="$SCRATCH/tmp"
 mkdir -p "$SCRATCH/tmp" "$SCRATCH/ref" "$SCRATCH/res" || exit 1
 die() { echo "ERROR: $*" >&2; exit 1; }
 abspath() { if [ -z "$1" ]; then echo "ERROR: empty path passed to abspath" >&2; return 1; fi; case "$1" in /*) printf '%s' "$1" ;; *) printf '%s/%s' "$PWD" "$1" ;; esac; }
+TARGET={config.out_dir}/work/controlfreec/{experiment}_vs_{control}
+mkdir -p "$TARGET"
+rm -f "$TARGET/normal.mpileup.gz" "$TARGET/tumor.mpileup.gz"
 [ -f "{config.fasta}" ] || die "reference FASTA not found: {config.fasta} (set [config] fasta or pass --arg fasta=...)"
 ln -sf "$(abspath "{config.fasta}")" "$SCRATCH/ref/reference.fasta"
 REF="$SCRATCH/ref/reference.fasta"
@@ -3235,12 +3284,15 @@ ln -sf "$(abspath "{config.fasta_fai}")" "$SCRATCH/ref/reference.fasta.fai"
 REF_FAI="$SCRATCH/ref/reference.fasta.fai"
 [ -f "{config.dict}" ] || die "reference sequence dictionary not found: {config.dict} (set [config] dict or pass --arg dict=...)"
 ln -sf "$(abspath "{config.dict}")" "$SCRATCH/ref/reference.dict"
-mkdir -p {config.out_dir}/work/controlfreec/{experiment}_vs_{control}
 samtools mpileup --fasta-ref "$REF" --output "$SCRATCH/normal.mpileup" {input[1]}
+[ -s "$SCRATCH/normal.mpileup" ] || die "samtools mpileup did not produce normal mpileup"
 bgzip -f "$SCRATCH/normal.mpileup"
+[ -s "$SCRATCH/normal.mpileup.gz" ] || die "bgzip did not produce normal.mpileup.gz"
 samtools mpileup --fasta-ref "$REF" --output "$SCRATCH/tumor.mpileup" {input[0]}
+[ -s "$SCRATCH/tumor.mpileup" ] || die "samtools mpileup did not produce tumor mpileup"
 bgzip -f "$SCRATCH/tumor.mpileup"
-mv "$SCRATCH/normal.mpileup.gz" "$SCRATCH/tumor.mpileup.gz" {config.out_dir}/work/controlfreec/{experiment}_vs_{control}/
+[ -s "$SCRATCH/tumor.mpileup.gz" ] || die "bgzip did not produce tumor.mpileup.gz"
+mv "$SCRATCH/normal.mpileup.gz" "$SCRATCH/tumor.mpileup.gz" "$TARGET/"
 """
 
 [rules.resources]
@@ -3266,10 +3318,12 @@ description = "Control-FREEC copy-number calling on the pair mpileups (nf-core F
 when = "config.call_controlfreec && wildcard.control != ''"
 log = "logs/controlfreec_freec_{experiment}_vs_{control}.log"
 shell = """
+set -euo pipefail
 SCRATCH=$(mktemp -d "${TMPDIR:-/tmp}/sarek.controlfreec_freec.{experiment}_vs_{control}.XXXXXX") || exit 1
 trap 'rm -rf "$SCRATCH"' EXIT
 export TMPDIR="$SCRATCH/tmp"
 mkdir -p "$SCRATCH/tmp" || exit 1
+die() { echo "ERROR: $*" >&2; exit 1; }
 REPO="$PWD"
 OUT="{config.out_dir}"; case "$OUT" in /*) ;; *) OUT="$REPO/$OUT" ;; esac
 TARGET="$OUT/variant_calling/controlfreec/{experiment}_vs_{control}"
@@ -3277,6 +3331,7 @@ IN0="{input[0]}"; case "$IN0" in /*) ;; *) IN0="$REPO/$IN0" ;; esac
 IN1="{input[1]}"; case "$IN1" in /*) ;; *) IN1="$REPO/$IN1" ;; esac
 cd "$SCRATCH" || exit 1
 mkdir -p "$TARGET" output || exit 1
+rm -f "$TARGET/{experiment}_vs_{control}.info.txt" "$TARGET/{experiment}_vs_{control}.ratio.txt" "$TARGET/{experiment}_vs_{control}.BAF.txt" "$TARGET/{experiment}_vs_{control}.CNVs"
 touch config.txt
 echo "[general]" >> config.txt
 echo "bedgraphoutput = TRUE" >> config.txt
@@ -3314,6 +3369,9 @@ find . -name "*BAF.txt" -print > "$SCRATCH/find.txt"
 while IFS= read -r f; do mv "$f" {experiment}_vs_{control}.BAF.txt; done < "$SCRATCH/find.txt"
 find . -name "*CNVs" -print > "$SCRATCH/find.txt"
 while IFS= read -r f; do mv "$f" {experiment}_vs_{control}.CNVs; done < "$SCRATCH/find.txt"
+for f in "$SCRATCH/{experiment}_vs_{control}.info.txt" "$SCRATCH/{experiment}_vs_{control}.ratio.txt" "$SCRATCH/{experiment}_vs_{control}.BAF.txt" "$SCRATCH/{experiment}_vs_{control}.CNVs"; do
+  [ -s "$f" ] || die "Control-FREEC did not produce required output: $f"
+done
 mv "$SCRATCH/{experiment}_vs_{control}.info.txt" "$SCRATCH/{experiment}_vs_{control}.ratio.txt" "$SCRATCH/{experiment}_vs_{control}.BAF.txt" "$SCRATCH/{experiment}_vs_{control}.CNVs" "$TARGET/"
 """
 
@@ -3340,6 +3398,7 @@ description = "Control-FREEC p-value assessment of CNVs (nf-core CONTROLFREEC_AS
 when = "config.call_controlfreec && wildcard.control != ''"
 log = "logs/controlfreec_assesssignificance_{experiment}_vs_{control}.log"
 shell = """
+set -euo pipefail
 SCRATCH=$(mktemp -d "${TMPDIR:-/tmp}/sarek.controlfreec_assesssignificance.{experiment}_vs_{control}.XXXXXX") || exit 1
 trap 'rm -rf "$SCRATCH"' EXIT
 export TMPDIR="$SCRATCH/tmp"
@@ -3348,12 +3407,13 @@ REPO="$PWD"
 OUT="{config.out_dir}"; case "$OUT" in /*) ;; *) OUT="$REPO/$OUT" ;; esac
 TARGET="$OUT/variant_calling/controlfreec/{experiment}_vs_{control}"
 mkdir -p "$TARGET" || exit 1
+rm -f "$TARGET/{experiment}_vs_{control}.p.value.txt"
 IN0="{input[0]}"; case "$IN0" in /*) ;; *) IN0="$REPO/$IN0" ;; esac
 IN1="{input[1]}"; case "$IN1" in /*) ;; *) IN1="$REPO/$IN1" ;; esac
 cd "$SCRATCH" || exit 1
 PV_SRC="$IN0.p.value.txt"
 rm -f "$PV_SRC"
-cat $(which assess_significance.R) | R --slave --args "$IN0" "$IN1"
+cat "$(which assess_significance.R)" | R --slave --args "$IN0" "$IN1"
 if [ ! -s "$PV_SRC" ]; then
   echo "ERROR: assess_significance.R did not write $PV_SRC" >&2
   exit 1
@@ -3383,7 +3443,20 @@ description = "Control-FREEC ratio to BED copy-number segments (nf-core CONTROLF
 when = "config.call_controlfreec && wildcard.control != ''"
 log = "logs/controlfreec2bed_{experiment}_vs_{control}.log"
 shell = """
-freec2bed.pl -f {input[0]} {config.cf_ploidy} > {config.out_dir}/variant_calling/controlfreec/{experiment}_vs_{control}/{experiment}_vs_{control}.bed
+set -euo pipefail
+SCRATCH=$(mktemp -d "${TMPDIR:-/tmp}/sarek.controlfreec2bed.{experiment}_vs_{control}.XXXXXX") || exit 1
+trap 'rm -rf "$SCRATCH"' EXIT
+export TMPDIR="$SCRATCH/tmp"
+mkdir -p "$SCRATCH/tmp" "$SCRATCH/res" || exit 1
+die() { echo "ERROR: $*" >&2; exit 1; }
+REPO="$PWD"
+OUT="{config.out_dir}"; case "$OUT" in /*) ;; *) OUT="$REPO/$OUT" ;; esac
+TARGET="$OUT/variant_calling/controlfreec/{experiment}_vs_{control}"
+mkdir -p "$TARGET" || exit 1
+rm -f "$TARGET/{experiment}_vs_{control}.bed"
+freec2bed.pl -f {input[0]} {config.cf_ploidy} > "$SCRATCH/res/{experiment}_vs_{control}.bed"
+[ -s "$SCRATCH/res/{experiment}_vs_{control}.bed" ] || die "freec2bed.pl did not produce required output: $SCRATCH/res/{experiment}_vs_{control}.bed"
+mv "$SCRATCH/res/{experiment}_vs_{control}.bed" "$TARGET/"
 """
 
 [rules.resources]

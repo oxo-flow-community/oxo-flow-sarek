@@ -158,6 +158,7 @@ extract_rule_shell ascat_somatic | sed \
     -e 's|{config.ascat_purity}||g' \
     -e 's|{config.ascat_ploidy}||g' \
     -e 's|{config.ascat_penalty}|70|g' \
+    -e 's|{config.ascat_genome}|hg38|g' \
     -e 's|{config.out_dir}|results|g' \
     -e 's|{effective_threads}|2|g' \
     -e 's|{experiment}|test|g' \

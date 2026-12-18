@@ -347,10 +347,44 @@ rm -f .fca-test-tmp.oxoflow
 restore_pairs
 echo "  force_call_alleles on (both Mutect2 co-writers schedule); off by default"
 
+echo "==> somatic mutect2 paired branch: dry-run with call_mutect2 + filled pair sheet"
+# Mutect2 paired (no force-call alleles) must schedule both the paired and
+# tumor-only instances plus FilterMutectCalls, and the paired command/declared
+# outputs must carry the upstream .mutect2.f1r2.tar.gz artifact (no phantom
+# .baf.tsv). Default config must remain free of mutect2 instances.
+sed 's/^call_mutect2 = false$/call_mutect2 = true/' main.oxoflow > .mutect2-test-tmp.oxoflow
+printf 'pair_id\texperiment\tcontrol\npair1\ttest\ttest2\ntumoronly\ttest\t\n' > config/somatic_pairs.tsv
+"$OXO" dry-run .mutect2-test-tmp.oxoflow > /tmp/oxo-dryrun-mutect2-$$.txt 2>&1
+for r in gatk_mutect2_paired_pair1 gatk_filtermutectcalls_paired_pair1 \
+         gatk_mutect2_tumor_only_tumoronly gatk_filtermutectcalls_tumor_only_tumoronly; do
+    grep -qE "^  [0-9]+\. ${r}[^ ]*  \[run" /tmp/oxo-dryrun-mutect2-$$.txt \
+        || { echo "mutect2 paired branch: ${r} not scheduled"; exit 1; }
+done
+grep -q 'mutect2\.f1r2\.tar\.gz' /tmp/oxo-dryrun-mutect2-$$.txt \
+    || { echo "mutect2 paired branch: f1r2 output missing from plan"; exit 1; }
+if grep -q 'mutect2\.baf\.tsv' /tmp/oxo-dryrun-mutect2-$$.txt; then
+    echo "mutect2 paired branch: phantom .baf.tsv still in plan"; exit 1
+fi
+if grep -qE "^  [0-9]+\. gatk_mutect2_[a-z_]*[^ ]*  \[run" /tmp/oxo-dryrun-$$.txt; then
+    echo "mutect2 paired branch: rule scheduled with default config"; exit 1
+fi
+rm -f .mutect2-test-tmp.oxoflow
+restore_pairs
+echo "  mutect2 paired + tumor-only + FilterMutectCalls schedule; f1r2 in plan; off by default"
+
 echo "==> VQSR fixture resource checks (config override wiring, fixture VCF/index, strict mv)"
 python3 test/vqsr_check.py
 
 echo "==> staging regression checks (fastqc --outdir, scratch mv sources, mock smoke)"
 bash test/staging_test.sh
+
+echo "==> somatic contract static + mutation checks"
+python3 test/somatic_contract_check.py
+
+echo "==> somatic branch shell tests (stubbed tools: Mutect2, MuSE, MSIsensor-pro)"
+bash test/somatic_branch_test.sh
+
+echo "==> Control-FREEC + ASCAT branch shell tests (stubbed tools + ASCAT R mock)"
+bash test/controlfreec_ascat_branch_test.sh
 
 echo "PASS"
