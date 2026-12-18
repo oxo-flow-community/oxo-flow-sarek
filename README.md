@@ -106,7 +106,29 @@ cd oxo-flow-sarek
   (`[rules.environment] conda = "envs/*.yaml"`; all rule environments are
   conda specs under `envs/`). The upstream module/image pins are retained
   in comments and the fidelity table as provenance; no rule requires a
-  container runtime.
+  container runtime. The opt-in DeepVariant branch uses
+  `envs/deepvariant.yaml` (DeepVariant 1.10.0 prebuilt release binaries and
+  seven savedmodels fetched at environment-build time from Google's public
+  GCS bucket, pinned by GCS generation + md5 via helper bundle
+  `envs/_tools/deepvariant_1_10_0`; Python 3.10.14, TensorFlow 2.16.1,
+  tf-keras 2.16.0, Keras 3.5.0, JAX/jaxlib 0.4.30, etils 1.7.0, intervaltree
+  3.1.0, ml_collections 0.1.1, psutil 5.9.8, pinned pandas/scikit-learn/pysam/
+  Pillow/altair/jsonschema/ipython/protobuf 4.21.9, and bioconda
+  samtools/bcftools 1.15.1, parallel 20260922, unzip 6.0, crcmod 1.7). The
+  launcher extracts each verified zipapp with Python and runs the entry
+  script with the env's `sys.executable` (never its hardcoded
+  `/usr/bin/python3`), so no container runtime or runtime network is needed.
+  **Known host blocker:** the official 1.10.0 native modules (`_message.so`,
+  `examples_from_stream.so`) require GLIBC >= 2.34; the bench host is Rocky
+  Linux 8 / glibc 2.28, so the env builds and its Python stack imports but
+  the four native-bearing entrypoints (`make_examples`, `call_variants`,
+  `postprocess_variants`, `vcf_stats_report`) exit with an explicit
+  GLIBC >= 2.34 message. Run this opt-in branch on a glibc >= 2.34 host, or
+  build DeepVariant 1.10.0 from source against the host glibc. A
+  `# helper-bundle-sha256` line in `envs/deepvariant.yaml` (checked by
+  `test/run.sh`) makes any helper edit invalidate the env key; the installer
+  accepts an optional `OXO_DV_ARTIFACT_CACHE` directory (verified by size +
+  md5) for slow/flaky egress.
 - **Disk** — `results/` grows with per-sample CRAMs, VCFs and reports; the
   GRCh38 reference bundle and VEP cache require substantial disk space of
   their own.
@@ -187,7 +209,7 @@ carry a reason + evidence.
 | BCFTOOLS_MPILEUP (germline) | `bcftools_mpileup_call` | bcftools 1.23.1 | `call_mpileup = true`; args `--output-type v --multiallelic-caller`, filter `count(GT=="RR")==0`; the module's own bcftools_stats file stays unpublished (as upstream) |
 | TIDDIT_SV + TABIX_BGZIP_TIDDIT_SV | `tiddit_sv`, `tabix_tiddit` | tiddit 3.9.5 | `call_tiddit = true`; `--skip_assembly` (upstream passes an empty bwa index channel for germline); `.ploidies.tab` published as upstream |
 | BAM_VARIANT_CALLING_INDEXCOV (SAMTOOLS_REINDEX_BAM + GOLEFT_INDEXCOV) | `samtools_reindex_bam`, `goleft_indexcov` | samtools 1.24, goleft 0.2.4 | WGS only (`!wes && call_indexcov`); per-sample header-only reindex with `-F 3844 -q 30` + `--write-index` over `/dev/null##idx##`; cohort run `--fai --directory indexcov` (no `--extranormalize` — inputs are BAMs, matching upstream's reindex path); bed.gz+tbi published to `variant_calling/indexcov/` |
-| RUNDEEPVARIANT | `deepvariant` | deepvariant 1.10.0 | `call_deepvariant = true`; `--model_type=WGS --sample_name {sample}`; vcf + g.vcf pairs published to `variant_calling/deepvariant/{sample}/` |
+| RUNDEEPVARIANT | `deepvariant` | DeepVariant 1.10.0 (envs/deepvariant.yaml; wrapper-only bioconda package replaced by pinned GCS prebuilt binaries + models via envs/_tools/deepvariant_1_10_0) | `call_deepvariant = true`; `--model_type=WGS --sample_name {sample}`; vcf + g.vcf pairs published to `variant_calling/deepvariant/{sample}/`; prebuilt binaries need GLIBC >= 2.34 (bench host glibc 2.28 fails fast with explicit message) |
 | BAM_NGSCHECKMATE (BCFTOOLS_MPILEUP + NGSCHECKMATE_NCM) | `bcftools_mpileup_ngscheckmate`, `ngscheckmate_ncm` | bcftools 1.23.1, ngscheckmate 1.0.1 | `tools_ngscheckmate = true`; per-sample mpileup `--no-version --ploidy 1 -c` with `-T` SNP bed, reheader to `{sample}-{lane}`; cohort `NCM_REF=./reference.fasta ncm.py -d . -bed <bed> -O . -N ngscheckmate -V`; outputs published to `reports/ngscheckmate/` (live-verify: ncm.py's exact output filenames, see Test) |
 | Joint germline (GATK4_HAPLOTYPECALLER GVCF, GATK4_GENOMICSDBIMPORT, GATK4_GENOTYPEGVCFS, BCFTOOLS_SORT, GATK4_MERGEVCFS, GATK4_VARIANTRECALIBRATOR SNP+INDEL, GATK4_APPLYVQSR SNP+INDEL) | `gatk_haplotypecaller_gvcf`, `gatk_genomicsdbimport`, `gatk_genotypegvcfs`, `bcftools_sort_joint`, `gatk_mergevcfs_joint`, `gatk_variantrecalibrator_snp`, `gatk_variantrecalibrator_indel`, `gatk_applyvqsr_snp`, `gatk_applyvqsr_indel` | gatk4 4.5.0.0 (envs/gatk4.yaml; upstream module pin at this tag is 4.6.2.0 for some processes), bcftools 1.23.1 | `joint_germline = true`; VQSR resource labels from `conf/igenomes.config` GRCh38 (1000G omni2.5 SNP → `known_snps`, dbsnp; gatk+mills indels); upstream prefixes `joint_variant_calling_SNP/INDEL` (VQSR intermediates unpublished upstream — the port keeps them under `results/` for DAG handoff); final `joint_germline_recalibrated.vcf.gz`; one whole-genome interval from the fasta `.fai` by default, per-chromosome under `scatter_gatk = true` (see the scatter/gather row) |
 | Joint VCF QC + VEP | `bcftools_stats_joint`, `vcftools_tstv_count_joint`, `vcftools_tstv_qual_joint`, `vcftools_filter_summary_joint`, `ensemblvep_vep_joint` | bcftools 1.23.1, vcftools 0.1.17, ensembl-vep 112.0 | upstream runs VCF_QC + VEP on the joint VCF (`vcf_all`); the per-sample QC/VEP rules are gated off in joint mode and these cohort rules take over (prefix `joint_germline_recalibrated`) |
@@ -308,7 +330,8 @@ Deviations (all documented, nothing silently dropped):
 bash test/run.sh
 ```
 
-Runs `oxo-flow validate`, `oxo-flow lint` and a `dry-run` smoke check, plus
+Runs the tracked-workflow container guard + DeepVariant helper-bundle hash
+check, `oxo-flow validate`, `oxo-flow lint` and a `dry-run` smoke check, plus
 offline staging regression checks (`test/staging_test.sh`: static assertions
 for fastqc `--outdir`/scratch staging and no repo-root `mv` source, and mock
 fastqc/fastp/ASCAT/assess_significance smoke runs proving outputs land in the
@@ -318,6 +341,16 @@ committed fixture VCF/index validity, strict mode and unmasked moves); CI runs
 the same script on every push. The script backs up `config/somatic_pairs.tsv`
 and restores it from that backup (it no longer uses `git checkout`, so user
 edits survive and the script works outside a git worktree).
+
+DeepVariant environment smoke test (csu-bioinfo bench host, Rocky Linux 8,
+glibc 2.28, 2026-12-18): the env builds from the pinned GCS artifacts with
+Python 3.10.14 / TensorFlow 2.16.1 / Keras 3.5.0 / JAX 0.4.30, and the three
+small models load; `run_deepvariant --help` and `runtime_by_region_vis
+--help` render usage, while the four native-bearing entrypoints exit with the
+explicit GLIBC >= 2.34 message (`objdump -p` on `_message.so` requires
+`GLIBC_2.34`/`2.33`/`2.32`). This is a documented host-runtime boundary, not
+a silent pass; the opt-in `call_deepvariant` branch has not been live-run on
+this host.
 
 Live-test coverage boundary (fleet bench, 2026-12-15/16):
 
