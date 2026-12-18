@@ -31,6 +31,49 @@ echo "==> validate"
 echo "==> lint (warnings are acceptable, errors are not)"
 "$OXO" lint main.oxoflow
 
+echo "==> guard: no container directives in tracked *.oxoflow (all rules run on conda/pixi)"
+# Scope to tracked workflow files: CI clones the engine under oxo-flow-src/
+# inside the repo root and its templates legitimately contain container
+# directives; untracked files must not trip this guard.
+workflow_files=$(git ls-files '*.oxoflow')
+if [ -z "$workflow_files" ]; then
+    echo "guard: no tracked *.oxoflow files found (run from the repository checkout)"
+    exit 1
+fi
+container_hits=$(git ls-files -z '*.oxoflow' | xargs -0 grep -nHE '\b(docker|singularity)[[:space:]]*=' || true)
+if [ -n "$container_hits" ]; then
+    echo "container directives remain in workflow files:"
+    echo "$container_hits"
+    exit 1
+fi
+
+echo "==> helper bundle hash matches envs/deepvariant.yaml"
+python3 - <<'PYHASH'
+import hashlib, os, re, sys
+root = "envs/_tools/deepvariant_1_10_0"
+digest = hashlib.sha256()
+files = []
+for dirpath, dirnames, filenames in os.walk(root):
+    dirnames[:] = sorted(d for d in dirnames if d != "__pycache__")
+    for name in sorted(filenames):
+        if name.endswith(".pyc"):
+            continue
+        files.append(os.path.join(dirpath, name))
+for path in sorted(files):
+    rel = os.path.relpath(path, root).replace(os.sep, "/")
+    data = open(path, "rb").read()
+    digest.update(rel.encode("utf-8") + b"\0")
+    digest.update(len(data).to_bytes(8, "big"))
+    digest.update(data)
+actual = digest.hexdigest()
+text = open("envs/deepvariant.yaml", encoding="utf-8").read()
+m = re.search(r"(?m)^# helper-bundle-sha256:\s*([0-9a-f]{64})\s*$", text)
+if not m:
+    sys.exit("envs/deepvariant.yaml must embed '# helper-bundle-sha256: <sha256>'")
+if m.group(1) != actual:
+    sys.exit("envs/deepvariant.yaml helper-bundle-sha256 is stale (%s != %s)" % (m.group(1), actual))
+PYHASH
+
 echo "==> dry-run with default config"
 "$OXO" dry-run main.oxoflow --samples first:1 > /tmp/oxo-dryrun-$$.txt 2>&1
 grep -Eq "would execute|To execute:" /tmp/oxo-dryrun-$$.txt

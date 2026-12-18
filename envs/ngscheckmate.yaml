@@ -1,0 +1,10 @@
+# Upstream nf-core/sarek module env (conda equivalent of the biocontainers
+# image ngscheckmate:1.0.1--py312pl5321h577a1d6_4). Pin the exact linux-64
+# build matching the image's Python 3.12 / Perl 5.32 build string. Channel
+# NAMES only.
+channels:
+  - conda-forge
+  - bioconda
+  - nodefaults
+dependencies:
+  - ngscheckmate=1.0.1=py312pl5321h577a1d6_4

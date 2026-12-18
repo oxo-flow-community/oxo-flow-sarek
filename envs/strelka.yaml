@@ -1,0 +1,10 @@
+# Upstream nf-core/sarek module env (conda equivalent of the biocontainers
+# image strelka:2.9.10--h9ee0642_1). Strelka's runWorkflow.py is Python 2.7
+# (upstream image bundles it), which the bioconda package pulls in.
+# Channel NAMES only.
+channels:
+  - conda-forge
+  - bioconda
+  - nodefaults
+dependencies:
+  - strelka=2.9.10
