@@ -103,8 +103,9 @@ cd oxo-flow-sarek
 - **Compute** — up to 24 CPUs / 36 GB per rule (BWA-MEM: 24 threads / 30G;
   VEP: 6 threads / 36G).
 - **Tools** — conda environments declared per rule in `main.oxoflow`
-  (`[rules.environment] conda = "envs/*.yaml"`; all rule environments are
-  conda specs under `envs/`). The upstream module/image pins are retained
+  (`[rules.environment] conda = "envs/*.yaml"`; every computational rule uses
+  a conda spec under `envs/`; the one pre-existing system staging rule
+  `msis_scan_stage` has no environment block). The upstream module/image pins are retained
   in comments and the fidelity table as provenance; no rule requires a
   container runtime. The opt-in DeepVariant branch uses
   `envs/deepvariant.yaml` (DeepVariant 1.10.0 prebuilt release binaries and
@@ -127,8 +128,11 @@ cd oxo-flow-sarek
   build DeepVariant 1.10.0 from source against the host glibc. A
   `# helper-bundle-sha256` line in `envs/deepvariant.yaml` (checked by
   `test/run.sh`) makes any helper edit invalidate the env key; the installer
-  accepts an optional `OXO_DV_ARTIFACT_CACHE` directory (verified by size +
-  md5) for slow/flaky egress.
+  accepts an optional `OXO_DV_ARTIFACT_CACHE` directory for slow/flaky egress;
+  its layout is `<cache>/1.10.0/<artifact path>` (matching `artifacts.json`
+  paths, e.g. `<cache>/1.10.0/bin/make_examples.zip` and
+  `<cache>/1.10.0/models/wgs/...`), verified by pinned size + md5; the
+  installer reads existing entries and does not populate the cache itself.
 - **Disk** — `results/` grows with per-sample CRAMs, VCFs and reports; the
   GRCh38 reference bundle and VEP cache require substantial disk space of
   their own.
@@ -238,7 +242,7 @@ carry a reason + evidence.
 
 Deviations (all documented, nothing silently dropped):
 
-- **One conda environment track.** Every rule declares exactly one conda environment (`envs/*.yaml`); upstream container image tags are kept only as provenance comments and in the fidelity table. Pins that deliberately differ from the upstream module/image pins are documented in the cells (bwa 0.7.17 vs upstream 0.7.19; gatk4 4.5.0.0 vs the 4.6.2.0 pins upstream uses for some processes; mosdepth `>=0.3.9,<0.4` after bioconda pruned the exact 0.3.9 pin).
+- **One conda environment track.** Every computational rule declares exactly one conda environment (`envs/*.yaml`); the pre-existing system staging rule `msis_scan_stage` has no environment block. Upstream container image tags are kept only as provenance comments and in the fidelity table. Pins that deliberately differ from the upstream module/image pins are documented in the cells (bwa 0.7.17 vs upstream 0.7.19; gatk4 4.5.0.0 vs the 4.6.2.0 pins upstream uses for some processes; mosdepth `>=0.3.9,<0.4` after bioconda pruned the exact 0.3.9 pin).
 
 - **fastp split parts — runtime-discovered fan-out (`split_parts = true`)**: the
   engine has no fan-in/collection over runtime-discovered values (output_pattern
