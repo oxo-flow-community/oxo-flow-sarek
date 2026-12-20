@@ -1156,10 +1156,10 @@ ln -sf "$(abspath "{config.dict}")" "$SCRATCH/ref/reference.dict"
 rm -f "$SCRATCH/res/{sample}.md.bam" "$SCRATCH/res/{sample}.md.metrics" "$SCRATCH/res/{sample}.md.cram" "$SCRATCH/res/{sample}.md.cram.crai"
 mkdir -p {config.out_dir}/preprocessing/markduplicates/{sample} {config.out_dir}/reports/markduplicates/{sample}
 gatk --java-options "-Xmx{effective_memory_mb}m -XX:-UsePerfData" MarkDuplicates --INPUT {input[0]} --OUTPUT "$SCRATCH/res/{sample}.md.bam" --METRICS_FILE "$SCRATCH/res/{sample}.md.metrics" --TMP_DIR "$SCRATCH/tmp" --REFERENCE_SEQUENCE "$REF" --REMOVE_DUPLICATES false --VALIDATION_STRINGENCY LENIENT
-# CRAM 3.0: the env's samtools 1.24 defaults to CRAM 3.1, which
-# GATK 4.5.0.0's bundled htsjdk cannot read (live:
-# 'java.lang.RuntimeException: CRAM version 3.1 is not supported'
-# in BaseRecalibrator)
+# CRAM 3.0 explicitly pinned: GATK 4.5.0.0's bundled htsjdk cannot read
+# CRAM 3.1 (live: 'java.lang.RuntimeException: CRAM version 3.1 is not
+# supported' in BaseRecalibrator). The GATK4 env pins samtools/htslib 1.14;
+# the samtools-only merge env pins 1.24, whose default is CRAM 3.1.
 samtools view -Ch -T "$REF" -O cram,version=3.0 -o "$SCRATCH/res/{sample}.md.cram" "$SCRATCH/res/{sample}.md.bam"
 rm "$SCRATCH/res/{sample}.md.bam"
 samtools index "$SCRATCH/res/{sample}.md.cram"
@@ -1421,7 +1421,7 @@ output = [
   "{config.out_dir}/recalibrated/{sample}/{sample}.recal.{config.alignment_ext}",
   "{config.out_dir}/recalibrated/{sample}/{sample}.recal.{config.recal_index_ext}",
 ]
-description = "Apply base quality score recalibration, streaming form (upstream 3.12.0 #2318 bam_applybqsr: GATK emits BAM on stdout, samtools view --write-index writes the alignment + index; CRAM pinned version=3.0 — env samtools 1.24 otherwise writes 3.1 the GATK 4.5 reader rejects, cf. the #4 merge fix)"
+description = "Apply base quality score recalibration, streaming form (upstream 3.12.0 #2318 bam_applybqsr: GATK emits BAM on stdout, samtools view --write-index writes the alignment + index; CRAM pinned version=3.0 for the GATK 4.5 reader, which rejects CRAM 3.1 — envs/gatk4.yaml pins samtools/htslib 1.14, cf. the #4 merge fix)"
 when = "!config.scatter_gatk"
 shell = """
 set -euo pipefail
@@ -2728,7 +2728,7 @@ memory = "6G"
 conda = "envs/gatk4.yaml"
 
 # GetPileupSummaries + CalculateContamination (upstream
-# contamination_estimation; paired samples only — the outputs feed
+# contamination_estimation; paired and tumor-only samples — the outputs feed
 # FilterMutectCalls --contamination-table)
 [[rules]]
 name = "gatk_getpileupsummaries_paired"

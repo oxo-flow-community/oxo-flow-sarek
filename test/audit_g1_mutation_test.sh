@@ -290,12 +290,42 @@ mutate_env_root freebayes_samtools freebayes.yaml \
     'samtools=1.21=h96c455f_1' 'samtools=1.24=h9dcdb79_1'
 mutate_env_root vcflib vcflib.yaml \
     'htslib=1.21=h566b1c6_1' 'htslib=1.22.1=h566b1c6_0'
+mutate_env_root vep_htslib vep.yaml \
+    'htslib=1.21=h5efdd21_0' 'htslib=1.21=h566b1c6_1'
+# Closure validation must also catch transitive metadata contradictions even
+# when every direct pin matches the witness (corrupt a closure package's
+# dependency constraint and assert the audit fails).
+root="$TMP/envroot-vep_closure"
+mkdir -p "$root/envs" "$root/test"
+cp envs/*.yaml "$root/envs/"
+cp main.oxoflow "$root/main.oxoflow"
+cp test/env_pin_check.py test/env_metadata.json "$root/test/"
+python3 - "$root/test/env_metadata.json" <<'PY'
+import json, sys
+path = sys.argv[1]
+data = json.load(open(path, encoding="utf-8"))
+entry = data["solver_packages"]["perl-bio-samtools=1.43=pl5321he4a0461_4"]
+entry["depends"] = [
+    "libzlib >=1.3.1,<2.0a0" if d.startswith("libzlib ") else d
+    for d in entry["depends"]]
+open(path, "w", encoding="utf-8").write(json.dumps(data))
+PY
+if SAREK_ROOT="$root" python3 "$root/test/env_pin_check.py" > "$root/check.out" 2>&1; then
+    fail "mutation 10 (vep_closure): corrupted closure metadata unexpectedly passed env-pin audit"
+fi
+cat "$root/check.out"
 assert_contains "pip=24.3.1=pyh145f28c_2 requires python >=3.13.0a0, but pin is 3.10.14" \
     "$TMP/envroot-deepvariant/check.out"
 assert_contains "freebayes=1.3.10=hbefcdb2_0 requires htslib >=1.21,<1.22.0a0, but pin is 1.24" \
     "$TMP/envroot-freebayes_htslib/check.out"
 assert_contains "vcflib=1.0.14=h34261f4_0 requires htslib >=1.21,<1.22.0a0, but pin is 1.22.1" \
     "$TMP/envroot-vcflib/check.out"
-echo "  old deepvariant/freebayes/vcflib pins fail metadata compatibility audit"
+assert_contains "pinned htslib=1.21=h566b1c6_1 does not match solved closure htslib=1.21=h5efdd21_0" \
+    "$TMP/envroot-vep_htslib/check.out"
+assert_contains "conflicting constraints on libzlib: perl-bio-samtools=1.43=pl5321he4a0461_4 wants >=1.2.13,<1.3.0a0, htslib=1.21=h566b1c6_1 wants >=1.3.1,<2.0a0" \
+    "$TMP/envroot-vep_htslib/check.out"
+assert_contains "perl-bio-samtools=1.43=pl5321he4a0461_4 requires libzlib >=1.3.1,<2.0a0, but solved closure resolves libzlib=1.2.13=h4ab18f5_6" \
+    "$TMP/envroot-vep_closure/check.out"
+echo "  old deepvariant/freebayes/vcflib/VEP pins and corrupted VEP closure metadata fail the audit"
 
 echo "audit G1 executed mutation tests PASS"

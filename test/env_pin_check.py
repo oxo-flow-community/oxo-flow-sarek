@@ -8,6 +8,21 @@ Anaconda API package metadata for bioconda/conda-forge linux-64/noarch) so that
 exact pins whose declared dependencies contradict another exact pin in the same
 spec fail the check.  It also checks that dependency version ranges declared by
 exact-pinned packages do not have an empty intersection.
+
+For an env spec with a solved closure witness in ``test/env_metadata.json``
+(``closures[<env>]``, a real linux-64 dry-run solve plus its solver-visible
+channel-repodata metadata in ``solver_packages``), the audit additionally
+validates the whole transitive closure: every direct pin must match the solved
+build, every closure package's dependency constraints must be satisfied by the
+resolved closure packages (including build-string globs such as ``*_perl5``),
+all constraints on a shared dependency must have a non-empty intersection, and
+constraints of a mismatched direct pin are checked against the closure.  This
+catches transitive conflicts (e.g. a pinned htslib requiring libzlib >=1.3
+inside VEP's perl-5.32 closure) that direct-pin-vs-direct-pin checks miss.
+``solver_packages`` records channel-repodata metadata as the solver sees it
+(including upstream repodata patches, e.g. widened libzlib/libdeflate bounds);
+the direct-pin ``packages`` table keeps the unpatched Anaconda API metadata,
+which is stricter and is what the direct-pin checks above use.
 """
 import json
 import os
@@ -110,6 +125,13 @@ def version_matches(ver, spec):
             return False
         op = m.group(1) or "=="
         target = m.group(2).strip()
+        if target.endswith(".*"):
+            # Conda's trailing `X.*` matches X itself and X.<anything>
+            # (e.g. 1.7.8.* matches 1.7.8; 3.12.* matches 3.12).
+            base = target[:-2]
+            if ver != base and not ver.startswith(base + "."):
+                return False
+            continue
         if "*" in target:
             pat = "^" + re.escape(target).replace(r"\*", ".*") + "$"
             if not re.match(pat, ver):
@@ -144,6 +166,28 @@ def parse_dependency(dep):
     if spec.startswith("*"):
         return name, ""
     return name, spec
+
+
+def parse_dep_spec(dep):
+    """Parse name, version range, and optional build glob from a dep."""
+    parts = dep.strip().split()
+    if not parts:
+        return None, "", ""
+    name = parts[0]
+    if name.startswith("__") or not re.match(r"^[A-Za-z0-9_.\-]+$", name):
+        return None, "", ""
+    vspec = parts[1] if len(parts) > 1 else ""
+    if vspec.startswith("*"):
+        vspec = ""
+    bspec = parts[2] if len(parts) > 2 else ""
+    return name, vspec, bspec
+
+
+def build_matches(build, pattern):
+    if not pattern or pattern == "*":
+        return True
+    pat = "^" + re.escape(pattern).replace(r"\*", ".*") + "$"
+    return re.match(pat, build) is not None
 
 
 def bounds(spec):
@@ -203,6 +247,20 @@ def ranges_compatible(spec_a, spec_b):
 
 def snapshot_for(snapshot, name, ver, build):
     pkgs = snapshot.get("packages", {})
+    if build:
+        key = "%s=%s=%s" % (name, ver, build)
+        entry = pkgs.get(key)
+        return [entry] if entry else []
+    out = []
+    prefix = "%s=%s=" % (name, ver)
+    for key, entry in pkgs.items():
+        if key.startswith(prefix):
+            out.append(entry)
+    return out
+
+
+def solver_for(snapshot, name, ver, build):
+    pkgs = snapshot.get("solver_packages") or {}
     if build:
         key = "%s=%s=%s" % (name, ver, build)
         entry = pkgs.get(key)
@@ -285,6 +343,118 @@ def check_compat(rel, conda, snapshot):
     return errors
 
 
+def check_closure(rel, conda, snapshot):
+    """Validate an env spec against its recorded solved-closure witness."""
+    closure = (snapshot.get("closures") or {}).get(rel)
+    if closure is None:
+        return []
+    errors = []
+    pkgs = closure.get("packages") or []
+    solver = snapshot.get("solver_packages") or {}
+    if not pkgs:
+        return ["%s: solved closure snapshot is empty" % rel]
+    closure_map = {}
+    closure_entries = {}
+    for key in sorted(pkgs):
+        entry = solver.get(key)
+        if entry is None:
+            errors.append(
+                "%s: closure package %s has no solver-visible metadata" % (rel, key))
+            continue
+        expected = "%s=%s=%s" % (
+            entry.get("name"), entry.get("version"), entry.get("build"))
+        if key != expected:
+            errors.append(
+                "%s: closure key %r does not match entry %r" % (rel, key, expected))
+            continue
+        cname = entry["name"]
+        if cname in closure_map:
+            errors.append(
+                "%s: duplicate package %s in solved closure" % (rel, cname))
+            continue
+        closure_map[cname] = (entry["version"], entry["build"], key)
+        closure_entries[key] = entry
+    if errors:
+        return errors
+
+    direct = {}
+    for dep in conda:
+        _channel, name, ver, build = parse_spec(dep)
+        direct[name] = (ver, build)
+    for name, (ver, build) in sorted(direct.items()):
+        target = closure_map.get(name)
+        if target is None:
+            errors.append(
+                "%s: pinned %s is missing from the solved closure" % (rel, name))
+            continue
+        cver, cbuild, ckey = target
+        if (ver and ver != cver) or (build and build != cbuild):
+            errors.append(
+                "%s: pinned %s=%s%s does not match solved closure %s" %
+                (rel, name, ver, ("=" + build) if build else "", ckey))
+
+    constraints = {}
+
+    def add_constraints(src, depends):
+        for dep in depends:
+            dname, vspec, bspec = parse_dep_spec(dep)
+            if not dname:
+                continue
+            target = closure_map.get(dname)
+            if target is None:
+                errors.append(
+                    "%s: %s requires %s, which is missing from the solved closure" %
+                    (rel, src, dname))
+                continue
+            tver, tbuild, tkey = target
+            if vspec and not version_matches(tver, vspec):
+                errors.append(
+                    "%s: %s requires %s %s, but solved closure resolves %s" %
+                    (rel, src, dname, vspec, tkey))
+            if bspec and bspec != "*" and not build_matches(tbuild, bspec):
+                errors.append(
+                    "%s: %s requires %s build %s, but solved closure resolves %s" %
+                    (rel, src, dname, bspec, tkey))
+            if vspec:
+                constraints.setdefault(dname, []).append((vspec, src))
+
+    # Solver-visible metadata for every package in the solved closure.
+    for key in sorted(closure_entries):
+        add_constraints(key, closure_entries[key].get("depends", []))
+
+    # A direct pin that differs from the witness is still checked with its
+    # pinned package metadata so its transitive constraints surface as
+    # conflicts against the closure, not merely as a membership mismatch.
+    for name, (ver, build) in sorted(direct.items()):
+        target = closure_map.get(name)
+        if target is None:
+            continue
+        cver, cbuild, _ckey = target
+        if ver == cver and (not build or build == cbuild):
+            continue
+        entries = solver_for(snapshot, name, ver, build) or snapshot_for(
+            snapshot, name, ver, build)
+        for entry in entries:
+            if (entry.get("name") != name or entry.get("version") != ver
+                    or (build and entry.get("build") != build)):
+                continue
+            src = "%s=%s=%s" % (name, entry.get("version"), entry.get("build"))
+            add_constraints(src, entry.get("depends", []))
+
+    for dname, items in sorted(constraints.items()):
+        for i in range(len(items)):
+            for j in range(i + 1, len(items)):
+                spec_a, src_a = items[i]
+                spec_b, src_b = items[j]
+                if src_a == src_b:
+                    continue
+                if not ranges_compatible(spec_a, spec_b):
+                    errors.append(
+                        "%s: conflicting constraints on %s: %s wants %s, %s wants %s" %
+                        (rel, dname, src_a, spec_a, src_b, spec_b))
+    return errors
+
+
 def check_env_text(rel, text, snapshot=None):
     errors = []
     name, channels, conda, pip = parse_env(text)
@@ -313,6 +483,7 @@ def check_env_text(rel, text, snapshot=None):
         errors.append("%s: pip requirement not exact/immutable: %r" % (rel, req))
     if not errors:
         errors.extend(check_compat(rel, conda, snapshot))
+        errors.extend(check_closure(rel, conda, snapshot))
     return errors
 
 
@@ -333,6 +504,10 @@ def check_envs():
     if env_set - referenced:
         errors.append("unused env specs: %r" % sorted(env_set - referenced))
     snapshot = load_snapshot()
+    unknown_closures = set(snapshot.get("closures") or {}) - env_set
+    if unknown_closures:
+        errors.append(
+            "closure snapshots for unknown env specs: %r" % sorted(unknown_closures))
     for path in env_files:
         rel = "envs/%s" % path.name
         errors.extend(check_env_text(rel, path.read_text(encoding="utf-8"), snapshot))
@@ -345,7 +520,7 @@ def main():
         for e in errors:
             print("ENV-PIN FAIL:", e)
         return 1
-    print("  env-pin audit PASS (exact/immutable pins + metadata dependency compatibility)")
+    print("  env-pin audit PASS (exact/immutable pins + metadata dependency compatibility + solved-closure transitive checks)")
     return 0
 
 
