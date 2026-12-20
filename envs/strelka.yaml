@@ -7,4 +7,5 @@ channels:
   - bioconda
   - nodefaults
 dependencies:
-  - strelka=2.9.10
+  - strelka=2.9.10=h9ee0642_1
+  - python=2.7.15=h938d71a_1006

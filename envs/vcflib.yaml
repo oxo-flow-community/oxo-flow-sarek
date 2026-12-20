@@ -6,5 +6,5 @@ channels:
   - bioconda
   - nodefaults
 dependencies:
-  - vcflib=1.0.14
-  - htslib
+  - vcflib=1.0.14=h34261f4_0
+  - htslib=1.22.1=h566b1c6_0

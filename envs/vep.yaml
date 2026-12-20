@@ -6,9 +6,9 @@ channels:
   - bioconda
   - nodefaults
 dependencies:
-  - ensembl-vep=112.0
-  - htslib
+  - ensembl-vep=112.0=pl5321h2a3209d_0
+  - htslib=1.21=h566b1c6_1
   # ensembl-vep 112's perl needs List::MoreUtils at import time — the
   # conda package doesn't pull it (live: "Can't locate List/MoreUtils.pm"
   # at VariationFeatureAdaptor.pm line 102)
-  - perl-list-moreutils
+  - perl-list-moreutils=0.430=pl5321hdfd78af_0
