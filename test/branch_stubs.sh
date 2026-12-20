@@ -59,6 +59,19 @@ defaults = {
     "config.dict": "fixtures/ref.dict",
     "config.force_call_alleles": "fixtures/alleles.vcf.gz",
     "config.wes": "false",
+    "config.trim_fastq": "false",
+    "config.split_fastq": "50000000",
+    "config.length_required": "15",
+    "config.lane": "L1",
+    "config.merge_wait_timeout": "1800",
+    "config.contamination_estimation": "false",
+    "config.contamination_resource": "fixtures/contamination.vcf.gz",
+    "config.contamination_resource_tbi": "fixtures/contamination.vcf.gz.tbi",
+    "config.cnvkit_targets": "",
+    "config.recal_index_ext": "cram.crai",
+    "config.save_output_as_bam": "false",
+    "config.joint_interval_name": "whole_genome",
+    "config.mosdepth_fast_mode": "true",
     "config.dbsnp": "fixtures/dbsnp.vcf.gz",
     "config.dbsnp_tbi": "fixtures/dbsnp.vcf.gz.tbi",
     "config.msisensorpro_scan": "fixtures/scan.list",
@@ -80,6 +93,16 @@ defaults = {
 defaults.update(over)
 for k, v in defaults.items():
     shell = shell.replace("{" + k + "}", v)
+# Expand a bare {input} aggregation placeholder from input[N] overrides in
+# index order (used by expand_inputs aggregation rules such as GenomicsDB).
+if "{input}" in shell:
+    indexed = []
+    for k, v in over.items():
+        m = re.fullmatch(r"input\[(\d+)\]", k)
+        if m:
+            indexed.append((int(m.group(1)), v))
+    indexed.sort()
+    shell = shell.replace("{input}", " ".join(v for _i, v in indexed))
 remaining = sorted(set(re.findall(
     r"\{(?:config\.[A-Za-z0-9_]+|input\[[0-9]+\]|experiment|control|sample|pair_id|effective_[a-z_]+)\}",
     shell)))
@@ -136,20 +159,84 @@ make_stubs() {
 set -euo pipefail
 log=${STUB_LOG:-/dev/null}
 { echo "TOOL:gatk"; for a in "$@"; do printf 'ARG:%s\n' "$a"; done; } >> "$log"
-out=""; f1r2=""; stats=""; prev=""
+[ "${GATK_EXIT:-0}" = 0 ] || exit "${GATK_EXIT}"
+sub=""; skip=0
 for a in "$@"; do
-    [ "$prev" = "-O" ] && out=$a
-    [ "$prev" = "--f1r2-tar-gz" ] && f1r2=$a
-    [ "$prev" = "--stats" ] && stats=$a
+    if [ "$skip" = 1 ]; then skip=0; continue; fi
+    case "$a" in
+        --java-options) skip=1; continue ;;
+        Mutect2|FilterMutectCalls|LearnReadOrientationModel|GetPileupSummaries|CalculateContamination|GenomicsDBImport|HaplotypeCaller)
+            sub=$a; break ;;
+    esac
+done
+
+out=""; f1r2=""; stats=""; orient=""; workspace=""; intervals=""; variant=""; matched=""; seg=""; inputs=0; prev=""
+for a in "$@"; do
+    case "$prev" in
+        -O|--output) out=$a ;;
+        --f1r2-tar-gz) f1r2=$a ;;
+        --stats) stats=$a ;;
+        --orientation-bias-artifact-priors) orient=$a ;;
+        --genomicsdb-workspace-path) workspace=$a ;;
+        --intervals) intervals=$a ;;
+        --variant) variant=$a ;;
+        --matched-normal) matched=$a ;;
+        --tumor-segmentation) seg=$a ;;
+    esac
+    if [ "$prev" = "-I" ] || [ "$prev" = "--input" ] || [ "$prev" = "--variant" ]; then inputs=$((inputs + 1)); fi
     prev=$a
 done
-[ -n "$out" ] && [ -n "$f1r2" ] && [ -n "$stats" ] || exit 2
-[ "${GATK_EXIT:-0}" = 0 ] || exit "${GATK_EXIT}"
 omit=${GATK_OMIT:-}
-[ "$omit" = "vcf" ] || printf 'vcf\n' | gzip -c > "$out"
-[ "$omit" = "tbi" ] || printf 'tbi\n' > "$out.tbi"
-[ "$omit" = "stats" ] || printf 'stats\n' > "$stats"
-[ "$omit" = "f1r2" ] || printf 'f1r2\n' | gzip -c > "$f1r2"
+case "$sub" in
+    Mutect2)
+        if [ -z "$f1r2" ]; then
+            echo "Mutect2 stub: --f1r2-tar-gz missing" >&2; exit 2
+        fi
+        [ -n "$out" ] && [ -n "$stats" ] || exit 2
+        [ "$omit" = "vcf" ] || printf 'vcf\n' | gzip -c > "$out"
+        [ "$omit" = "tbi" ] || printf 'tbi\n' > "$out.tbi"
+        [ "$omit" = "stats" ] || printf 'stats\n' > "$stats"
+        [ "$omit" = "f1r2" ] || printf 'f1r2\n' | gzip -c > "$f1r2"
+        ;;
+    FilterMutectCalls)
+        [ -n "$out" ] || exit 2
+        if [ "${GATK_EXPECT_PRIORS:-0}" = 1 ] && [ -z "$orient" ]; then
+            echo "FilterMutectCalls stub: --orientation-bias-artifact-priors missing" >&2; exit 2
+        fi
+        [ "$omit" = "vcf" ] || [ "$omit" = "output" ] || printf 'filtered\n' | gzip -c > "$out"
+        [ "$omit" = "tbi" ] || [ "$omit" = "output" ] || printf 'tbi\n' > "$out.tbi"
+        [ "$omit" = "stats" ] || [ "$omit" = "output" ] || printf 'stats\n' > "${out}.filteringStats.tsv"
+        ;;
+    LearnReadOrientationModel)
+        [ -n "$out" ] && [ "$inputs" -gt 0 ] || exit 2
+        [ "$omit" = "artifactprior" ] || [ "$omit" = "output" ] || printf 'artifactprior\n' | gzip -c > "$out"
+        ;;
+    GetPileupSummaries)
+        if [ -z "$variant" ] || [ -z "$intervals" ]; then
+            echo "GetPileupSummaries stub: --variant and --intervals are required" >&2; exit 2
+        fi
+        [ -n "$out" ] && [ "$inputs" -gt 0 ] || exit 2
+        [ "$omit" = "pileup" ] || [ "$omit" = "output" ] || printf 'pileup\n' > "$out"
+        ;;
+    CalculateContamination)
+        [ -n "$out" ] && [ -n "$seg" ] && [ "$inputs" -gt 0 ] || exit 2
+        if [ "${GATK_EXPECT_MATCHED:-0}" = 1 ] && [ -z "$matched" ]; then exit 2; fi
+        [ "$omit" = "contamination" ] || [ "$omit" = "output" ] || printf 'contamination\n' > "$out"
+        [ "$omit" = "segmentation" ] || [ "$omit" = "output" ] || printf 'segmentation\n' > "$seg"
+        ;;
+    GenomicsDBImport)
+        [ -n "$workspace" ] && [ -n "$intervals" ] && [ "$inputs" -gt 0 ] || exit 2
+        if [ "$omit" != "workspace" ] && [ "$omit" != "output" ]; then
+            mkdir -p "$workspace"
+            printf 'callset\n' > "$workspace/callset.json"
+        fi
+        ;;
+    *)
+        echo "gatk stub: unsupported subcommand '$sub'" >&2; exit 2 ;;
+esac
+# Failure-injection after outputs are written: a non-strict shell would keep
+# going and publish them as a fake green; a strict shell must abort here.
+[ "${GATK_EXIT_AFTER_WRITE:-0}" = 0 ] || exit "${GATK_EXIT_AFTER_WRITE}"
 MOCK
     chmod +x "$BIN/gatk"
 

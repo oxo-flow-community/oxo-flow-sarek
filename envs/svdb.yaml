@@ -6,5 +6,5 @@ channels:
   - bioconda
   - nodefaults
 dependencies:
-  - svdb=2.8.4
-  - bcftools
+  - svdb=2.8.4=py312h6e8b409_0
+  - bcftools=1.23.1=hb2cee57_0

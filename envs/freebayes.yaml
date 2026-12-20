@@ -1,11 +1,14 @@
 # Upstream nf-core/sarek module env (conda equivalent of the biocontainers
 # image freebayes:1.3.10--hbefcdb2_0). htslib supplies bgzip used by the rule;
-# samtools is a declared freebayes dependency. Channel NAMES only.
+# samtools is a declared freebayes dependency. The 1.3.10 hbefcdb2_0 build
+# requires htslib >=1.21,<1.22, so htslib/samtools/vcflib are pinned to the
+# co-solvable 1.21 line. Channel NAMES only.
 channels:
   - conda-forge
   - bioconda
   - nodefaults
 dependencies:
-  - freebayes=1.3.10
-  - htslib
-  - samtools
+  - freebayes=1.3.10=hbefcdb2_0
+  - htslib=1.21=h566b1c6_1
+  - samtools=1.21=h96c455f_1
+  - vcflib=1.0.14=h34261f4_0

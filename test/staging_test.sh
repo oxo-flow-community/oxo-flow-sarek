@@ -103,6 +103,7 @@ extract_rule_shell fastp | sed \
     -e 's/{sample}/test/g' \
     -e 's/{config.lane}/L1/g' \
     -e 's/{config.out_dir}/results/g' \
+    -e 's/{config.trim_fastq}/false/g' \
     -e 's/{config.split_fastq}/50000000/g' \
     -e 's/{config.length_required}/15/g' > "$W/rule.sh"
 ( cd "$W" && TMPDIR="$TMP/scratchroot" PATH="$TMP/bin:$PATH" bash rule.sh )
