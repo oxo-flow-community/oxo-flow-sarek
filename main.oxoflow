@@ -177,8 +177,13 @@ msisensorpro_scan_ready = false
 msisensorpro_scan = "/data/references/GRCh38/Annotation/MSIsensorPro/Homo_sapiens_assembly38.msisensor_scan.list"
 # CNVkit CNV calling (upstream BAM_VARIANT_CALLING_CNVKIT: CNVKIT_BATCH ->
 # CNVKIT_CALL -> CNVKIT_EXPORT + CNVKIT_GENEMETRICS). Uses the wes flag for
-# the hybrid/wgs batch method switch.
+# the hybrid/wgs batch method switch. cnvkit_targets is the upstream
+# intervals_bed_combined target BED: required for WES hybrid when building a
+# new reference (cnvkit.py batch --method hybrid requires --targets), optional
+# for WGS (without it cnvkit derives whole-genome access from the FASTA and
+# writes an empty antitarget BED by design).
 call_cnvkit = false
+cnvkit_targets = ""
 # LoFreq SNV/indel (upstream BAM_VARIANT_CALLING_TUMOR_ONLY_LOFREQ:
 # LOFREQ_CALLPARALLEL per sample with --call-indels). In upstream 3.12.0 the
 # lofreq leg only exists on the tumor-only path (bam_variant_calling_tumor_
@@ -228,9 +233,10 @@ call_varlociraptor = false
 varlociraptor_fdr = 0.05     # upstream params.varlociraptor_fdr
 # CalculateContamination: GetPileupSummaries + CalculateContamination on the
 # pair, feeding FilterMutectCalls --contamination-table (upstream
-# contamination_estimation; requires a paired sample). GetPileupSummaries
-# requires a common-variant resource (upstream params.contamination_resource /
-# germline_resource; gnomAD af-only sites) with its tabix index.
+# contamination_estimation; supports paired and tumor-only Mutect2 calls).
+# GetPileupSummaries requires a common-variant resource (upstream
+# params.contamination_resource / germline_resource; gnomAD af-only sites)
+# with its tabix index.
 contamination_estimation = false
 contamination_resource = "/data/references/GRCh38/Annotation/GATKBundle/af-only-gnomad.hg38.vcf.gz"
 contamination_resource_tbi = "/data/references/GRCh38/Annotation/GATKBundle/af-only-gnomad.hg38.vcf.gz.tbi"
@@ -2489,18 +2495,20 @@ memory = "12G"
 [rules.environment]
 conda = "envs/gatk4.yaml"
 
-# GATK4 MUTECT2 tumor-only (upstream runs the same module without -normal;
-# the orientation-bias model is skipped without a panel — documented
-# limitation, not a deviation: upstream tumor-only also lacks it)
+# GATK4 MUTECT2 tumor-only (upstream runs the same module without -normal and
+# still passes --f1r2-tar-gz; VCF_VARIANT_FILTERING_MUTECT2 runs
+# LearnReadOrientationModel on every Mutect2 call, tumor-only included, and
+# feeds the artifact priors to FilterMutectCalls)
 [[rules]]
 name = "gatk_mutect2_tumor_only"
 input = ["{config.out_dir}/recalibrated/{experiment}/{experiment}.recal.{config.alignment_ext}"]
 output = [
   "{config.out_dir}/variant_calling/mutect2/{experiment}/{experiment}.mutect2.vcf.gz",
   "{config.out_dir}/variant_calling/mutect2/{experiment}/{experiment}.mutect2.vcf.gz.tbi",
+  "{config.out_dir}/variant_calling/mutect2/{experiment}/{experiment}.mutect2.f1r2.tar.gz",
   "{config.out_dir}/variant_calling/mutect2/{experiment}/{experiment}.mutect2.stats",
 ]
-description = "Somatic SNV/indel calling, tumor-only (nf-core GATK4_MUTECT2 without -normal)"
+description = "Somatic SNV/indel calling, tumor-only (nf-core GATK4_MUTECT2 without -normal; emits the upstream f1r2 read-orientation artifact)"
 when = "config.call_mutect2 && wildcard.control == '' && config.force_call_alleles == ''"
 log = "logs/gatk_mutect2_{experiment}.log"
 shell = """
@@ -2512,6 +2520,9 @@ export TMPDIR="$SCRATCH/tmp"
 mkdir -p "$SCRATCH/tmp" "$SCRATCH/ref" "$SCRATCH/res" || exit 1
 die() { echo "ERROR: $*" >&2; exit 1; }
 abspath() { if [ -z "$1" ]; then echo "ERROR: empty path passed to abspath" >&2; return 1; fi; case "$1" in /*) printf '%s' "$1" ;; *) printf '%s/%s' "$PWD" "$1" ;; esac; }
+TARGET={config.out_dir}/variant_calling/mutect2/{experiment}
+mkdir -p "$TARGET"
+rm -f "$TARGET/{experiment}.mutect2.vcf.gz" "$TARGET/{experiment}.mutect2.vcf.gz.tbi" "$TARGET/{experiment}.mutect2.f1r2.tar.gz" "$TARGET/{experiment}.mutect2.stats"
 [ -f "{config.fasta}" ] || die "reference FASTA not found: {config.fasta} (set [config] fasta or pass --arg fasta=...)"
 ln -sf "$(abspath "{config.fasta}")" "$SCRATCH/ref/reference.fasta"
 REF="$SCRATCH/ref/reference.fasta"
@@ -2520,9 +2531,11 @@ ln -sf "$(abspath "{config.fasta_fai}")" "$SCRATCH/ref/reference.fasta.fai"
 REF_FAI="$SCRATCH/ref/reference.fasta.fai"
 [ -f "{config.dict}" ] || die "reference sequence dictionary not found: {config.dict} (set [config] dict or pass --arg dict=...)"
 ln -sf "$(abspath "{config.dict}")" "$SCRATCH/ref/reference.dict"
-mkdir -p {config.out_dir}/variant_calling/mutect2/{experiment}
-gatk --java-options "-Xmx{effective_memory_mb}m -XX:-UsePerfData" Mutect2 -R "$REF" -I {input[0]} -O "$SCRATCH/res/{experiment}.mutect2.vcf.gz" --stats "$SCRATCH/res/{experiment}.mutect2.stats" --tmp-dir "$SCRATCH/tmp"
-mv "$SCRATCH/res/{experiment}.mutect2.vcf.gz" "$SCRATCH/res/{experiment}.mutect2.vcf.gz.tbi" "$SCRATCH/res/{experiment}.mutect2.stats" {config.out_dir}/variant_calling/mutect2/{experiment}/
+gatk --java-options "-Xmx{effective_memory_mb}m -XX:-UsePerfData" Mutect2 -R "$REF" -I {input[0]} -O "$SCRATCH/res/{experiment}.mutect2.vcf.gz" --f1r2-tar-gz "$SCRATCH/res/{experiment}.mutect2.f1r2.tar.gz" --stats "$SCRATCH/res/{experiment}.mutect2.stats" --tmp-dir "$SCRATCH/tmp"
+for f in "$SCRATCH/res/{experiment}.mutect2.vcf.gz" "$SCRATCH/res/{experiment}.mutect2.vcf.gz.tbi" "$SCRATCH/res/{experiment}.mutect2.f1r2.tar.gz" "$SCRATCH/res/{experiment}.mutect2.stats"; do
+  [ -s "$f" ] || die "Mutect2 did not produce required output: $f"
+done
+mv "$SCRATCH/res/{experiment}.mutect2.vcf.gz" "$SCRATCH/res/{experiment}.mutect2.vcf.gz.tbi" "$SCRATCH/res/{experiment}.mutect2.f1r2.tar.gz" "$SCRATCH/res/{experiment}.mutect2.stats" "$TARGET/"
 """
 
 [rules.resources]
@@ -2601,9 +2614,10 @@ input = [
 output = [
   "{config.out_dir}/variant_calling/mutect2/{experiment}/{experiment}.mutect2.vcf.gz",
   "{config.out_dir}/variant_calling/mutect2/{experiment}/{experiment}.mutect2.vcf.gz.tbi",
+  "{config.out_dir}/variant_calling/mutect2/{experiment}/{experiment}.mutect2.f1r2.tar.gz",
   "{config.out_dir}/variant_calling/mutect2/{experiment}/{experiment}.mutect2.stats",
 ]
-description = "Somatic SNV/indel calling with forced alleles, tumor-only (nf-core GATK4_MUTECT2 + --alleles from config.force_call_alleles, upstream #2365)"
+description = "Somatic SNV/indel calling with forced alleles, tumor-only (nf-core GATK4_MUTECT2 + --alleles from config.force_call_alleles, upstream #2365; emits f1r2)"
 when = "config.call_mutect2 && wildcard.control == '' && config.force_call_alleles != ''"
 log = "logs/gatk_mutect2_{experiment}.log"
 shell = """
@@ -2615,6 +2629,9 @@ export TMPDIR="$SCRATCH/tmp"
 mkdir -p "$SCRATCH/tmp" "$SCRATCH/ref" "$SCRATCH/res" || exit 1
 die() { echo "ERROR: $*" >&2; exit 1; }
 abspath() { if [ -z "$1" ]; then echo "ERROR: empty path passed to abspath" >&2; return 1; fi; case "$1" in /*) printf '%s' "$1" ;; *) printf '%s/%s' "$PWD" "$1" ;; esac; }
+TARGET={config.out_dir}/variant_calling/mutect2/{experiment}
+mkdir -p "$TARGET"
+rm -f "$TARGET/{experiment}.mutect2.vcf.gz" "$TARGET/{experiment}.mutect2.vcf.gz.tbi" "$TARGET/{experiment}.mutect2.f1r2.tar.gz" "$TARGET/{experiment}.mutect2.stats"
 [ -f "{config.fasta}" ] || die "reference FASTA not found: {config.fasta} (set [config] fasta or pass --arg fasta=...)"
 ln -sf "$(abspath "{config.fasta}")" "$SCRATCH/ref/reference.fasta"
 REF="$SCRATCH/ref/reference.fasta"
@@ -2623,11 +2640,13 @@ ln -sf "$(abspath "{config.fasta_fai}")" "$SCRATCH/ref/reference.fasta.fai"
 REF_FAI="$SCRATCH/ref/reference.fasta.fai"
 [ -f "{config.dict}" ] || die "reference sequence dictionary not found: {config.dict} (set [config] dict or pass --arg dict=...)"
 ln -sf "$(abspath "{config.dict}")" "$SCRATCH/ref/reference.dict"
-mkdir -p {config.out_dir}/variant_calling/mutect2/{experiment}
 cp -L {input[1]} "$SCRATCH/alleles.vcf.gz"
 tabix -p vcf -f "$SCRATCH/alleles.vcf.gz"
-gatk --java-options "-Xmx{effective_memory_mb}m -XX:-UsePerfData" Mutect2 -R "$REF" -I {input[0]} -O "$SCRATCH/res/{experiment}.mutect2.vcf.gz" --stats "$SCRATCH/res/{experiment}.mutect2.stats" --alleles "$SCRATCH/alleles.vcf.gz" --tmp-dir "$SCRATCH/tmp"
-mv "$SCRATCH/res/{experiment}.mutect2.vcf.gz" "$SCRATCH/res/{experiment}.mutect2.vcf.gz.tbi" "$SCRATCH/res/{experiment}.mutect2.stats" {config.out_dir}/variant_calling/mutect2/{experiment}/
+gatk --java-options "-Xmx{effective_memory_mb}m -XX:-UsePerfData" Mutect2 -R "$REF" -I {input[0]} -O "$SCRATCH/res/{experiment}.mutect2.vcf.gz" --f1r2-tar-gz "$SCRATCH/res/{experiment}.mutect2.f1r2.tar.gz" --stats "$SCRATCH/res/{experiment}.mutect2.stats" --alleles "$SCRATCH/alleles.vcf.gz" --tmp-dir "$SCRATCH/tmp"
+for f in "$SCRATCH/res/{experiment}.mutect2.vcf.gz" "$SCRATCH/res/{experiment}.mutect2.vcf.gz.tbi" "$SCRATCH/res/{experiment}.mutect2.f1r2.tar.gz" "$SCRATCH/res/{experiment}.mutect2.stats"; do
+  [ -s "$f" ] || die "Mutect2 did not produce required output: $f"
+done
+mv "$SCRATCH/res/{experiment}.mutect2.vcf.gz" "$SCRATCH/res/{experiment}.mutect2.vcf.gz.tbi" "$SCRATCH/res/{experiment}.mutect2.f1r2.tar.gz" "$SCRATCH/res/{experiment}.mutect2.stats" "$TARGET/"
 """
 
 [rules.resources]
@@ -2665,6 +2684,40 @@ rm -f "$TARGET/{experiment}_vs_{control}.mutect2.artifactprior.tar.gz"
 gatk --java-options "-Xmx{effective_memory_mb}m -XX:-UsePerfData" LearnReadOrientationModel --input {input[0]} --output "$SCRATCH/res/{experiment}_vs_{control}.mutect2.artifactprior.tar.gz" --tmp-dir "$SCRATCH/tmp"
 [ -s "$SCRATCH/res/{experiment}_vs_{control}.mutect2.artifactprior.tar.gz" ] || die "LearnReadOrientationModel did not produce artifact priors"
 mv "$SCRATCH/res/{experiment}_vs_{control}.mutect2.artifactprior.tar.gz" "$TARGET/"
+"""
+
+[rules.resources]
+threads = 1
+memory = "6G"
+
+[rules.environment]
+conda = "envs/gatk4.yaml"
+
+# GATK4_LEARNREADORIENTATIONMODEL tumor-only: upstream
+# VCF_VARIANT_FILTERING_MUTECT2 runs LearnReadOrientationModel for every
+# Mutect2 call (tumor-only included) from the Mutect2 f1r2 artifact and feeds
+# the priors into FilterMutectCalls.
+[[rules]]
+name = "gatk_learnreadorientationmodel_tumor_only"
+input = ["{config.out_dir}/variant_calling/mutect2/{experiment}/{experiment}.mutect2.f1r2.tar.gz"]
+output = ["{config.out_dir}/variant_calling/mutect2/{experiment}/{experiment}.mutect2.artifactprior.tar.gz"]
+description = "Learn read-orientation artifact priors from tumor-only Mutect2 f1r2 output (nf-core GATK4_LEARNREADORIENTATIONMODEL; upstream prefix '{meta.id}.mutect2.artifactprior')"
+when = "config.call_mutect2 && wildcard.control == ''"
+log = "logs/gatk_learnreadorientationmodel_{experiment}.log"
+shell = """
+set -euo pipefail
+SCRATCH=$(mktemp -d "${TMPDIR:-/tmp}/sarek.gatk_learnreadorientationmodel_tumor_only.{experiment}.XXXXXX") || exit 1
+trap 'rm -rf "$SCRATCH"' EXIT
+export TMPDIR="$SCRATCH/tmp"
+mkdir -p "$SCRATCH/tmp" "$SCRATCH/res" || exit 1
+die() { echo "ERROR: $*" >&2; exit 1; }
+TARGET={config.out_dir}/variant_calling/mutect2/{experiment}
+mkdir -p "$TARGET"
+rm -f "$TARGET/{experiment}.mutect2.artifactprior.tar.gz"
+[ -s "{input[0]}" ] || die "Mutect2 f1r2 artifact not found: {input[0]}"
+gatk --java-options "-Xmx{effective_memory_mb}m -XX:-UsePerfData" LearnReadOrientationModel --input {input[0]} --output "$SCRATCH/res/{experiment}.mutect2.artifactprior.tar.gz" --tmp-dir "$SCRATCH/tmp"
+[ -s "$SCRATCH/res/{experiment}.mutect2.artifactprior.tar.gz" ] || die "LearnReadOrientationModel did not produce artifact priors"
+mv "$SCRATCH/res/{experiment}.mutect2.artifactprior.tar.gz" "$TARGET/"
 """
 
 [rules.resources]
@@ -2772,6 +2825,99 @@ memory = "6G"
 [rules.environment]
 conda = "envs/gatk4.yaml"
 
+# GetPileupSummaries + CalculateContamination tumor-only (upstream
+# VCF_VARIANT_FILTERING_MUTECT2 runs GetPileupSummaries on the tumor CRAM and
+# CalculateContamination without a matched normal when contamination_resource
+# is provided; outputs feed FilterMutectCalls).
+[[rules]]
+name = "gatk_getpileupsummaries_tumor_only"
+input = [
+  "{config.out_dir}/recalibrated/{experiment}/{experiment}.recal.{config.alignment_ext}",
+  "{config.contamination_resource}",
+  "{config.contamination_resource_tbi}",
+]
+output = [
+  "{config.out_dir}/intermediates/variant_calling/mutect2/{experiment}/{experiment}.pileups.table",
+]
+description = "Pileup summary for tumor-only contamination estimation (nf-core GATK4_GETPILEUPSUMMARIES; requires --variant and --intervals from the common-variant resource)"
+when = "config.call_mutect2 && config.contamination_estimation && wildcard.control == ''"
+log = "logs/gatk_getpileupsummaries_{experiment}.log"
+shell = """
+set -euo pipefail
+SCRATCH=$(mktemp -d "${TMPDIR:-/tmp}/sarek.gatk_getpileupsummaries_tumor_only.{experiment}.XXXXXX") || exit 1
+trap 'rm -rf "$SCRATCH"' EXIT
+export TMPDIR="$SCRATCH/tmp"
+mkdir -p "$SCRATCH/tmp" "$SCRATCH/ref" "$SCRATCH/res" || exit 1
+die() { echo "ERROR: $*" >&2; exit 1; }
+abspath() { if [ -z "$1" ]; then echo "ERROR: empty path passed to abspath" >&2; return 1; fi; case "$1" in /*) printf '%s' "$1" ;; *) printf '%s/%s' "$PWD" "$1" ;; esac; }
+[ -f "{config.fasta}" ] || die "reference FASTA not found: {config.fasta} (set [config] fasta or pass --arg fasta=...)"
+ln -sf "$(abspath "{config.fasta}")" "$SCRATCH/ref/reference.fasta"
+REF="$SCRATCH/ref/reference.fasta"
+[ -f "{config.fasta_fai}" ] || die "reference FASTA index not found: {config.fasta_fai} (set [config] fasta_fai or pass --arg fasta_fai=...)"
+ln -sf "$(abspath "{config.fasta_fai}")" "$SCRATCH/ref/reference.fasta.fai"
+REF_FAI="$SCRATCH/ref/reference.fasta.fai"
+[ -f "{config.dict}" ] || die "reference sequence dictionary not found: {config.dict} (set [config] dict or pass --arg dict=...)"
+ln -sf "$(abspath "{config.dict}")" "$SCRATCH/ref/reference.dict"
+RESOURCE="{input[1]}"; RESOURCE_TBI="{input[2]}"
+[ -s "$RESOURCE" ] || die "contamination_resource not found: $RESOURCE (set [config] contamination_resource or pass --arg contamination_resource=...)"
+[ -s "$RESOURCE_TBI" ] || die "contamination_resource_tbi not found: $RESOURCE_TBI (set [config] contamination_resource_tbi or pass --arg contamination_resource_tbi=...)"
+ln -sf "$(abspath "$RESOURCE")" "$SCRATCH/ref/$(basename "$RESOURCE")"
+ln -sf "$(abspath "$RESOURCE_TBI")" "$SCRATCH/ref/$(basename "$RESOURCE_TBI")"
+VARIANT="$SCRATCH/ref/$(basename "$RESOURCE")"
+TARGET="{config.out_dir}/intermediates/variant_calling/mutect2/{experiment}"
+mkdir -p "$TARGET"
+rm -f "$TARGET/{experiment}.pileups.table"
+gatk --java-options "-Xmx{effective_memory_mb}m -XX:-UsePerfData" GetPileupSummaries -I {input[0]} -R "$REF" --variant "$VARIANT" --intervals "$VARIANT" -O "$SCRATCH/res/{experiment}.pileups.table" --tmp-dir "$SCRATCH/tmp"
+for f in "$SCRATCH/res/{experiment}.pileups.table"; do
+  [ -s "$f" ] || die "GetPileupSummaries did not produce required output: $f"
+done
+mv "$SCRATCH/res/{experiment}.pileups.table" "$TARGET/"
+"""
+
+[rules.resources]
+threads = 1
+memory = "6G"
+
+[rules.environment]
+conda = "envs/gatk4.yaml"
+
+[[rules]]
+name = "gatk_calculatecontamination_tumor_only"
+input = [
+  "{config.out_dir}/intermediates/variant_calling/mutect2/{experiment}/{experiment}.pileups.table",
+]
+output = [
+  "{config.out_dir}/intermediates/variant_calling/mutect2/{experiment}/{experiment}.contamination.table",
+  "{config.out_dir}/intermediates/variant_calling/mutect2/{experiment}/{experiment}.segmentation.table",
+]
+description = "Cross-sample contamination estimate from a tumor-only pileup table (nf-core GATK4_CALCULATECONTAMINATION without a matched normal)"
+when = "config.call_mutect2 && config.contamination_estimation && wildcard.control == ''"
+depends_on = ["gatk_getpileupsummaries_tumor_only"]
+log = "logs/gatk_calculatecontamination_{experiment}.log"
+shell = """
+set -euo pipefail
+SCRATCH=$(mktemp -d "${TMPDIR:-/tmp}/sarek.gatk_calculatecontamination_tumor_only.{experiment}.XXXXXX") || exit 1
+trap 'rm -rf "$SCRATCH"' EXIT
+export TMPDIR="$SCRATCH/tmp"
+mkdir -p "$SCRATCH/tmp" "$SCRATCH/res" || exit 1
+die() { echo "ERROR: $*" >&2; exit 1; }
+TARGET="{config.out_dir}/intermediates/variant_calling/mutect2/{experiment}"
+mkdir -p "$TARGET"
+rm -f "$TARGET/{experiment}.contamination.table" "$TARGET/{experiment}.segmentation.table"
+gatk --java-options "-Xmx{effective_memory_mb}m -XX:-UsePerfData" CalculateContamination -I {input[0]} -O "$SCRATCH/res/{experiment}.contamination.table" --tumor-segmentation "$SCRATCH/res/{experiment}.segmentation.table" --tmp-dir "$SCRATCH/tmp"
+for f in "$SCRATCH/res/{experiment}.contamination.table" "$SCRATCH/res/{experiment}.segmentation.table"; do
+  [ -s "$f" ] || die "CalculateContamination did not produce required output: $f"
+done
+mv "$SCRATCH/res/{experiment}.contamination.table" "$SCRATCH/res/{experiment}.segmentation.table" "$TARGET/"
+"""
+
+[rules.resources]
+threads = 1
+memory = "6G"
+
+[rules.environment]
+conda = "envs/gatk4.yaml"
+
 # FilterMutectCalls (upstream FILTER_MUTECT_CALLS; --contamination-table
 # wired only when contamination_estimation produced one — the shell
 # precedence chain mirrors the repo's clip_tool pattern)
@@ -2842,15 +2988,16 @@ input = [
   "{config.out_dir}/variant_calling/mutect2/{experiment}/{experiment}.mutect2.vcf.gz",
   "{config.out_dir}/variant_calling/mutect2/{experiment}/{experiment}.mutect2.vcf.gz.tbi",
   "{config.out_dir}/variant_calling/mutect2/{experiment}/{experiment}.mutect2.stats",
+  "{config.out_dir}/variant_calling/mutect2/{experiment}/{experiment}.mutect2.artifactprior.tar.gz",
 ]
 output = [
   "{config.out_dir}/variant_calling/mutect2/{experiment}/{experiment}.mutect2.filtered.vcf.gz",
   "{config.out_dir}/variant_calling/mutect2/{experiment}/{experiment}.mutect2.filtered.vcf.gz.tbi",
   "{config.out_dir}/variant_calling/mutect2/{experiment}/{experiment}.mutect2.filtered.vcf.gz.filteringStats.tsv",
 ]
-description = "Filter raw Mutect2 calls, tumor-only (nf-core GATK4_FILTERMUTECTCALLS)"
+description = "Filter raw Mutect2 calls, tumor-only (nf-core GATK4_FILTERMUTECTCALLS; orientation-bias priors always wired; contamination/segmentation tables consumed when contamination_estimation ran)"
 when = "config.call_mutect2 && wildcard.control == ''"
-depends_on = ["gatk_mutect2_tumor_only"]
+depends_on = ["gatk_mutect2_tumor_only", "gatk_learnreadorientationmodel_tumor_only", "gatk_calculatecontamination_tumor_only"]
 log = "logs/gatk_filtermutectcalls_{experiment}.log"
 shell = """
 set -euo pipefail
@@ -2871,7 +3018,16 @@ ln -sf "$(abspath "{config.fasta_fai}")" "$SCRATCH/ref/reference.fasta.fai"
 REF_FAI="$SCRATCH/ref/reference.fasta.fai"
 [ -f "{config.dict}" ] || die "reference sequence dictionary not found: {config.dict} (set [config] dict or pass --arg dict=...)"
 ln -sf "$(abspath "{config.dict}")" "$SCRATCH/ref/reference.dict"
-gatk --java-options "-Xmx{effective_memory_mb}m -XX:-UsePerfData" FilterMutectCalls -R "$REF" -V {input[0]} --stats {input[2]} -O "$SCRATCH/res/{experiment}.mutect2.filtered.vcf.gz" --tmp-dir "$SCRATCH/tmp"
+[ -s "{input[3]}" ] || die "read-orientation artifact priors not found: {input[3]}"
+FILTER_ARGS=(-R "$REF" -V {input[0]} --stats {input[2]} --orientation-bias-artifact-priors {input[3]} -O "$SCRATCH/res/{experiment}.mutect2.filtered.vcf.gz" --tmp-dir "$SCRATCH/tmp")
+if [ "{config.contamination_estimation}" = "true" ]; then
+  CONTAM="{config.out_dir}/intermediates/variant_calling/mutect2/{experiment}/{experiment}.contamination.table"
+  SEG="{config.out_dir}/intermediates/variant_calling/mutect2/{experiment}/{experiment}.segmentation.table"
+  [ -s "$CONTAM" ] || die "contamination_estimation=true but tumor-only contamination table is missing: $CONTAM"
+  [ -s "$SEG" ] || die "contamination_estimation=true but tumor-only segmentation table is missing: $SEG"
+  FILTER_ARGS+=(--contamination-table "$CONTAM" --tumor-segmentation "$SEG")
+fi
+gatk --java-options "-Xmx{effective_memory_mb}m -XX:-UsePerfData" FilterMutectCalls "${FILTER_ARGS[@]}"
 for f in "$SCRATCH/res/{experiment}.mutect2.filtered.vcf.gz" "$SCRATCH/res/{experiment}.mutect2.filtered.vcf.gz.tbi" "$SCRATCH/res/{experiment}.mutect2.filtered.vcf.gz.filteringStats.tsv"; do
   [ -s "$f" ] || die "FilterMutectCalls did not produce required output: $f"
 done
@@ -3431,12 +3587,30 @@ TARGET="$OUT/variant_calling/cnvkit/{experiment}_vs_{control}"
 mkdir -p "$TARGET" || exit 1
 IN0="{input[0]}"; case "$IN0" in /*) ;; *) IN0="$REPO/$IN0" ;; esac
 IN1="{input[1]}"; case "$IN1" in /*) ;; *) IN1="$REPO/$IN1" ;; esac
+TARGETS="{config.cnvkit_targets}"
+if [ -n "$TARGETS" ]; then
+  case "$TARGETS" in /*) ;; *) TARGETS="$REPO/$TARGETS" ;; esac
+  [ -f "$TARGETS" ] && [ -s "$TARGETS" ] || die "CNVkit targets BED not found or empty: {config.cnvkit_targets} (set [config] cnvkit_targets or pass --arg cnvkit_targets=...)"
+fi
+if [ "{config.wes}" = "true" ] && [ -z "$TARGETS" ]; then
+  die "CNVkit WES hybrid requires a target BED: set [config] cnvkit_targets or pass --arg cnvkit_targets=... (upstream intervals_bed_combined)"
+fi
 cd "$SCRATCH" || exit 1
 samtools view -T "$REF" --fai-reference "$REF_FAI" "$IN0" -@ {effective_threads} -o tumor.bam
 samtools index tumor.bam
 samtools view -T "$REF" --fai-reference "$REF_FAI" "$IN1" -@ {effective_threads} -o normal.bam
 samtools index normal.bam
-cnvkit.py batch tumor.bam --normal normal.bam --fasta "$REF" $([ "{config.wes}" = "true" ] && echo -E '--method hybrid --diagram --scatter' || echo -E '--method wgs --diagram --scatter') --processes {effective_threads} --output-reference my_reference.cnn
+CNVKIT_ARGS=(batch tumor.bam --normal normal.bam --fasta "$REF")
+if [ "{config.wes}" = "true" ]; then
+  CNVKIT_ARGS+=(--method hybrid --diagram --scatter)
+else
+  CNVKIT_ARGS+=(--method wgs --diagram --scatter)
+fi
+if [ -n "$TARGETS" ]; then
+  CNVKIT_ARGS+=(--targets "$TARGETS")
+fi
+CNVKIT_ARGS+=(--processes {effective_threads} --output-reference my_reference.cnn)
+cnvkit.py "${CNVKIT_ARGS[@]}"
 # cnvkit.py batch names outputs after the tumor BAM stem ("tumor"). The
 # declared contract (and cnvkit_genemetrics input) uses the pair prefix
 # "{experiment}_vs_{control}". Rename tumor.* to {pair}.* explicitly and
@@ -3453,7 +3627,15 @@ for kind in antitarget target; do
   bed_count=$(find "$SCRATCH" -maxdepth 1 -type f -name "*.${kind}.bed" | wc -l | tr -d ' ')
   [ "$bed_count" -eq 1 ] || die "expected exactly one *.${kind}.bed from cnvkit.py batch in $SCRATCH, found $bed_count"
   bed_src=$(find "$SCRATCH" -maxdepth 1 -type f -name "*.${kind}.bed" | sed -n '1p')
-  [ -s "$bed_src" ] || die "cnvkit.py batch produced an empty BED: $bed_src"
+  if [ "$kind" = "target" ]; then
+    [ -s "$bed_src" ] || die "cnvkit.py batch produced an empty target BED: $bed_src"
+  elif [ "{config.wes}" = "true" ]; then
+    [ -s "$bed_src" ] || die "cnvkit.py batch produced an empty antitarget BED for WES hybrid: $bed_src"
+  else
+    # cnvkit.py batch --method wgs intentionally writes a 0-byte antitarget BED
+    # (no antitarget regions in whole-genome mode); require the file to exist.
+    [ -f "$bed_src" ] || die "cnvkit.py batch did not produce antitarget BED: $bed_src"
+  fi
   mv "$bed_src" "$SCRATCH/{experiment}_vs_{control}.${kind}.bed"
 done
 for src in "$SCRATCH"/tumor*.pdf "$SCRATCH"/tumor*.png; do
@@ -3467,7 +3649,11 @@ if [ -s "$SCRATCH/my_reference.cnn" ]; then
   mv "$SCRATCH/my_reference.cnn" "$TARGET/"
 fi
 for name in antitarget.bed target.bed targetcoverage.cnn antitargetcoverage.cnn cnr cns call.cns; do
-  [ -s "$SCRATCH/{experiment}_vs_{control}.${name}" ] || die "cnvkit_batch rename failed for {experiment}_vs_{control}.${name}"
+  if [ "$name" = "antitarget.bed" ] && [ "{config.wes}" != "true" ]; then
+    [ -f "$SCRATCH/{experiment}_vs_{control}.${name}" ] || die "cnvkit_batch missing WGS antitarget BED {experiment}_vs_{control}.${name}"
+  else
+    [ -s "$SCRATCH/{experiment}_vs_{control}.${name}" ] || die "cnvkit_batch rename failed for {experiment}_vs_{control}.${name}"
+  fi
 done
 rm -f "$TARGET/{experiment}_vs_{control}.antitarget.bed" "$TARGET/{experiment}_vs_{control}.target.bed" "$TARGET/{experiment}_vs_{control}.targetcoverage.cnn" "$TARGET/{experiment}_vs_{control}.antitargetcoverage.cnn" "$TARGET/{experiment}_vs_{control}.cnr" "$TARGET/{experiment}_vs_{control}.cns" "$TARGET/{experiment}_vs_{control}.call.cns"
 mv "$SCRATCH"/{experiment}_vs_{control}.* "$TARGET/"
@@ -5565,7 +5751,7 @@ conda = "envs/gatk4.yaml"
 
 [[rules]]
 name = "gatk_genomicsdbimport"
-input = []
+input = ["{config.fasta_fai}"]
 output = ["{config.out_dir}/variant_calling/haplotypecaller/joint_variant_calling/{config.joint_interval_name}.joint/callset.json"]
 description = "Import per-sample GVCFs into a GenomicsDB workspace (nf-core GATK4_GENOMICSDBIMPORT; expands the HaplotypeCaller GVCF outputs as declared DAG inputs; single whole-genome interval from the .fai)"
 when = "config.call_haplotypecaller && config.joint_germline && !config.scatter_gatk"
@@ -5587,6 +5773,9 @@ REF_FAI="$SCRATCH/ref/reference.fasta.fai"
 GVCF_ARGS=()
 GVCF_COUNT=0
 for v in {input}; do
+  # The first fixed input is the reference .fai (ordered before the GVCFs);
+  # the GVCFs are the expanded inputs appended after it.
+  if [ "$v" = "{config.fasta_fai}" ]; then continue; fi
   [ -s "$v" ] || die "GVCF input missing or empty: $v"
   GVCF_ARGS+=(--variant "$v")
   GVCF_COUNT=$((GVCF_COUNT + 1))
@@ -6655,7 +6844,7 @@ rm -f "$TARGET/{sample}.recal.{config.alignment_ext}" "$TARGET/{sample}.recal.{c
 # 2026-08-27). BAM mode (save_output_as_bam=true) must merge and index BAM,
 # never wrap BAM records in a -O cram stream.
 if [ "{config.alignment_ext}" = "cram" ]; then
-  MERGE_OUT=(-C --reference "$REF" -O cram,version=3.0)
+  MERGE_OUT=(-O cram,version=3.0 --reference "$REF")
 else
   MERGE_OUT=(-O bam)
 fi
@@ -6673,6 +6862,91 @@ memory = "8G"
 [rules.environment]
 conda = "envs/samtools.yaml"
 
+[[rules]]
+name = "gatk_haplotypecaller_scatter"
+input = [
+  "{config.out_dir}/recalibrated/{sample}/{sample}.recal.{config.alignment_ext}",
+  "{config.out_dir}/intervals/{chr}.bed.gz",
+]
+output = [
+  "{config.out_dir}/variant_calling/haplotypecaller/{sample}/scatter/{chr}.haplotypecaller.vcf.gz",
+  "{config.out_dir}/variant_calling/haplotypecaller/{sample}/scatter/{chr}.haplotypecaller.vcf.gz.tbi",
+]
+description = "HaplotypeCaller per chromosome (nf-core GATK4_HAPLOTYPECALLER with --intervals; scatter_gatk branch)"
+when = "config.scatter_gatk && !config.joint_germline"
+log = "logs/gatk_haplotypecaller_scatter.log"
+scatter = { variable = "chr", values_from = "config.chromosomes" }
+shell = """
+set -euo pipefail
+SCRATCH=$(mktemp -d "${TMPDIR:-/tmp}/sarek.gatk_haplotypecaller_scatter.{sample}.XXXXXX") || exit 1
+trap 'rm -rf "$SCRATCH"' EXIT
+export TMPDIR="$SCRATCH/tmp"
+mkdir -p "$SCRATCH/tmp" "$SCRATCH/ref" "$SCRATCH/res" || exit 1
+die() { echo "ERROR: $*" >&2; exit 1; }
+abspath() { if [ -z "$1" ]; then echo "ERROR: empty path passed to abspath" >&2; return 1; fi; case "$1" in /*) printf '%s' "$1" ;; *) printf '%s/%s' "$PWD" "$1" ;; esac; }
+[ -f "{config.fasta}" ] || die "reference FASTA not found: {config.fasta} (set [config] fasta or pass --arg fasta=...)"
+ln -sf "$(abspath "{config.fasta}")" "$SCRATCH/ref/reference.fasta"
+REF="$SCRATCH/ref/reference.fasta"
+[ -f "{config.fasta_fai}" ] || die "reference FASTA index not found: {config.fasta_fai} (set [config] fasta_fai or pass --arg fasta_fai=...)"
+ln -sf "$(abspath "{config.fasta_fai}")" "$SCRATCH/ref/reference.fasta.fai"
+REF_FAI="$SCRATCH/ref/reference.fasta.fai"
+[ -f "{config.dict}" ] || die "reference sequence dictionary not found: {config.dict} (set [config] dict or pass --arg dict=...)"
+ln -sf "$(abspath "{config.dict}")" "$SCRATCH/ref/reference.dict"
+[ -f "{config.dbsnp}" ] || die "dbsnp VCF not found: {config.dbsnp} (set [config] dbsnp or pass --arg dbsnp=...)"
+[ -f "{config.dbsnp_tbi}" ] || die "dbsnp index not found: {config.dbsnp_tbi} (set [config] dbsnp_tbi or pass --arg dbsnp_tbi=...)"
+ln -sf "$(abspath "{config.dbsnp}")" "$SCRATCH/res/$(basename "{config.dbsnp}")"
+ln -sf "$(abspath "{config.dbsnp_tbi}")" "$SCRATCH/res/$(basename "{config.dbsnp_tbi}")"
+DBSNP="$SCRATCH/res/$(basename "{config.dbsnp}")"
+mkdir -p {config.out_dir}/variant_calling/haplotypecaller/{sample}/scatter
+gatk --java-options "-Xmx{effective_memory_mb}m -XX:-UsePerfData" HaplotypeCaller --input {input[0]} --output "$SCRATCH/{chr}.haplotypecaller.vcf.gz" --reference "$REF" --native-pair-hmm-threads 2 --dbsnp $DBSNP --tmp-dir "$SCRATCH/tmp" --pcr-indel-model {config.gatk_pcr_indel_model} --intervals {config.out_dir}/intervals/{chr}.bed.gz
+mv "$SCRATCH/{chr}.haplotypecaller.vcf.gz" "$SCRATCH/{chr}.haplotypecaller.vcf.gz.tbi" {config.out_dir}/variant_calling/haplotypecaller/{sample}/scatter/
+"""
+
+[rules.resources]
+threads = 2
+memory = "12G"
+
+[rules.environment]
+conda = "envs/gatk4.yaml"
+
+[[rules]]
+name = "gatk_mergevcfs_scatter"
+input = []
+output = [
+  "{config.out_dir}/variant_calling/haplotypecaller/{sample}/{sample}.haplotypecaller.vcf.gz",
+  "{config.out_dir}/variant_calling/haplotypecaller/{sample}/{sample}.haplotypecaller.vcf.gz.tbi",
+]
+description = "Merge the per-chromosome HaplotypeCaller VCFs (nf-core GATK4_MERGEVCFS; output paths = non-scatter branch)"
+when = "config.scatter_gatk && !config.joint_germline"
+log = "logs/gatk_mergevcfs_scatter.log"
+expand_inputs = [
+  { pattern = "{config.out_dir}/variant_calling/haplotypecaller/{sample}/scatter/{chr}.haplotypecaller.vcf.gz", variables = { chr = "config.chromosomes" } }
+]
+shell = """
+set -euo pipefail
+SCRATCH=$(mktemp -d "${TMPDIR:-/tmp}/sarek.gatk_mergevcfs_scatter.{sample}.XXXXXX") || exit 1
+trap 'rm -rf "$SCRATCH"' EXIT
+export TMPDIR="$SCRATCH/tmp"
+mkdir -p "$SCRATCH/tmp" "$SCRATCH/ref" "$SCRATCH/res" || exit 1
+die() { echo "ERROR: $*" >&2; exit 1; }
+abspath() { if [ -z "$1" ]; then echo "ERROR: empty path passed to abspath" >&2; return 1; fi; case "$1" in /*) printf '%s' "$1" ;; *) printf '%s/%s' "$PWD" "$1" ;; esac; }
+mkdir -p {config.out_dir}/variant_calling/haplotypecaller/{sample}
+gatk --java-options "-Xmx{effective_memory_mb}m -XX:-UsePerfData" MergeVcfs $(for v in {input}; do echo -n "--INPUT $v "; done) --OUTPUT "$SCRATCH/res/{sample}.haplotypecaller.vcf.gz" --TMP_DIR "$SCRATCH/tmp"
+tabix -f "$SCRATCH/res/{sample}.haplotypecaller.vcf.gz"
+mv "$SCRATCH/res/{sample}.haplotypecaller.vcf.gz" "$SCRATCH/res/{sample}.haplotypecaller.vcf.gz.tbi" {config.out_dir}/variant_calling/haplotypecaller/{sample}/
+"""
+
+[rules.resources]
+threads = 2
+memory = "8G"
+
+[rules.environment]
+conda = "envs/gatk4.yaml"
+
+# Joint-mode scatter: HaplotypeCaller -ERC GVCF per chromosome ->
+# GenomicsDBImport per chromosome -> GenotypeGVCFs per chromosome ->
+# bcftools sort per chromosome -> MergeVcfs (same outputs as the
+# non-scatter joint branch, so VQSR and the joint QC/VEP rules are unchanged)
 [[rules]]
 name = "gatk_haplotypecaller_gvcf_scatter"
 input = [
@@ -6723,7 +6997,7 @@ conda = "envs/gatk4.yaml"
 
 [[rules]]
 name = "gatk_genomicsdbimport_scatter"
-input = []
+input = ["{config.out_dir}/intervals/{chr}.bed.gz"]
 output = ["{config.out_dir}/variant_calling/haplotypecaller/joint_variant_calling/scatter/{chr}.joint/callset.json"]
 description = "GenomicsDBImport per chromosome (nf-core GATK4_GENOMICSDBIMPORT with --intervals; expands per-sample per-chromosome GVCFs as declared DAG inputs, joint scatter_gatk branch)"
 when = "config.scatter_gatk && config.joint_germline"
@@ -6745,6 +7019,9 @@ ln -sf "$(abspath "{config.fasta_fai}")" "$SCRATCH/ref/reference.fasta.fai"
 GVCF_ARGS=()
 GVCF_COUNT=0
 for v in {input}; do
+  # The first fixed input is the chr interval BED (ordered before the GVCFs);
+  # the GVCFs are the expanded inputs appended after it.
+  if [ "$v" = "{config.out_dir}/intervals/{chr}.bed.gz" ]; then continue; fi
   [ -s "$v" ] || die "GVCF input missing or empty: $v"
   GVCF_ARGS+=(--variant "$v")
   GVCF_COUNT=$((GVCF_COUNT + 1))

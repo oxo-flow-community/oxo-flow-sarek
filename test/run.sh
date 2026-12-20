@@ -372,13 +372,13 @@ rm -f .mutect2-test-tmp.oxoflow
 restore_pairs
 echo "  mutect2 paired + tumor-only + FilterMutectCalls schedule; f1r2 in plan; off by default"
 
-echo "==> G1 audit branch dry-run checks (WES mosdepth, joint GenomicsDB, DeepVariant, Mutect2, scatter BAM)"
+echo "==> G1 audit branch dry-run checks (WES mosdepth, GenomicsDB ref ordering, restored scatter rules, DeepVariant, Mutect2 paired/tumor-only, CNVkit, scatter BAM/CRAM)"
 OXO="$OXO" bash test/g1_dryrun_checks.sh
 
-echo "==> env pin audit (exact pins/immutable git + mutation self-tests)"
+echo "==> env pin audit (exact pins/immutable git + metadata dependency compatibility)"
 python3 test/env_pin_check.py
 
-echo "==> G1 audit contract static + mutation checks"
+echo "==> G1 audit contract static checks"
 python3 test/audit_g1_contract_check.py
 
 echo "==> VQSR fixture resource checks (config override wiring, fixture VCF/index, strict mv)"
@@ -398,5 +398,8 @@ bash test/controlfreec_ascat_branch_test.sh
 
 echo "==> G1 audit executed branch shell tests (WES mosdepth, FASTP, split merge, TIDDIT, Strelka, CNVkit, Mutect2, GenomicsDB, BAM merge, DeepVariant, MultiQC)"
 bash test/audit_g1_branch_test.sh
+
+echo "==> G1 audit executed old-logic mutation tests (strict fake-green, samtools -C, CNVkit WGS/WES, tumor-only orientation/priors, scatter deletion, old env pins)"
+OXO="$OXO" bash test/audit_g1_mutation_test.sh
 
 echo "PASS"

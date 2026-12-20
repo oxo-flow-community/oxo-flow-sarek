@@ -271,8 +271,8 @@ assert_contains "Strelka somatic output missing or empty" "$W/run.stderr"
 assert_scratch_clean
 echo "  Strelka germline/somatic normalization + fail-closed missing output PASS"
 
-echo "==> CNVkit pair rename + output validation"
-new_work cnvkit_rename
+echo "==> CNVkit pair rename + WGS/WES method contract"
+new_work cnvkit_wgs
 printf 'fa\n' > "$W/fixtures/ref.fa"
 printf 'fa\n' > "$W/fixtures/ref.fa.fai"
 printf 'dict\n' > "$W/fixtures/ref.dict"
@@ -283,17 +283,28 @@ render_rule cnvkit_batch \
     "input[0]=results/recalibrated/test/test.recal.cram" \
     "input[1]=results/recalibrated/test2/test2.recal.cram" > "$W/rule.sh"
 run_shell "$W" STUB_LOG="$W/stub.log" \
-    || { cat "$W/run.stderr" >&2; fail "cnvkit_batch failed"; }
+    || { cat "$W/run.stderr" >&2; fail "cnvkit_batch WGS failed"; }
 T="$W/results/variant_calling/cnvkit/test_vs_test2"
-for f in test_vs_test2.antitarget.bed test_vs_test2.target.bed \
-         test_vs_test2.targetcoverage.cnn test_vs_test2.antitargetcoverage.cnn \
-         test_vs_test2.cnr test_vs_test2.cns test_vs_test2.call.cns; do
+for f in test_vs_test2.target.bed test_vs_test2.targetcoverage.cnn \
+         test_vs_test2.antitargetcoverage.cnn test_vs_test2.cnr \
+         test_vs_test2.cns test_vs_test2.call.cns; do
     assert_nonempty "$T/$f"
 done
+# Real cnvkit.py batch --method wgs writes a 0-byte antitarget BED; the rule
+# must accept it (file exists and is published) while target BED is non-empty.
+[ -f "$T/test_vs_test2.antitarget.bed" ] || fail "cnvkit_batch WGS: missing empty antitarget BED"
+[ ! -s "$T/test_vs_test2.antitarget.bed" ] || fail "cnvkit_batch WGS stub should produce a 0-byte antitarget BED"
 assert_not_exists "$T/tumor.cnr"
 assert_not_exists "$T/tumor.targetcoverage.cnn"
 assert_contains "TOOL:cnvkit.py" "$W/stub.log"
 assert_contains "ARG:--normal" "$W/stub.log"
+assert_contains "ARG:--method" "$W/stub.log"
+assert_contains "ARG:wgs" "$W/stub.log"
+assert_not_contains "ARG:--targets" "$W/stub.log"
+case "$(next_arg "$W/stub.log" --method)" in
+    wgs) ;;
+    *) fail "cnvkit_batch WGS: --method was not wgs" ;;
+esac
 assert_scratch_clean
 render_rule cnvkit_genemetrics \
     "input[0]=results/variant_calling/cnvkit/test_vs_test2/test_vs_test2.cnr" \
@@ -306,6 +317,67 @@ if (cd "$W" && env TMPDIR="$SCRATCHROOT" PATH="$BIN:$PATH" CNVKIT_OMIT=genemetri
 fi
 assert_contains "did not produce required output" "$W/gm2.err"
 assert_not_exists "$T/test_vs_test2.targetcoverage.genemetrics.tsv"
+assert_scratch_clean
+
+new_work cnvkit_wes
+printf 'fa\n' > "$W/fixtures/ref.fa"
+printf 'fa\n' > "$W/fixtures/ref.fa.fai"
+printf 'dict\n' > "$W/fixtures/ref.dict"
+printf 'chr1\t10\t20\n' > "$W/fixtures/targets.bed"
+mkdir -p "$W/results/recalibrated/test" "$W/results/recalibrated/test2"
+printf 'cram\n' > "$W/results/recalibrated/test/test.recal.cram"
+printf 'cram\n' > "$W/results/recalibrated/test2/test2.recal.cram"
+render_rule cnvkit_batch \
+    "input[0]=results/recalibrated/test/test.recal.cram" \
+    "input[1]=results/recalibrated/test2/test2.recal.cram" \
+    "config.wes=true" "config.cnvkit_targets=fixtures/targets.bed" > "$W/rule.sh"
+run_shell "$W" STUB_LOG="$W/stub.log" \
+    || { cat "$W/run.stderr" >&2; fail "cnvkit_batch WES hybrid failed"; }
+T="$W/results/variant_calling/cnvkit/test_vs_test2"
+for f in test_vs_test2.antitarget.bed test_vs_test2.target.bed \
+         test_vs_test2.targetcoverage.cnn test_vs_test2.antitargetcoverage.cnn \
+         test_vs_test2.cnr test_vs_test2.cns test_vs_test2.call.cns; do
+    assert_nonempty "$T/$f"
+done
+assert_contains "ARG:--method" "$W/stub.log"
+assert_contains "ARG:hybrid" "$W/stub.log"
+assert_contains "ARG:--targets" "$W/stub.log"
+case "$(next_arg "$W/stub.log" --targets)" in
+    */fixtures/targets.bed) ;;
+    *) fail "cnvkit_batch WES: --targets did not point at config.cnvkit_targets" ;;
+esac
+assert_scratch_clean
+
+new_work cnvkit_wes_no_targets
+printf 'fa\n' > "$W/fixtures/ref.fa"
+printf 'fa\n' > "$W/fixtures/ref.fa.fai"
+printf 'dict\n' > "$W/fixtures/ref.dict"
+mkdir -p "$W/results/recalibrated/test" "$W/results/recalibrated/test2"
+printf 'cram\n' > "$W/results/recalibrated/test/test.recal.cram"
+printf 'cram\n' > "$W/results/recalibrated/test2/test2.recal.cram"
+render_rule cnvkit_batch \
+    "input[0]=results/recalibrated/test/test.recal.cram" \
+    "input[1]=results/recalibrated/test2/test2.recal.cram" \
+    "config.wes=true" > "$W/rule.sh"
+if run_shell "$W"; then fail "cnvkit_batch WES: missing targets was masked"; fi
+assert_contains "CNVkit WES hybrid requires a target BED" "$W/run.stderr"
+assert_not_exists "$W/results/variant_calling/cnvkit/test_vs_test2/test_vs_test2.cnr"
+assert_scratch_clean
+
+new_work cnvkit_wes_empty_targets
+printf 'fa\n' > "$W/fixtures/ref.fa"
+printf 'fa\n' > "$W/fixtures/ref.fa.fai"
+printf 'dict\n' > "$W/fixtures/ref.dict"
+: > "$W/fixtures/targets.bed"
+mkdir -p "$W/results/recalibrated/test" "$W/results/recalibrated/test2"
+printf 'cram\n' > "$W/results/recalibrated/test/test.recal.cram"
+printf 'cram\n' > "$W/results/recalibrated/test2/test2.recal.cram"
+render_rule cnvkit_batch \
+    "input[0]=results/recalibrated/test/test.recal.cram" \
+    "input[1]=results/recalibrated/test2/test2.recal.cram" \
+    "config.wes=true" "config.cnvkit_targets=fixtures/targets.bed" > "$W/rule.sh"
+if run_shell "$W"; then fail "cnvkit_batch WES: empty targets BED was accepted"; fi
+assert_contains "CNVkit targets BED not found or empty" "$W/run.stderr"
 assert_scratch_clean
 
 for mode in targetbed cnr; do
@@ -324,7 +396,7 @@ for mode in targetbed cnr; do
     fi
     assert_scratch_clean
 done
-echo "  CNVkit tumor->pair rename, BED discovery, missing-output fail-closed PASS"
+echo "  CNVkit WGS (empty antitarget accepted) + WES hybrid targets + missing/empty targets PASS"
 
 echo "==> Mutect2 orientation model + FilterMutectCalls / GetPileupSummaries / CalculateContamination"
 new_work orientation_model
@@ -348,6 +420,29 @@ mkdir -p "$W/results/variant_calling/mutect2/test_vs_test2"
 render_rule gatk_learnreadorientationmodel_paired \
     "input[0]=results/variant_calling/mutect2/test_vs_test2/missing.f1r2.tar.gz" > "$W/rule.sh"
 if run_shell "$W"; then fail "LearnReadOrientationModel: missing f1r2 was masked"; fi
+assert_contains "Mutect2 f1r2 artifact not found" "$W/run.stderr"
+assert_scratch_clean
+
+new_work orientation_tumor_only
+mkdir -p "$W/results/variant_calling/mutect2/test"
+printf 'f1r2\n' | gzip -c > "$W/results/variant_calling/mutect2/test/test.mutect2.f1r2.tar.gz"
+render_rule gatk_learnreadorientationmodel_tumor_only \
+    "input[0]=results/variant_calling/mutect2/test/test.mutect2.f1r2.tar.gz" > "$W/rule.sh"
+run_shell "$W" STUB_LOG="$W/stub.log" \
+    || { cat "$W/run.stderr" >&2; fail "tumor-only LearnReadOrientationModel rule failed"; }
+T="$W/results/variant_calling/mutect2/test"
+assert_nonempty "$T/test.mutect2.artifactprior.tar.gz"
+assert_contains "ARG:LearnReadOrientationModel" "$W/stub.log"
+assert_eq "$(next_arg "$W/stub.log" --input)" \
+    "results/variant_calling/mutect2/test/test.mutect2.f1r2.tar.gz" \
+    "tumor-only LearnReadOrientationModel --input"
+assert_scratch_clean
+
+new_work orientation_tumor_only_missing
+mkdir -p "$W/results/variant_calling/mutect2/test"
+render_rule gatk_learnreadorientationmodel_tumor_only \
+    "input[0]=results/variant_calling/mutect2/test/missing.f1r2.tar.gz" > "$W/rule.sh"
+if run_shell "$W"; then fail "tumor-only LearnReadOrientationModel: missing f1r2 was masked"; fi
 assert_contains "Mutect2 f1r2 artifact not found" "$W/run.stderr"
 assert_scratch_clean
 
@@ -458,15 +553,86 @@ mkdir -p "$T"
 printf 'vcf\n' | gzip -c > "$T/test.mutect2.vcf.gz"
 printf 'tbi\n' > "$T/test.mutect2.vcf.gz.tbi"
 printf 'stats\n' > "$T/test.mutect2.stats"
+printf 'priors\n' | gzip -c > "$T/test.mutect2.artifactprior.tar.gz"
 render_rule gatk_filtermutectcalls_tumor_only \
     "input[0]=results/variant_calling/mutect2/test/test.mutect2.vcf.gz" \
     "input[1]=results/variant_calling/mutect2/test/test.mutect2.vcf.gz.tbi" \
-    "input[2]=results/variant_calling/mutect2/test/test.mutect2.stats" > "$W/rule.sh"
-run_shell "$W" STUB_LOG="$W/stub.log" \
+    "input[2]=results/variant_calling/mutect2/test/test.mutect2.stats" \
+    "input[3]=results/variant_calling/mutect2/test/test.mutect2.artifactprior.tar.gz" > "$W/rule.sh"
+run_shell "$W" STUB_LOG="$W/stub.log" GATK_EXPECT_PRIORS=1 \
     || { cat "$W/run.stderr" >&2; fail "FilterMutectCalls tumor-only failed"; }
 assert_nonempty "$T/test.mutect2.filtered.vcf.gz.filteringStats.tsv"
 assert_not_exists "$T/test.mutect2.filtered.stats"
-assert_not_contains "ARG:--orientation-bias-artifact-priors" "$W/stub.log"
+assert_contains "ARG:--orientation-bias-artifact-priors" "$W/stub.log"
+assert_contains "ARG:--stats" "$W/stub.log"
+assert_eq "$(next_arg "$W/stub.log" --orientation-bias-artifact-priors)" \
+    "results/variant_calling/mutect2/test/test.mutect2.artifactprior.tar.gz" \
+    "tumor-only FilterMutectCalls orientation priors path"
+assert_not_contains "ARG:--contamination-table" "$W/stub.log"
+assert_scratch_clean
+
+new_work filter_tumor_only_missing_priors
+printf 'fa\n' > "$W/fixtures/ref.fa"
+printf 'fa\n' > "$W/fixtures/ref.fa.fai"
+printf 'dict\n' > "$W/fixtures/ref.dict"
+T="$W/results/variant_calling/mutect2/test"
+mkdir -p "$T"
+printf 'vcf\n' | gzip -c > "$T/test.mutect2.vcf.gz"
+printf 'tbi\n' > "$T/test.mutect2.vcf.gz.tbi"
+printf 'stats\n' > "$T/test.mutect2.stats"
+render_rule gatk_filtermutectcalls_tumor_only \
+    "input[0]=results/variant_calling/mutect2/test/test.mutect2.vcf.gz" \
+    "input[1]=results/variant_calling/mutect2/test/test.mutect2.vcf.gz.tbi" \
+    "input[2]=results/variant_calling/mutect2/test/test.mutect2.stats" \
+    "input[3]=results/variant_calling/mutect2/test/missing.artifactprior.tar.gz" > "$W/rule.sh"
+if run_shell "$W"; then fail "FilterMutectCalls tumor-only: missing priors were masked"; fi
+assert_contains "read-orientation artifact priors not found" "$W/run.stderr"
+assert_not_exists "$T/test.mutect2.filtered.vcf.gz"
+assert_scratch_clean
+
+new_work filter_tumor_only_missing_stats
+printf 'fa\n' > "$W/fixtures/ref.fa"
+printf 'fa\n' > "$W/fixtures/ref.fa.fai"
+printf 'dict\n' > "$W/fixtures/ref.dict"
+T="$W/results/variant_calling/mutect2/test"
+mkdir -p "$T"
+printf 'vcf\n' | gzip -c > "$T/test.mutect2.vcf.gz"
+printf 'tbi\n' > "$T/test.mutect2.vcf.gz.tbi"
+printf 'stats\n' > "$T/test.mutect2.stats"
+printf 'priors\n' | gzip -c > "$T/test.mutect2.artifactprior.tar.gz"
+render_rule gatk_filtermutectcalls_tumor_only \
+    "input[0]=results/variant_calling/mutect2/test/test.mutect2.vcf.gz" \
+    "input[1]=results/variant_calling/mutect2/test/test.mutect2.vcf.gz.tbi" \
+    "input[2]=results/variant_calling/mutect2/test/test.mutect2.stats" \
+    "input[3]=results/variant_calling/mutect2/test/test.mutect2.artifactprior.tar.gz" > "$W/rule.sh"
+if run_shell "$W" GATK_OMIT=stats; then fail "FilterMutectCalls tumor-only: missing filteringStats was masked"; fi
+assert_contains "FilterMutectCalls did not produce required output" "$W/run.stderr"
+assert_not_exists "$T/test.mutect2.filtered.vcf.gz"
+assert_scratch_clean
+
+new_work filter_tumor_only_contam
+printf 'fa\n' > "$W/fixtures/ref.fa"
+printf 'fa\n' > "$W/fixtures/ref.fa.fai"
+printf 'dict\n' > "$W/fixtures/ref.dict"
+T="$W/results/variant_calling/mutect2/test"
+I="$W/results/intermediates/variant_calling/mutect2/test"
+mkdir -p "$T" "$I"
+printf 'vcf\n' | gzip -c > "$T/test.mutect2.vcf.gz"
+printf 'tbi\n' > "$T/test.mutect2.vcf.gz.tbi"
+printf 'stats\n' > "$T/test.mutect2.stats"
+printf 'priors\n' | gzip -c > "$T/test.mutect2.artifactprior.tar.gz"
+printf 'contam\n' > "$I/test.contamination.table"
+printf 'seg\n' > "$I/test.segmentation.table"
+render_rule gatk_filtermutectcalls_tumor_only \
+    "input[0]=results/variant_calling/mutect2/test/test.mutect2.vcf.gz" \
+    "input[1]=results/variant_calling/mutect2/test/test.mutect2.vcf.gz.tbi" \
+    "input[2]=results/variant_calling/mutect2/test/test.mutect2.stats" \
+    "input[3]=results/variant_calling/mutect2/test/test.mutect2.artifactprior.tar.gz" \
+    "config.contamination_estimation=true" > "$W/rule.sh"
+run_shell "$W" STUB_LOG="$W/stub.log" GATK_EXPECT_PRIORS=1 \
+    || { cat "$W/run.stderr" >&2; fail "FilterMutectCalls tumor-only with contamination failed"; }
+assert_contains "ARG:--contamination-table" "$W/stub.log"
+assert_contains "ARG:--tumor-segmentation" "$W/stub.log"
 assert_scratch_clean
 
 new_work getpileup_custom_out
@@ -531,7 +697,7 @@ render_rule gatk_calculatecontamination_paired \
     "input[0]=custom_results/intermediates/variant_calling/mutect2/test_vs_test2/test.pileups.table" \
     "input[1]=custom_results/intermediates/variant_calling/mutect2/test_vs_test2/test2.pileups.table" \
     "config.out_dir=custom_results" > "$W/rule.sh"
-run_shell "$W" STUB_LOG="$W/stub.log" \
+run_shell "$W" STUB_LOG="$W/stub.log" GATK_EXPECT_MATCHED=1 \
     || { cat "$W/run.stderr" >&2; fail "CalculateContamination custom out_dir failed"; }
 assert_nonempty "$T/test_vs_test2.contamination.table"
 assert_nonempty "$T/test_vs_test2.segmentation.table"
@@ -543,7 +709,42 @@ if run_shell "$W" GATK_OMIT=segmentation; then fail "CalculateContamination: mis
 assert_contains "CalculateContamination did not produce required output" "$W/run.stderr"
 assert_not_exists "$T/test_vs_test2.contamination.table"
 assert_scratch_clean
-echo "  orientation model / FilterMutectCalls stats+priors / GetPileupSummaries args+out_dir / CalculateContamination PASS"
+
+new_work getpileup_tumor_only
+printf 'fa\n' > "$W/fixtures/ref.fa"
+printf 'fa\n' > "$W/fixtures/ref.fa.fai"
+printf 'dict\n' > "$W/fixtures/ref.dict"
+printf 'vcf\n' | gzip -c > "$W/fixtures/contamination.vcf.gz"
+printf 'tbi\n' > "$W/fixtures/contamination.vcf.gz.tbi"
+render_rule gatk_getpileupsummaries_tumor_only \
+    "input[0]=fixtures/tumor.cram" "input[1]=fixtures/contamination.vcf.gz" \
+    "input[2]=fixtures/contamination.vcf.gz.tbi" "config.out_dir=custom_results" > "$W/rule.sh"
+run_shell "$W" STUB_LOG="$W/stub.log" \
+    || { cat "$W/run.stderr" >&2; fail "tumor-only GetPileupSummaries failed"; }
+T="$W/custom_results/intermediates/variant_calling/mutect2/test"
+assert_nonempty "$T/test.pileups.table"
+assert_not_exists "$W/intermediates"
+assert_eq "$(grep -c '^ARG:--variant$' "$W/stub.log")" "1" "tumor-only GetPileupSummaries --variant count"
+assert_eq "$(grep -c '^ARG:--intervals$' "$W/stub.log")" "1" "tumor-only GetPileupSummaries --intervals count"
+assert_eq "$(next_arg "$W/stub.log" -I)" "fixtures/tumor.cram" "tumor-only GetPileupSummaries input"
+assert_scratch_clean
+
+new_work calc_contam_tumor_only
+T="$W/custom_results/intermediates/variant_calling/mutect2/test"
+mkdir -p "$T"
+printf 'pileup\n' > "$T/test.pileups.table"
+render_rule gatk_calculatecontamination_tumor_only \
+    "input[0]=custom_results/intermediates/variant_calling/mutect2/test/test.pileups.table" \
+    "config.out_dir=custom_results" > "$W/rule.sh"
+run_shell "$W" STUB_LOG="$W/stub.log" \
+    || { cat "$W/run.stderr" >&2; fail "tumor-only CalculateContamination failed"; }
+assert_nonempty "$T/test.contamination.table"
+assert_nonempty "$T/test.segmentation.table"
+assert_not_exists "$W/intermediates"
+assert_not_contains "ARG:--matched-normal" "$W/stub.log"
+assert_contains "ARG:--tumor-segmentation" "$W/stub.log"
+assert_scratch_clean
+echo "  orientation model / FilterMutectCalls stats+priors / GetPileupSummaries args+out_dir / CalculateContamination (paired + tumor-only) PASS"
 
 echo "==> GenomicsDB joint + scatter declared GVCF inputs and workspace cleanup"
 new_work genomicsdb_joint
@@ -555,8 +756,9 @@ printf 'gvcf\n' > "$W/results/variant_calling/haplotypecaller/test/test.haplotyp
 printf 'gvcf\n' > "$W/results/variant_calling/haplotypecaller/test2/test2.haplotypecaller.g.vcf.gz"
 printf 'stale\n' > "$W/results/variant_calling/haplotypecaller/joint_variant_calling/whole_genome.joint/stale.txt"
 render_rule gatk_genomicsdbimport \
-    "input[0]=results/variant_calling/haplotypecaller/test/test.haplotypecaller.g.vcf.gz" \
-    "input[1]=results/variant_calling/haplotypecaller/test2/test2.haplotypecaller.g.vcf.gz" > "$W/rule.sh"
+    "input[0]=fixtures/ref.fa.fai" \
+    "input[1]=results/variant_calling/haplotypecaller/test/test.haplotypecaller.g.vcf.gz" \
+    "input[2]=results/variant_calling/haplotypecaller/test2/test2.haplotypecaller.g.vcf.gz" > "$W/rule.sh"
 run_shell "$W" STUB_LOG="$W/stub.log" \
     || { cat "$W/run.stderr" >&2; fail "GenomicsDBImport joint failed"; }
 J="$W/results/variant_calling/haplotypecaller/joint_variant_calling/whole_genome.joint"
@@ -569,7 +771,7 @@ assert_scratch_clean
 
 new_work genomicsdb_zero
 printf 'chr1\t1000\t60\t70\t71\n' > "$W/fixtures/ref.fa.fai"
-render_rule gatk_genomicsdbimport > "$W/rule.sh"
+render_rule gatk_genomicsdbimport "input[0]=fixtures/ref.fa.fai" > "$W/rule.sh"
 if run_shell "$W"; then fail "GenomicsDBImport: zero GVCF inputs were accepted"; fi
 assert_contains "no HaplotypeCaller GVCF inputs were expanded" "$W/run.stderr"
 assert_not_exists "$W/results/variant_calling/haplotypecaller/joint_variant_calling/whole_genome.joint/callset.json"
@@ -578,7 +780,8 @@ assert_scratch_clean
 new_work genomicsdb_missing
 printf 'chr1\t1000\t60\t70\t71\n' > "$W/fixtures/ref.fa.fai"
 render_rule gatk_genomicsdbimport \
-    "input[0]=results/variant_calling/haplotypecaller/test/missing.g.vcf.gz" > "$W/rule.sh"
+    "input[0]=fixtures/ref.fa.fai" \
+    "input[1]=results/variant_calling/haplotypecaller/test/missing.g.vcf.gz" > "$W/rule.sh"
 if run_shell "$W"; then fail "GenomicsDBImport: missing GVCF input was masked"; fi
 assert_contains "GVCF input missing or empty" "$W/run.stderr"
 assert_scratch_clean
@@ -593,8 +796,9 @@ printf 'gvcf\n' > "$W/results/variant_calling/haplotypecaller/test/scatter/chr1.
 printf 'gvcf\n' > "$W/results/variant_calling/haplotypecaller/test2/scatter/chr1.haplotypecaller.g.vcf.gz"
 printf 'stale\n' > "$W/results/variant_calling/haplotypecaller/joint_variant_calling/scatter/chr1.joint/stale.txt"
 render_rule gatk_genomicsdbimport_scatter "chr=chr1" \
-    "input[0]=results/variant_calling/haplotypecaller/test/scatter/chr1.haplotypecaller.g.vcf.gz" \
-    "input[1]=results/variant_calling/haplotypecaller/test2/scatter/chr1.haplotypecaller.g.vcf.gz" > "$W/rule.sh"
+    "input[0]=results/intervals/chr1.bed.gz" \
+    "input[1]=results/variant_calling/haplotypecaller/test/scatter/chr1.haplotypecaller.g.vcf.gz" \
+    "input[2]=results/variant_calling/haplotypecaller/test2/scatter/chr1.haplotypecaller.g.vcf.gz" > "$W/rule.sh"
 run_shell "$W" STUB_LOG="$W/stub.log" \
     || { cat "$W/run.stderr" >&2; fail "GenomicsDBImport scatter failed"; }
 J="$W/results/variant_calling/haplotypecaller/joint_variant_calling/scatter/chr1.joint"
@@ -623,7 +827,9 @@ assert_nonempty "$T/test.recal.cram"
 assert_nonempty "$T/test.recal.cram.crai"
 assert_contains "ARG:-O" "$W/stub.log"
 assert_contains "ARG:cram,version=3.0" "$W/stub.log"
+assert_contains "ARG:--reference" "$W/stub.log"
 assert_not_contains "ARG:bam" "$W/stub.log"
+assert_not_contains "ARG:-C" "$W/stub.log"
 assert_eq "$(head -n 1 "$T/test.recal.cram")" "CRAM" "CRAM merge content"
 assert_scratch_clean
 
@@ -734,15 +940,18 @@ assert_contains "MultiQC did not produce" "$W/run.stderr"
 assert_scratch_clean
 echo "  MultiQC absolute config path + custom out_dir + report validation PASS"
 
-echo "==> strict shell failure propagation (previously non-strict rule)"
+echo "==> strict shell failure propagation (late tool failure after outputs written)"
 new_work strict_failure
 printf 'fa\n' > "$W/fixtures/ref.fa"
 printf 'fa\n' > "$W/fixtures/ref.fa.fai"
 printf 'dict\n' > "$W/fixtures/ref.dict"
 render_rule gatk_mutect2_tumor_only "input[0]=fixtures/tumor.cram" > "$W/rule.sh"
-if run_shell "$W" GATK_EXIT=1; then fail "strict shell: gatk failure was masked"; fi
+if run_shell "$W" GATK_EXIT_AFTER_WRITE=1; then
+    fail "strict shell: late gatk failure was masked"
+fi
 assert_not_exists "$W/results/variant_calling/mutect2/test/test.mutect2.vcf.gz"
+assert_not_exists "$W/results/variant_calling/mutect2/test/test.mutect2.f1r2.tar.gz"
 assert_scratch_clean
-echo "  strict shell failure propagation PASS"
+echo "  strict shell abort before publish (tool wrote outputs, exited 1) PASS"
 
 echo "audit G1 branch tests PASS"

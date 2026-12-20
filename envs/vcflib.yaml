@@ -7,4 +7,6 @@ channels:
   - nodefaults
 dependencies:
   - vcflib=1.0.14=h34261f4_0
-  - htslib=1.22.1=h566b1c6_0
+  # the sole vcflib 1.0.14 build requires htslib >=1.21,<1.22; use the
+  # libdeflate-1.22-compatible htslib 1.21 build.
+  - htslib=1.21=h566b1c6_1

@@ -67,6 +67,7 @@ defaults = {
     "config.contamination_estimation": "false",
     "config.contamination_resource": "fixtures/contamination.vcf.gz",
     "config.contamination_resource_tbi": "fixtures/contamination.vcf.gz.tbi",
+    "config.cnvkit_targets": "",
     "config.recal_index_ext": "cram.crai",
     "config.save_output_as_bam": "false",
     "config.joint_interval_name": "whole_genome",
@@ -188,7 +189,10 @@ done
 omit=${GATK_OMIT:-}
 case "$sub" in
     Mutect2)
-        [ -n "$out" ] && [ -n "$f1r2" ] && [ -n "$stats" ] || exit 2
+        if [ -z "$f1r2" ]; then
+            echo "Mutect2 stub: --f1r2-tar-gz missing" >&2; exit 2
+        fi
+        [ -n "$out" ] && [ -n "$stats" ] || exit 2
         [ "$omit" = "vcf" ] || printf 'vcf\n' | gzip -c > "$out"
         [ "$omit" = "tbi" ] || printf 'tbi\n' > "$out.tbi"
         [ "$omit" = "stats" ] || printf 'stats\n' > "$stats"
@@ -208,11 +212,15 @@ case "$sub" in
         [ "$omit" = "artifactprior" ] || [ "$omit" = "output" ] || printf 'artifactprior\n' | gzip -c > "$out"
         ;;
     GetPileupSummaries)
-        [ -n "$out" ] && [ -n "$variant" ] && [ -n "$intervals" ] && [ "$inputs" -gt 0 ] || exit 2
+        if [ -z "$variant" ] || [ -z "$intervals" ]; then
+            echo "GetPileupSummaries stub: --variant and --intervals are required" >&2; exit 2
+        fi
+        [ -n "$out" ] && [ "$inputs" -gt 0 ] || exit 2
         [ "$omit" = "pileup" ] || [ "$omit" = "output" ] || printf 'pileup\n' > "$out"
         ;;
     CalculateContamination)
-        [ -n "$out" ] && [ -n "$matched" ] && [ -n "$seg" ] && [ "$inputs" -gt 0 ] || exit 2
+        [ -n "$out" ] && [ -n "$seg" ] && [ "$inputs" -gt 0 ] || exit 2
+        if [ "${GATK_EXPECT_MATCHED:-0}" = 1 ] && [ -z "$matched" ]; then exit 2; fi
         [ "$omit" = "contamination" ] || [ "$omit" = "output" ] || printf 'contamination\n' > "$out"
         [ "$omit" = "segmentation" ] || [ "$omit" = "output" ] || printf 'segmentation\n' > "$seg"
         ;;
@@ -226,6 +234,9 @@ case "$sub" in
     *)
         echo "gatk stub: unsupported subcommand '$sub'" >&2; exit 2 ;;
 esac
+# Failure-injection after outputs are written: a non-strict shell would keep
+# going and publish them as a fake green; a strict shell must abort here.
+[ "${GATK_EXIT_AFTER_WRITE:-0}" = 0 ] || exit "${GATK_EXIT_AFTER_WRITE}"
 MOCK
     chmod +x "$BIN/gatk"
 

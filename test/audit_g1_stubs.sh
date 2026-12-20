@@ -48,10 +48,20 @@ while [ "$i" -lt "${#args[@]}" ]; do
     a=${args[$i]}
     case "$a" in
         -o|--output|-O|--output-fmt) i=$((i + 1)); [ "$i" -lt "${#args[@]}" ] || exit 2; v=${args[$i]}; [ "$a" = "-o" ] || [ "$a" = "--output" ] && out=$v; [ "$a" = "-O" ] || [ "$a" = "--output-fmt" ] && fmt=$v; i=$((i + 1)); ;;
-        -C) is_cram=1; i=$((i + 1)) ;;
+        -C)
+            if [ "$sub" = merge ]; then
+                echo "samtools merge stub: invalid option -- 'C'" >&2
+                exit 2
+            fi
+            is_cram=1; i=$((i + 1)) ;;
         --write-index|-T|--reference|--fai-reference|-@|--threads|-m|-t|-b|-n) i=$((i + 1)); [ "$i" -lt "${#args[@]}" ] || true; i=$((i + 1)) ;;
         --reference=*|--fai-reference=*|--output=*|--output-fmt=*) i=$((i + 1)) ;;
-        -*) i=$((i + 1)) ;;
+        -*)
+            if [ "$sub" = merge ]; then
+                echo "samtools merge stub: invalid option $a" >&2
+                exit 2
+            fi
+            i=$((i + 1)) ;;
         *) pos+=("$a"); i=$((i + 1)) ;;
     esac
 done
@@ -106,22 +116,45 @@ log=${STUB_LOG:-/dev/null}
 sub=${1:-}; shift || true
 omit=${CNVKIT_OMIT:-}
 if [ "$sub" = batch ]; then
-    tumor=""; outref=""; args=("$@"); i=0
+    tumor=""; outref=""; method=""; targets=""; fasta=""; args=("$@"); i=0
     while [ "$i" -lt "${#args[@]}" ]; do
         a=${args[$i]}
         case "$a" in
-            --normal|--fasta|--method|--processes)
+            --normal|--processes)
                 i=$((i + 2)) ;;
+            --fasta)
+                i=$((i + 1)); fasta=${args[$i]}; i=$((i + 1)) ;;
+            --method)
+                i=$((i + 1)); method=${args[$i]}; i=$((i + 1)) ;;
+            --targets|-t)
+                i=$((i + 1)); targets=${args[$i]}; i=$((i + 1)) ;;
             --output-reference)
                 i=$((i + 1)); outref=${args[$i]}; i=$((i + 1)) ;;
             --diagram|--scatter) i=$((i + 1)) ;;
-            -*) i=$((i + 1)) ;;
+            -*) echo "cnvkit stub: unsupported batch option $a" >&2; exit 2 ;;
             *) [ -z "$tumor" ] && tumor=$a; i=$((i + 1)) ;;
         esac
     done
     [ -n "$tumor" ] || exit 2
+    case "$method" in
+        wgs|hybrid) ;;
+        *) echo "cnvkit stub: missing/invalid --method: $method" >&2; exit 2 ;;
+    esac
+    if [ "$method" = hybrid ] && [ -z "$targets" ]; then
+        echo "For the 'hybrid' sequencing method, option -t/--targets (at least) must be given to build a new reference if -r/--reference is not used." >&2
+        exit 2
+    fi
+    if [ -n "$targets" ] && [ ! -s "$targets" ]; then
+        echo "cnvkit stub: targets file missing or empty: $targets" >&2
+        exit 2
+    fi
     stem=$(basename "$tumor" .bam)
     ref=$(basename "${outref:-reference.cnn}" .cnn)
+    if [ -n "$targets" ]; then
+        bedstem=$(basename "$targets"); bedstem=${bedstem%.bed}
+    else
+        bedstem=$(basename "${fasta:-reference.fasta}"); bedstem=${bedstem%.*}; bedstem=${bedstem%.*}
+    fi
     write() { [ "$omit" = "$1" ] || printf '%s\n' "$2" > "$3"; }
     [ "$omit" = reference ] || printf 'reference\n' > "${outref:-reference.cnn}"
     write cnr 'cnr' "${stem}.cnr"
@@ -129,8 +162,14 @@ if [ "$sub" = batch ]; then
     write callcns 'call.cns' "${stem}.call.cns"
     write targetcov 'coverage' "${stem}.targetcoverage.cnn"
     write antitargetcov 'coverage' "${stem}.antitargetcoverage.cnn"
-    write targetbed 'target-bed' "${ref}.target.bed"
-    write antitargetbed 'antitarget-bed' "${ref}.antitarget.bed"
+    write targetbed 'target-bed' "${bedstem}.target.bed"
+    if [ "$method" = hybrid ]; then
+        write antitargetbed 'antitarget-bed' "${bedstem}.antitarget.bed"
+    else
+        # Real cnvkit.py batch --method wgs writes a 0-byte antitarget BED from
+        # GA([]): WGS has no antitarget regions.
+        [ "$omit" = antitargetbed ] || : > "${bedstem}.antitarget.bed"
+    fi
     [ "$omit" = diagrams ] || { printf 'pdf\n' > "${stem}-diagram.pdf"; printf 'png\n' > "${stem}-scatter.png"; }
 elif [ "$sub" = genemetrics ]; then
     out=""; args=("$@"); i=0
