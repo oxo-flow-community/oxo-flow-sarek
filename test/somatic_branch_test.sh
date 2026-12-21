@@ -142,7 +142,7 @@ for wes in true false; do
     done
 
     for mode in success tool_fail missing_output bgzip_fail bgzip_omit \
-                tabix_fail tabix_omit; do
+                tabix_fail tabix_omit stale_index; do
         new_work "muse_sump_${wes}_${mode}"
         render_rule muse_sump "config.wes=$wes" \
             "input[0]=fixtures/muse.txt" > "$W/rule.sh"
@@ -209,6 +209,17 @@ for wes in true false; do
                 fi
                 assert_contains "tabix did not produce" "$W/run.stderr"
                 ;;
+            stale_index)
+                touch -t 202001010000 "$W/fixtures/dbsnp.vcf.gz"
+                touch -t 201901010000 "$W/fixtures/dbsnp.vcf.gz.tbi"
+                if run_shell "$W" STUB_LOG="$W/stub.log"; then
+                    fail "muse_sump wes=$wes: stale dbsnp .tbi older than VCF was touched/accepted"
+                fi
+                assert_contains "dbsnp index is older than its VCF" "$W/run.stderr"
+                if [ -f "$W/stub.log" ] && grep -q '^TOOL:MuSE' "$W/stub.log"; then
+                    fail "muse_sump wes=$wes: MuSE sump was invoked with a stale dbsnp index"
+                fi
+                ;;
         esac
         if [ "$mode" != success ]; then
             assert_not_exists "$T/test_vs_test2.muse.vcf.gz"
@@ -217,7 +228,7 @@ for wes in true false; do
         fi
     done
 done
-echo "  MuSE call/sump (WES+WGS): 20 branch cases PASS"
+echo "  MuSE call/sump (WES+WGS): 22 branch cases PASS (incl. stale dbsnp index fail-closed)"
 
 echo "==> MSIsensor-pro scan, stage and msi branches"
 for mode in success empty_input; do

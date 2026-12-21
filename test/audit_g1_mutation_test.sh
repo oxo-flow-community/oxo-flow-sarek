@@ -254,7 +254,9 @@ if len(removed) != 2:
     raise SystemExit("expected to delete 2 scatter rules, deleted %r" % (removed,))
 open(".g1-mutation-scatter.oxoflow", "w", encoding="utf-8").write("".join(parts))
 PY
-"$OXO" dry-run .g1-mutation-scatter.oxoflow > "$TMP/mut-scatter.out" 2>&1
+"$OXO" dry-run .g1-mutation-scatter.oxoflow \
+    --arg fasta=test/fixtures/reference.fa \
+    --arg fasta_fai=test/fixtures/reference.fa.fai > "$TMP/mut-scatter.out" 2>&1
 grep -q "rule 'gatk_cnnscorevariants_cohort_test' is unreachable" "$TMP/mut-scatter.out" \
     || fail "mutation 9: deleted scatter rules did not reproduce unreachable downstream"
 grep -q "rule 'gatk_filtervarianttranches_cohort_test' is unreachable" "$TMP/mut-scatter.out" \

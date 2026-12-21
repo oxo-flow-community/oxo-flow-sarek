@@ -18,6 +18,10 @@ cleanup() {
 }
 trap cleanup EXIT
 fail() { echo "FAIL(g1 dry-run): $*" >&2; exit 1; }
+# oxo-flow >= 0.38 fails dry-run closed on missing required source inputs.
+# Rules that declare {config.fasta}/{config.fasta_fai} use these tiny tracked
+# fixtures so branch plans can be asserted without /data reference bundles.
+REF_ARGS=(--arg fasta=test/fixtures/reference.fa --arg fasta_fai=test/fixtures/reference.fa.fai)
 rule_block() {
     awk -v name="$1" '
         $0 ~ "^  [0-9]+\\. " name "  \\[run" { f = 1; print; next }
@@ -42,7 +46,7 @@ echo "  WES mosdepth twins scheduled, WGS twins skipped, per-base output in plan
 
 echo "==> G1 dry-run: joint GenomicsDB declared GVCF inputs"
 sed 's/^joint_germline = false$/joint_germline = true/' main.oxoflow > .g1-joint-test-tmp.oxoflow
-"$OXO" dry-run .g1-joint-test-tmp.oxoflow > "$TMPD/joint.txt" 2>&1
+"$OXO" dry-run .g1-joint-test-tmp.oxoflow "${REF_ARGS[@]}" > "$TMPD/joint.txt" 2>&1
 grep -qE "^  [0-9]+\. gatk_genomicsdbimport  \[run" "$TMPD/joint.txt" \
     || fail "joint: gatk_genomicsdbimport not scheduled"
 grep -q 'results/variant_calling/haplotypecaller/test/test.haplotypecaller.g.vcf.gz' "$TMPD/joint.txt" \
@@ -59,7 +63,7 @@ echo "  GenomicsDBImport expands both sample GVCFs and plans workspace output"
 echo "==> G1 dry-run: joint GenomicsDB reference-FAI ordering edge"
 sed 's/^joint_germline = false$/joint_germline = true/; s/^prepare_reference = false$/prepare_reference = true/; s|^fasta_fai = .*|fasta_fai = "results/reference/fai/reference.fasta.fai"|' \
     main.oxoflow > .g1-joint-ref-test-tmp.oxoflow
-"$OXO" dry-run .g1-joint-ref-test-tmp.oxoflow > "$TMPD/joint-ref.txt" 2>&1
+"$OXO" dry-run .g1-joint-ref-test-tmp.oxoflow --arg fasta=test/fixtures/reference.fa > "$TMPD/joint-ref.txt" 2>&1
 grep -qE "^  [0-9]+\. samtools_faidx  \[run" "$TMPD/joint-ref.txt" \
     || fail "joint-ref: samtools_faidx not scheduled"
 grep -qE "^  [0-9]+\. gatk_genomicsdbimport  \[run" "$TMPD/joint-ref.txt" \
@@ -81,7 +85,7 @@ echo "  prepare_reference faidx and GenomicsDB share the declared FAI edge (no r
 echo "==> G1 dry-run: joint scatter GenomicsDB interval edge + full joint scatter chain"
 sed 's/^scatter_gatk = false$/scatter_gatk = true/; s/^joint_germline = false$/joint_germline = true/' \
     main.oxoflow > .g1-joint-scatter-test-tmp.oxoflow
-"$OXO" dry-run .g1-joint-scatter-test-tmp.oxoflow > "$TMPD/joint-scatter.txt" 2>&1
+"$OXO" dry-run .g1-joint-scatter-test-tmp.oxoflow "${REF_ARGS[@]}" > "$TMPD/joint-scatter.txt" 2>&1
 for r in gatk_haplotypecaller_gvcf_scatter_cohort_test_chr1 \
          gatk_genomicsdbimport_scatter_chr1 \
          gatk_genotypegvcfs_scatter_chr1 \
@@ -102,7 +106,7 @@ echo "  joint scatter interval edge declared before GVCFs; HaplotypeCaller/Genom
 
 echo "==> G1 dry-run: non-joint scatter restores full variant chain"
 sed 's/^scatter_gatk = false$/scatter_gatk = true/' main.oxoflow > .g1-scatter-test-tmp.oxoflow
-"$OXO" dry-run .g1-scatter-test-tmp.oxoflow > "$TMPD/scatter.txt" 2>&1
+"$OXO" dry-run .g1-scatter-test-tmp.oxoflow "${REF_ARGS[@]}" > "$TMPD/scatter.txt" 2>&1
 if grep -qi 'unreachable' "$TMPD/scatter.txt"; then
     grep -in 'unreachable' "$TMPD/scatter.txt" >&2 || true
     fail "scatter: dry-run reports unreachable rules"
@@ -163,10 +167,13 @@ grep -q 'if \[ "false" = "true" \]; then MODEL_TYPE=WES; else MODEL_TYPE=WGS; fi
 echo "  DeepVariant WES/WGS plan resolves the model from config.wes"
 
 echo "==> G1 dry-run: Mutect2 paired + tumor-only orientation/contamination wiring"
-printf 'pair_id\texperiment\tcontrol\npair1\ttest\ttest2\ntumoronly\tTO1\t\n' > "$PAIRS_FILE"
+printf 'pair_id\texperiment\tcontrol\npair1\ttest\ttest2\ntumoronly\ttest\t\n' > "$PAIRS_FILE"
 sed 's/^call_mutect2 = false$/call_mutect2 = true/; s/^contamination_estimation = false$/contamination_estimation = true/' \
     main.oxoflow > .g1-mutect2-test-tmp.oxoflow
-"$OXO" dry-run .g1-mutect2-test-tmp.oxoflow > "$TMPD/mutect2.txt" 2>&1
+"$OXO" dry-run .g1-mutect2-test-tmp.oxoflow \
+    --arg contamination_resource=test/fixtures/filtervarianttranches_fixture_resources.vcf.gz \
+    --arg contamination_resource_tbi=test/fixtures/filtervarianttranches_fixture_resources.vcf.gz.tbi \
+    > "$TMPD/mutect2.txt" 2>&1
 for r in gatk_mutect2_paired_pair1 gatk_learnreadorientationmodel_paired_pair1 \
          gatk_getpileupsummaries_paired_pair1 \
          gatk_calculatecontamination_paired_pair1 \
@@ -182,7 +189,7 @@ done
 grep -q -- '--orientation-bias-artifact-priors results/variant_calling/mutect2/test_vs_test2/test_vs_test2.mutect2.artifactprior.tar.gz' \
     "$TMPD/mutect2.txt" \
     || fail "mutect2: paired orientation priors missing from FilterMutectCalls plan"
-grep -q -- '--orientation-bias-artifact-priors results/variant_calling/mutect2/TO1/TO1.mutect2.artifactprior.tar.gz' \
+grep -q -- '--orientation-bias-artifact-priors results/variant_calling/mutect2/test/test.mutect2.artifactprior.tar.gz' \
     "$TMPD/mutect2.txt" \
     || fail "mutect2: tumor-only orientation priors missing from FilterMutectCalls plan"
 grep -q -- '--variant "$VARIANT" --intervals "$VARIANT"' "$TMPD/mutect2.txt" \
@@ -193,31 +200,31 @@ if grep -q '\.mutect2\.filtered\.stats' "$TMPD/mutect2.txt"; then
     fail "mutect2: old .mutect2.filtered.stats still in plan"
 fi
 mto=$(rule_block gatk_mutect2_tumor_only_tumoronly "$TMPD/mutect2.txt")
-printf '%s\n' "$mto" | grep -q -- '--f1r2-tar-gz "$SCRATCH/res/TO1.mutect2.f1r2.tar.gz"' \
+grep -q -- '--f1r2-tar-gz "$SCRATCH/res/test.mutect2.f1r2.tar.gz"' <<< "$mto" \
     || fail "mutect2: tumor-only Mutect2 does not pass --f1r2-tar-gz"
-printf '%s\n' "$mto" | grep -q 'Mutect2 -R "$REF" -I results/recalibrated/TO1/TO1.recal.cram' \
+grep -q 'Mutect2 -R "$REF" -I results/recalibrated/test/test.recal.cram' <<< "$mto" \
     || fail "mutect2: tumor-only Mutect2 alignment input missing"
-if printf '%s\n' "$mto" | grep -q -- '--normal'; then
+if grep -q -- '--normal' <<< "$mto"; then
     fail "mutect2: tumor-only Mutect2 passes --normal"
 fi
 lto=$(rule_block gatk_learnreadorientationmodel_tumor_only_tumoronly "$TMPD/mutect2.txt")
-printf '%s\n' "$lto" | grep -q -- 'LearnReadOrientationModel --input results/variant_calling/mutect2/TO1/TO1.mutect2.f1r2.tar.gz' \
+grep -q -- 'LearnReadOrientationModel --input results/variant_calling/mutect2/test/test.mutect2.f1r2.tar.gz' <<< "$lto" \
     || fail "mutect2: tumor-only LearnReadOrientationModel input missing"
 gto=$(rule_block gatk_getpileupsummaries_tumor_only_tumoronly "$TMPD/mutect2.txt")
-printf '%s\n' "$gto" | grep -q -- '-I results/recalibrated/TO1/TO1.recal.cram' \
+grep -q -- '-I results/recalibrated/test/test.recal.cram' <<< "$gto" \
     || fail "mutect2: tumor-only GetPileupSummaries alignment missing"
-printf '%s\n' "$gto" | grep -q -- '--variant "$VARIANT" --intervals "$VARIANT"' \
+grep -q -- '--variant "$VARIANT" --intervals "$VARIANT"' <<< "$gto" \
     || fail "mutect2: tumor-only GetPileupSummaries variant/intervals missing"
 cto=$(rule_block gatk_calculatecontamination_tumor_only_tumoronly "$TMPD/mutect2.txt")
-printf '%s\n' "$cto" | grep -q -- 'CalculateContamination -I results/intermediates/variant_calling/mutect2/TO1/TO1.pileups.table' \
+grep -q -- 'CalculateContamination -I results/intermediates/variant_calling/mutect2/test/test.pileups.table' <<< "$cto" \
     || fail "mutect2: tumor-only CalculateContamination pileup missing"
-if printf '%s\n' "$cto" | grep -q -- '--matched-normal'; then
+if grep -q -- '--matched-normal' <<< "$cto"; then
     fail "mutect2: tumor-only CalculateContamination passes --matched-normal"
 fi
 fto=$(rule_block gatk_filtermutectcalls_tumor_only_tumoronly "$TMPD/mutect2.txt")
-printf '%s\n' "$fto" | grep -q -- '--contamination-table "$CONTAM" --tumor-segmentation "$SEG"' \
+grep -q -- '--contamination-table "$CONTAM" --tumor-segmentation "$SEG"' <<< "$fto" \
     || fail "mutect2: tumor-only FilterMutectCalls contamination args missing"
-printf '%s\n' "$fto" | grep -q 'CONTAM="results/intermediates/variant_calling/mutect2/TO1/TO1.contamination.table"' \
+grep -q 'CONTAM="results/intermediates/variant_calling/mutect2/test/test.contamination.table"' <<< "$fto" \
     || fail "mutect2: tumor-only FilterMutectCalls contamination path missing"
 echo "  paired + tumor-only orientation, GetPileupSummaries, CalculateContamination, FilterMutectCalls wired"
 
@@ -240,7 +247,7 @@ echo "  tumor-only orientation runs even when contamination_estimation is off; c
 echo "==> G1 dry-run: scatter BAM merge mode"
 sed 's/^scatter_gatk = false$/scatter_gatk = true/; s/^save_output_as_bam = false$/save_output_as_bam = true/; s/^alignment_ext = "cram"$/alignment_ext = "bam"/; s/^recal_index_ext = "cram.crai"$/recal_index_ext = "bam.bai"/' \
     main.oxoflow > .g1-scatter-bam-test-tmp.oxoflow
-"$OXO" dry-run .g1-scatter-bam-test-tmp.oxoflow > "$TMPD/scatter-bam.txt" 2>&1
+"$OXO" dry-run .g1-scatter-bam-test-tmp.oxoflow "${REF_ARGS[@]}" > "$TMPD/scatter-bam.txt" 2>&1
 grep -qE "^  [0-9]+\. merge_index_samtools_cohort_test[^ ]*  \[run" "$TMPD/scatter-bam.txt" \
     || fail "scatter BAM: merge_index_samtools not scheduled"
 grep -q 'if \[ "bam" = "cram" \]; then' "$TMPD/scatter-bam.txt" \
@@ -253,26 +260,26 @@ echo "  scatter merge resolves BAM output + .bam.bai index"
 
 echo "==> G1 dry-run: CNVkit WGS/WES method selection"
 sed 's/^call_cnvkit = false$/call_cnvkit = true/' main.oxoflow > .g1-cnvkit-wgs-test-tmp.oxoflow
-"$OXO" dry-run .g1-cnvkit-wgs-test-tmp.oxoflow > "$TMPD/cnvkit-wgs.txt" 2>&1
+"$OXO" dry-run .g1-cnvkit-wgs-test-tmp.oxoflow "${REF_ARGS[@]}" > "$TMPD/cnvkit-wgs.txt" 2>&1
 grep -qE "^  [0-9]+\. cnvkit_batch_pair1  \[run" "$TMPD/cnvkit-wgs.txt" \
     || fail "CNVkit WGS: cnvkit_batch not scheduled"
 cwg=$(rule_block cnvkit_batch_pair1 "$TMPD/cnvkit-wgs.txt")
-printf '%s\n' "$cwg" | grep -q -- '--method wgs --diagram --scatter' \
+grep -q -- '--method wgs --diagram --scatter' <<< "$cwg" \
     || fail "CNVkit WGS: --method wgs not planned"
-if printf '%s\n' "$cwg" | grep -q 'TARGETS="/data/'; then
+if grep -q 'TARGETS="/data/' <<< "$cwg"; then
     fail "CNVkit WGS: unexpected configured --targets path in plan"
 fi
 sed 's/^call_cnvkit = false$/call_cnvkit = true/; s/^wes = false$/wes = true/; s|^cnvkit_targets = ""|cnvkit_targets = "/data/references/GRCh38/Annotation/intervals.bed"|' \
     main.oxoflow > .g1-cnvkit-wes-test-tmp.oxoflow
-"$OXO" dry-run .g1-cnvkit-wes-test-tmp.oxoflow > "$TMPD/cnvkit-wes.txt" 2>&1
+"$OXO" dry-run .g1-cnvkit-wes-test-tmp.oxoflow "${REF_ARGS[@]}" > "$TMPD/cnvkit-wes.txt" 2>&1
 grep -qE "^  [0-9]+\. cnvkit_batch_pair1  \[run" "$TMPD/cnvkit-wes.txt" \
     || fail "CNVkit WES: cnvkit_batch not scheduled"
 cew=$(rule_block cnvkit_batch_pair1 "$TMPD/cnvkit-wes.txt")
-printf '%s\n' "$cew" | grep -q -- '--method hybrid --diagram --scatter' \
+grep -q -- '--method hybrid --diagram --scatter' <<< "$cew" \
     || fail "CNVkit WES: --method hybrid not planned"
-printf '%s\n' "$cew" | grep -q 'TARGETS="/data/references/GRCh38/Annotation/intervals.bed"' \
+grep -q 'TARGETS="/data/references/GRCh38/Annotation/intervals.bed"' <<< "$cew" \
     || fail "CNVkit WES: configured targets not planned"
-printf '%s\n' "$cew" | grep -q -- '--targets "$TARGETS"' \
+grep -q -- '--targets "$TARGETS"' <<< "$cew" \
     || fail "CNVkit WES: --targets argument not planned"
 echo "  CNVkit plans WGS without targets and WES hybrid with configured targets"
 
