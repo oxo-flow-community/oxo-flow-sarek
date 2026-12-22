@@ -26,8 +26,10 @@ reports and a MultiQC report.
 Every optional upstream branch is ported alongside the default path and gated
 by config flags: reference preparation (`prepare_reference`), the `bwa-mem2`
 aligner (`aligner = "bwa-mem2"`), BAM output mode
-(`save_output_as_bam = true`), UMI consensus preprocessing
-(`umi_read_structure = "3M2S+T"`), optional callers FreeBayes, Strelka2,
+(`save_output_as_bam = true` with `alignment_ext = "bam"` and
+`recal_index_ext = "bam.bai"`), UMI consensus preprocessing
+(`umi_read_structure = "3M2S+T"`, requires `split_parts = false` and
+`mapped_bam = "0001"`), optional callers FreeBayes, Strelka2,
 Manta, bcftools mpileup, TIDDIT (plus somatic TIDDIT/SVDB and somatic
 FreeBayes / bcftools mpileup pair legs via `config/somatic_pairs.tsv`),
 goleft indexcov (WGS only), DeepVariant, MuSE, MSIsensor-pro, CNVkit, LoFreq,
@@ -111,19 +113,29 @@ cd oxo-flow-sarek
   reads into parts of `split_fastq` read pairs (~50M default): the default
   `split_parts = true` path discovers and aligns every emitted part (no input
   cap; requires `mapped_bam = "sorted"`), while `split_parts = false` aligns
-  only part 0001 (~50M-pair single-part cap). `split_parts = false` is not a
+  only part 0001 (~50M-pair single-part cap) and requires
+  `mapped_bam = "0001"` (not auto-adjusted). `split_parts = false` is not a
   validated configuration on engines older than 0.17.
-- **Compute** — up to 24 CPUs / 36 GB per rule (BWA-MEM: 24 threads / 30G;
-  VEP: 6 threads / 36G); most other rules use fewer resources.
+- **Compute** — up to 24 CPUs / 72 GB per rule (BWA-MEM/BWA-MEM2: 24 threads /
+  30G; MuSE call/sump, LoFreq, MSIsensor-pro and MSIsensor2: 12 threads / 72G;
+  VEP/snpEff: 6 threads / 36G).
 - **Tools / environments** — every computational rule declares a pinned conda
   environment under `envs/`. **Conda or mamba is required**; `oxo-flow run`
   creates each content-addressed environment (`<name>-<hash8>`) from its spec
-  on first use and reuses it; `oxo-flow env list main.oxoflow` and `oxo-flow
-  env check main.oxoflow` inspect/verify them (`env check` does not build).
-  For pre-staged/offline hosts create the exact runtime env with `conda env
-  create -n <yaml-name>-<sha256(envs/<spec>)[:8]> -f envs/<spec>`. No container
-  runtime is required. The opt-in DeepVariant branch uses
-  `envs/deepvariant.yaml` (prebuilt 1.10.0 binaries/models fetched and
+  on first use and reuses it. `oxo-flow env list main.oxoflow` lists the
+  declared rule environments; on engine v0.38.0
+  `oxo-flow env check main.oxoflow` validates the declared specs and backend
+  availability only — it does not build environments and does **not** verify
+  that a content-addressed environment is already installed (it can report
+  all ✓ when none of the sarek `<name>-<hash8>` envs exist). To check
+  installed environments use `conda env list` (look for `<name>-<hash8>`) or
+  the env names printed when `oxo-flow run` builds them. For
+  pre-staged/offline hosts create the exact runtime env with `conda env
+  create -n <yaml-name>-<sha256(envs/<spec>)[:8]> -f envs/<spec>` (for
+  example `bwa-samtools-6f827638` for `envs/bwa-samtools.yaml`, the SHA-256 of
+  the spec bytes). No container runtime is required. The opt-in DeepVariant
+  branch uses `envs/deepvariant.yaml` (prebuilt 1.10.0 binaries/models
+  fetched and
   checksum-verified at env build time; see `PORTING.md` for the artifact
   cache details). **Host requirement:** the official 1.10.0 native modules
   require **GLIBC >= 2.34**; hosts with older glibc (for example Rocky Linux
@@ -218,8 +230,20 @@ VEP annotation additionally requires `vep_dir_cache` (a version-112 GRCh38
 cache) and `--arg vep_cache_ready=true`; joint germline needs `known_snps` /
 `known_snps_tbi`; somatic callers use pairs in `config/somatic_pairs.tsv`
 (`pair_id`, `experiment`=tumor, `control`=normal; empty control = tumor-only).
-`split_parts = false` aligns only part 0001; the default `split_parts = true`
-aligns every fastp part (no input cap). See Configuration for all 101 keys.
+Coupled settings must be changed together (the workflow does not auto-adjust
+them):
+- BAM output mode: `--arg save_output_as_bam=true --arg alignment_ext=bam --arg recal_index_ext=bam.bai`.
+  Setting only `save_output_as_bam=true` leaves BQSR/calling inputs looking
+  for CRAM and drops those rules from the plan as unreachable.
+- Single-part alignment: `--arg split_parts=false --arg mapped_bam=0001`.
+  Setting only `split_parts=false` leaves MarkDuplicates and downstream
+  calling waiting on `{sample}.sorted.bam` and unreachable.
+- UMI consensus: `--arg umi_read_structure=3M2S+T --arg split_parts=false --arg mapped_bam=0001`.
+  UMI is unsupported with `split_parts = true`: with the default
+  `split_parts = true`, both fastp rules are skipped while the split-part
+  merge is scheduled, so the plan gives no fastp parts and fails at runtime.
+The default `split_parts = true` aligns every fastp part (no input cap). See
+Configuration for all 101 keys.
 
 ### Outputs and QC
 
@@ -228,6 +252,9 @@ Representative deliverables under `out_dir` (default `results/`):
 - `preprocessing/` — `fastp/` trimmed/split FASTQ parts, `umi/` UMI
   consensus/grouped BAMs, `mapped/` alignment BAMs, `markduplicates/`
   markdup BAM/CRAM + metrics, `recal_table/` BQSR tables.
+- `recalibrated/` — BQSR recalibrated alignments
+  (`{sample}/{sample}.recal.{alignment_ext}` + matching `.crai`/`.bam.bai`
+  index) consumed by all variant callers.
 - `reports/` — `fastqc/`, `fastp/`, `mosdepth/`, `markduplicates/`,
   `samtools/`, `bcftools/`, `vcftools/`, `EnsemblVEP/`, `SnpEff/`,
   `ngscheckmate/`, `umi/`.
@@ -236,7 +263,12 @@ Representative deliverables under `out_dir` (default `results/`):
   `mutect2/`, `muse/`, `cnvkit/`, `ascat/`, `controlfreec/`,
   `msisensor2/`, `msisensorpro/`, `lofreq/`, `varlociraptor/`, `indexcov/`,
   `bcftools/`, `bcftoolssomatic/`, `freebayessomatic/`, `mantasomatic/`, ...)
-  and joint-germline files (`joint_germline*`, VQSR tranches/recal tables).
+  and joint-germline files under
+  `variant_calling/haplotypecaller/joint_variant_calling/`
+  (`joint_germline*.vcf.gz`, VQSR tranches/recal tables).
+- `intervals/` — per-chromosome BEDs when `scatter_gatk = true`;
+  `intermediates/` — Mutect2 contamination pileup/contamination/segmentation
+  tables when `contamination_estimation = true`.
 - `annotation/` — per-caller VEP/snpEff-annotated VCFs when enabled;
   `reference/` — reference preparation outputs when `prepare_reference=true`.
 - `multiqc_report.html` (+ `multiqc_data/`, `multiqc_plots/`) at `out_dir` —
@@ -275,12 +307,12 @@ and port-specific helpers (`split_parts = true`, `merge_wait_timeout`,
 | `aligner` | "bwa-mem" | `bwa-mem` (default) or `bwa-mem2` |
 | `trim_fastq` | false | bool; run fastp trimming even without splitting |
 | `split_fastq` | 50000000 | int; read pairs per fastp part (`--split_by_lines = split_fastq * 4`); ~50M default |
-| `split_parts` | true | bool; default true — discover all fastp parts and align/merge every part (no input cap; requires `mapped_bam="sorted"`); false forces single-part path (only part 0001, ~50M-pair cap) |
-| `mapped_bam` | "sorted" | string; mapped-BAM stem fed to MarkDuplicates (`sorted` with split_parts=true; `0001` for the single-part path) |
+| `split_parts` | true | bool; default true — discover all fastp parts and align/merge every part (no input cap; requires `mapped_bam="sorted"`); false forces single-part path (only part 0001, ~50M-pair cap) and **requires `mapped_bam="0001"`** (not auto-set) |
+| `mapped_bam` | "sorted" | string; mapped-BAM stem fed to MarkDuplicates: `sorted` with `split_parts=true`, `0001` when `split_parts=false`; set together with `split_parts` (not auto-adjusted) |
 | `merge_wait_timeout` | 1800 | int; seconds to wait for split parts/part BAMs before failing closed |
 | `length_required` | 15 | int; fastp minimum read length (bp; 0 = tool default) |
 | `wes` | false | bool; WES mode (mosdepth, deepvariant model, CNVkit method) |
-| `save_output_as_bam` | false | bool; publish BAM instead of CRAM |
+| `save_output_as_bam` | false | bool; publish BAM instead of CRAM; **requires `alignment_ext="bam"` and `recal_index_ext="bam.bai"`** (set all three together) |
 | `joint_germline` | false | bool; joint GVCF genotyping (GenomicsDBImport + GenotypeGVCFs + VQSR) |
 | `gatk_pcr_indel_model` | "CONSERVATIVE" | GATK PCR indel model (`CONSERVATIVE`, ...) |
 | `seq_platform` | "ILLUMINA" | string; read-group PL value |
@@ -291,9 +323,9 @@ and port-specific helpers (`split_parts = true`, `merge_wait_timeout`,
 | `skip_bcftools` | false | bool; skip this QC/output step |
 | `skip_vcftools` | false | bool; skip this QC/output step |
 | `skip_multiqc` | false | bool; skip this QC/output step |
-| `alignment_ext` | "cram" | string; extension/label for alignment stage (upstream alignment_ext) |
-| `recal_index_ext` | "cram.crai" | string; extension/label for recalibration index stage |
-| `umi_read_structure` | (empty) | string; fgbio read structure (empty = UMI flow off; e.g. `3M2S+T`) |
+| `alignment_ext` | "cram" | string; `cram` (default) or `bam` when `save_output_as_bam=true`; must match `recal_index_ext` |
+| `recal_index_ext` | "cram.crai" | string; matching recalibration index extension: `cram.crai` (default) or `bam.bai` in BAM mode |
+| `umi_read_structure` | (empty) | string; fgbio read structure (empty = UMI flow off; e.g. `3M2S+T`); **requires `split_parts=false` and `mapped_bam="0001"`** |
 | `group_by_umi_strategy` | "Adjacency" | string; UMI grouping strategy (upstream default) |
 | `joint_interval_name` | "whole_genome" | string; joint-genotyping interval name |
 | `scatter_gatk` | false | bool; per-chromosome scatter/gather for BQSR/ApplyBQSR/HaplotypeCaller/joint GenotypeGVCFs |
@@ -354,12 +386,12 @@ and port-specific helpers (`split_parts = true`, `merge_wait_timeout`,
 | `msisensorpro_scan` | `"REPLACE_WITH_GRCh38_BUNDLE/Annotation/MSIsensorPro/Homo_sapiens_assembly38.msisensor_scan.list"` | path; msi-scan list path |
 | `call_cnvkit` | false | bool; CNVkit CNV calling |
 | `cnvkit_targets` | (empty) | path; target BED for WES hybrid CNVkit (optional for WGS) |
-| `call_lofreq` | false | bool; LoFreq SNV/indel caller (tumor-only cohort fan-out) |
+| `call_lofreq` | false | bool; LoFreq SNV/indel caller (cohort fan-out over every sample; upstream wires LoFreq only on the tumor-only path) |
 | `call_ascat` | false | bool; ASCAT somatic copy number/purity |
 | `ascat_alleles` | `"REPLACE_WITH_GRCh38_BUNDLE/Annotation/ASCAT/G1000_alleles_hg38_chr22.txt"` | path; G1000 allele files prefix/directory |
 | `ascat_loci` | `"REPLACE_WITH_GRCh38_BUNDLE/Annotation/ASCAT/G1000_loci_hg38_chr22.txt"` | path; G1000 loci files prefix/directory |
-| `ascat_purity` | (empty) | float; ASCAT purity override (0 = estimate) |
-| `ascat_ploidy` | (empty) | int/float; ASCAT ploidy override (0 = estimate) |
+| `ascat_purity` | (empty) | float; optional manual ASCAT purity (`rho_manual`); **empty string (default) = estimate**; a numeric value including `0` is passed explicitly to runAscat |
+| `ascat_ploidy` | (empty) | int/float; optional manual ASCAT ploidy (`psi_manual`); **empty string (default) = estimate**; a numeric value including `0` is passed explicitly to runAscat |
 | `ascat_penalty` | "70" | float; ASCAT penalty |
 | `ascat_genome` | "hg38" | string; ASCAT genomeVersion (hg19, hg38) |
 | `call_controlfreec` | false | bool; Control-FREEC somatic CNV calling |
@@ -378,7 +410,7 @@ and port-specific helpers (`split_parts = true`, `merge_wait_timeout`,
 | `contamination_resource` | `"REPLACE_WITH_GRCh38_BUNDLE/Annotation/GATKBundle/af-only-gnomad.hg38.vcf.gz"` | path; common-variant sites VCF for contamination estimation |
 | `contamination_resource_tbi` | `"REPLACE_WITH_GRCh38_BUNDLE/Annotation/GATKBundle/af-only-gnomad.hg38.vcf.gz.tbi"` | path; index for contamination_resource |
 | `tools_ngscheckmate` | false | bool; NGSCheckMate sample-identity QC |
-| `freebayes_filter` | 30 | string; vcffilter expression for FreeBayes (upstream default) |
+| `freebayes_filter` | 30 | number; QUAL threshold for FreeBayes VCF filtering (upstream default `30`; interpolated as `QUAL > {value}`) |
 | `ngscheckmate_bed` | `"REPLACE_WITH_GRCh38_BUNDLE/Annotation/NGSCheckMate/SNP_GRCh38_hg38_wChr.bed"` | path; NGSCheckMate SNP position BED |
 | `known_snps` | `"REPLACE_WITH_GRCh38_BUNDLE/Annotation/GATKBundle/1000G_omni2.5.hg38.vcf.gz"` | path; 1000G omni2.5 SNP VCF for joint VQSR |
 | `known_snps_tbi` | `"REPLACE_WITH_GRCh38_BUNDLE/Annotation/GATKBundle/1000G_omni2.5.hg38.vcf.gz.tbi"` | path; index for known_snps |
@@ -401,7 +433,7 @@ carry a reason + evidence.
 | BWA_MEM | `bwa_mem` | bwa 0.7.17 (envs/bwa-samtools.yaml; the 0.7.19 image is used by the prepare_reference rules) | upstream default aligner is `bwa-mem`, not `bwa-mem2`; read-group flags from sarek.nf; prefix `{meta.id}.{reads[0] token}` = `test.0001` under split_fastq; the same env pins samtools 1.21 + htslib 1.21 (the newest zlib-1.2-compatible pair for bwa 0.7.17; samtools 1.22+ requires libzlib >=1.3.1) |
 | BWA_MEM2 | `bwa_mem2` | bwa-mem2 2.2.1 | `aligner = "bwa-mem2"` (upstream `params.aligner`); same `-K 100000000 -Y -R` args as BWA_MEM; shares bwa_mem's output path — the two rules are mutually exclusive via `when`, all downstream rules are unchanged; index from `bwa_mem2_index_dir` |
 | GATK4_MARKDUPLICATES | `gatk_markduplicates` | gatk4 4.5.0.0 (envs/gatk4.yaml; upstream module pin at this tag is 4.6.2.0 for some processes) | default CRAM branch (`save_output_as_bam=false`) |
-| GATK4_MARKDUPLICATES (BAM branch) | `gatk_markduplicates_bam` | gatk4 4.5.0.0 (envs/gatk4.yaml; upstream module pin at this tag is 4.6.2.0 for some processes) | `save_output_as_bam = true`; `--CREATE_INDEX true`, no CRAM conversion; `.md.bai` renamed to `.md.bam.bai` (upstream BAM_MERGE_INDEX_SAMTOOLS); downstream rules read `{config.alignment_ext}` / `{config.recal_index_ext}` (set `"bam"` / `"bam.bai"` together) |
+| GATK4_MARKDUPLICATES (BAM branch) | `gatk_markduplicates_bam` | gatk4 4.5.0.0 (envs/gatk4.yaml; upstream module pin at this tag is 4.6.2.0 for some processes) | `save_output_as_bam = true`; `--CREATE_INDEX true`, no CRAM conversion; `.md.bai` renamed to `.md.bam.bai` (upstream BAM_MERGE_INDEX_SAMTOOLS); downstream rules read `{config.alignment_ext}` / `{config.recal_index_ext}` (required together with `save_output_as_bam = true`: `"bam"` / `"bam.bai"`) |
 | MOSDEPTH (post-MD) | `mosdepth_md` (WGS) / `mosdepth_md_wes` (WES) | mosdepth 0.3.14 (exact env pin) | `when` selects `!config.wes` vs `config.wes`. WGS: ext.prefix `{meta.id}.md`, `-n --by 500` + `--fast-mode` (`--fast-mode` additionally gated on `config.mosdepth_fast_mode`, upstream 3.12.0 #2351, default true) → regions BED/CSI. WES: upstream ext.args is empty, so the twin runs mosdepth without `-n/--by/--fast-mode` and publishes the actual per-base BED/CSI outputs instead of failing on missing regions |
 | SAMTOOLS_STATS (post-MD) | `samtools_stats_md` | samtools 1.24 | ext.prefix `{meta.id}.md.{alignment_ext}`; 1.24 is the version in the `htslib_samtools` stats/index images (the BWA env pins samtools 1.21 + htslib 1.21 for bwa 0.7.17's zlib-1.2 ABI) |
 | GATK4_BASERECALIBRATOR | `gatk_baserecalibrator` | gatk4 4.5.0.0 (envs/gatk4.yaml; upstream module pin at this tag is 4.6.2.0 for some processes) | known-sites = dbsnp + Mills gold standard + known indels (GRCh38); single whole-genome job by default; per-chromosome jobs under `scatter_gatk = true` (see the scatter/gather row) |
@@ -421,7 +453,7 @@ carry a reason + evidence.
 | PREPARE_GENOME (BWAMEM2_INDEX) | `bwamem2_index` | bwa-mem2 2.2.1 | same gating/prefix note; `results/reference/bwamem2/index.{0123,amb,ann,bwt.2bit.64,pac}` |
 | PREPARE_GENOME (GATK4_CREATESEQUENCEDICTIONARY) | `gatk_createsequencedictionary` | gatk4 4.5.0.0 (envs/gatk4.yaml; upstream module pin at this tag is 4.6.2.0 for some processes) | `--URI` is the fasta basename as upstream; the port passes an explicit `--OUTPUT "$SCRATCH/ref/reference.dict"` so the dictionary lands at the fixed output path (the earlier implicit-output/mv assumed GATK wrote the dict into the repo root, while GATK writes it beside the reference, so that path would fail when `prepare_reference` runs) |
 | PREPARE_GENOME (SAMTOOLS_FAIDX) | `samtools_faidx` | samtools 1.24 | indexes a scratch-dir symlink of the fasta (the `{config.fasta}` path is treated as read-only; no multi-GB copy); output `results/reference/fai/reference.fasta.fai` |
-| SAREK_UMI (FGBIO_FASTQTOBAM → SAMTOOLS_BAM2FQ → BWA_MEM → FGBIO_GROUPREADSBYUMI → FGBIO_CALLMOLECULARCONSENSUSREADS → BAM_CONVERT_SAMTOOLS → FASTP) | `fgbio_fastqtobam`, `samtools_bam2fq_umi`, `bwa_mem_umi`, `fgbio_groupreadsbyumi`, `fgbio_callmolecularconsensusreads`, `samtools_bam2fq_consensus`, `fastp_umi` | fgbio 3.1.2, bwa 0.7.17 (envs/bwa-samtools.yaml), samtools 1.24, fastp 1.1.0 | `umi_read_structure` set (e.g. `"3M2S+T"`); `fastp_umi` shares the fastp output paths so BWA-MEM downstream is untouched; GroupReadsByUmi histogram/metrics go to `reports/umi/`; see deviations for the BAM_CONVERT_SAMTOOLS collapse |
+| SAREK_UMI (FGBIO_FASTQTOBAM → SAMTOOLS_BAM2FQ → BWA_MEM → FGBIO_GROUPREADSBYUMI → FGBIO_CALLMOLECULARCONSENSUSREADS → BAM_CONVERT_SAMTOOLS → FASTP) | `fgbio_fastqtobam`, `samtools_bam2fq_umi`, `bwa_mem_umi`, `fgbio_groupreadsbyumi`, `fgbio_callmolecularconsensusreads`, `samtools_bam2fq_consensus`, `fastp_umi` | fgbio 3.1.2, bwa 0.7.17 (envs/bwa-samtools.yaml), samtools 1.24, fastp 1.1.0 | `umi_read_structure` set (e.g. `"3M2S+T"`) with `split_parts = false` and `mapped_bam = "0001"` (UMI is unsupported with `split_parts = true`); `fastp_umi` shares the fastp output paths so BWA-MEM downstream is untouched; GroupReadsByUmi histogram/metrics go to `reports/umi/`; see deviations for the BAM_CONVERT_SAMTOOLS collapse |
 | BAM_VARIANT_CALLING_FREEBAYES (FREEBAYES_GERMLINE, BCFTOOLS_SORT, TABIX_VC, VCFLIB_VCF_FILTER, TABIX_FILT) | `freebayes`, `bcftools_sort_freebayes`, `tabix_freebayes`, `vcffilter_freebayes`, `tabix_freebayes_filt` | freebayes 1.3.10, bcftools 1.23.1, vcflib 1.0.14 | `call_freebayes = true`; `--min-alternate-fraction 0.1 --min-mapping-quality 1`; QUAL filter threshold from `freebayes_filter` (30, upstream `params.freebayes_filter`); all four VCFs/TBI published to `variant_calling/freebayes/{sample}/` as upstream |
 | STRELKA_GERMLINE | `strelka_germline` | strelka 2.9.10 | `call_strelka = true`; ext.prefix `{meta.id}.strelka`; email-check disabled via a portable `sed -i.bak`; Strelka 2.9.10 writes `genome.S1.vcf.gz` + `variants.vcf.gz`, which upstream `STRELKA_GERMLINE` normalizes by globbing the single `genome.*.vcf.gz` to `.strelka.genome.vcf.gz` and `.strelka.variants.vcf.gz` (+ `.tbi`) |
 | MANTA_GERMLINE | `manta_germline` | manta 1.6.0 | `call_manta = true`; ext.prefix `{meta.id}.manta`; only the `diploid_sv` pair is published — candidateSmallIndels/candidateSV stay in the workdir exactly as upstream |
@@ -433,9 +465,9 @@ carry a reason + evidence.
 | Joint germline (GATK4_HAPLOTYPECALLER GVCF, GATK4_GENOMICSDBIMPORT, GATK4_GENOTYPEGVCFS, BCFTOOLS_SORT, GATK4_MERGEVCFS, GATK4_VARIANTRECALIBRATOR SNP+INDEL, GATK4_APPLYVQSR SNP+INDEL) | `gatk_haplotypecaller_gvcf`, `gatk_genomicsdbimport`, `gatk_genotypegvcfs`, `bcftools_sort_joint`, `gatk_mergevcfs_joint`, `gatk_variantrecalibrator_snp`, `gatk_variantrecalibrator_indel`, `gatk_applyvqsr_snp`, `gatk_applyvqsr_indel` | gatk4 4.5.0.0 (envs/gatk4.yaml; upstream module pin at this tag is 4.6.2.0 for some processes), bcftools 1.23.1 | `joint_germline = true`; GenomicsDBImport declares the per-sample GVCFs through `expand_inputs` (`config.samples_list`) instead of globbing, keeps the reference `.fai` as a declared fixed input before the expanded GVCFs (so `prepare_reference = true` orders `samtools_faidx` before GenomicsDB with no SCI-AGG-RACE warning), clears any stale `.joint` workspace, and validates `callset.json`; VQSR resource labels from `conf/igenomes.config` GRCh38 (1000G omni2.5 SNP → `known_snps`, dbsnp; gatk+mills indels); upstream prefixes `joint_variant_calling_SNP/INDEL` (VQSR intermediates unpublished upstream — the port keeps them under `results/` for DAG handoff); final `joint_germline_recalibrated.vcf.gz`; one whole-genome interval from the fasta `.fai` by default, per-chromosome under `scatter_gatk = true` (see the scatter/gather row) |
 | Joint VCF QC + VEP | `bcftools_stats_joint`, `vcftools_tstv_count_joint`, `vcftools_tstv_qual_joint`, `vcftools_filter_summary_joint`, `ensemblvep_vep_joint` | bcftools 1.23.1, vcftools 0.1.17, ensembl-vep 112.0 | upstream runs VCF_QC + VEP on the joint VCF (`vcf_all`); the per-sample QC/VEP rules are gated off in joint mode and these cohort rules take over (prefix `joint_germline_recalibrated`) |
 | MULTIQC | `multiqc` | multiqc 1.35 | fan-in over all report producers (depends_on covers the gated branches — skipped rules auto-satisfy); resolves `assets/multiqc_config.yml` to an absolute path before `cd` (so non-default `config.out_dir` works), clears stale report outputs before running, validates `multiqc_report.html`, and links the shipped logo via `--cl-config "custom_logo: …"`, mirroring the nf-core multiqc module's logo argument |
-| PREPARE_INTERVALS (BUILD_INTERVALS, CREATE_INTERVALS_BED, TABIX_BGZIPTABIX) + per-interval scatter/gather of BQSR / ApplyBQSR / HaplotypeCaller / joint GenotypeGVCFs (GATK4_GATHERBQSRREPORTS, CRAM/BAM_MERGE_INDEX_SAMTOOLS, GATK4_MERGEVCFS) | `create_intervals_bed`, `tabix_interval`, `gatk_baserecalibrator_scatter`, `gatk_gatherbqsrreports`, `gatk_applybqsr_scatter`, `merge_index_samtools`, `gatk_haplotypecaller_scatter`, `gatk_mergevcfs_scatter`, `gatk_haplotypecaller_gvcf_scatter`, `gatk_genomicsdbimport_scatter`, `gatk_genotypegvcfs_scatter`, `bcftools_sort_joint_scatter`, `gatk_mergevcfs_joint_scatter` | gawk 5.3.0, samtools 1.24, gatk4 4.5.0.0 | `scatter_gatk = true` (default off). Deviation: the engine's scatter fan-out takes a **static** value list, so intervals are one per chromosome (`config.chromosomes` — keep it in sync with the fasta `.fai`) instead of upstream's duration-binned windows (`nucleotides_per_second`); every downstream gather is exact and writes the same paths as the single-job branch, so results are identical — the branch adds per-contig parallelism, it does not change outputs. The non-joint scatter branch restores and schedules `gatk_haplotypecaller_scatter` + `gatk_mergevcfs_scatter` (25 chromosomes x samples; dry-run asserts the full 50-producer chain plus cnnscore/filtertranches/QC and zero `unreachable` rules); the CRAM merge uses `-O cram,version=3.0 --reference "$REF"` (no invalid `-C` flag; BAM mode uses `-O bam`). The scatter/gather shells have validate/dry-run/`bash -n` coverage; a full live run on a multi-chromosome reference is recommended before production use. |
+| PREPARE_INTERVALS (BUILD_INTERVALS, CREATE_INTERVALS_BED, TABIX_BGZIPTABIX) + per-interval scatter/gather of BQSR / ApplyBQSR / HaplotypeCaller / joint GenotypeGVCFs (GATK4_GATHERBQSRREPORTS, CRAM/BAM_MERGE_INDEX_SAMTOOLS, GATK4_MERGEVCFS) | `create_intervals_bed`, `tabix_interval`, `gatk_baserecalibrator_scatter`, `gatk_gatherbqsrreports`, `gatk_applybqsr_scatter`, `merge_index_samtools`, `gatk_haplotypecaller_scatter`, `gatk_mergevcfs_scatter`, `gatk_haplotypecaller_gvcf_scatter`, `gatk_genomicsdbimport_scatter`, `gatk_genotypegvcfs_scatter`, `bcftools_sort_joint_scatter`, `gatk_mergevcfs_joint_scatter` | gawk 5.3.0, samtools 1.24, gatk4 4.5.0.0 | `scatter_gatk = true` (default off). Deviation: the engine's scatter fan-out takes a **static** value list, so intervals are one per chromosome (`config.chromosomes` — keep it in sync with the fasta `.fai`) instead of upstream's duration-binned windows (`nucleotides_per_second`); every downstream gather is exact and writes the same paths as the single-job branch, so results are identical — the branch adds per-contig parallelism, it does not change outputs. The non-joint scatter branch restores and schedules `gatk_haplotypecaller_scatter` + `gatk_mergevcfs_scatter` (25 chromosomes x samples; dry-run asserts the full 50-producer chain plus cnnscore/filtertranches/QC and zero `unreachable` rules); the CRAM merge uses `-O cram,version=3.0 --reference "$REF"` (no invalid `-C` flag; BAM mode uses `-O bam`). The scatter/gather shells have validate/dry-run plan assertions and `bash -n` coverage (all rendered shells); stub-shell tests execute `gatk_genomicsdbimport_scatter` and `merge_index_samtools`, while the remaining scatter/gather shells are dry-run/`bash -n` only. A full live run on a multi-chromosome reference is recommended before production use. |
 | fastp split parts (multi-part BWA_MEM + BAM_MERGE_INDEX_SAMTOOLS) | `fastp_split`, `bwa_mem_split`, `bwa_mem2_split`, `bam_merge_index_samtools` | fastp 1.1.0, bwa 0.7.17 / bwa-mem2 2.2.1, samtools 1.24 | `split_parts = true` (default on since the data-loss fix; the off state
-  pins `mapped_bam = "0001"` and aligns part 0001 only) — fastp's `--split_by_lines` parts are enumerated at runtime via the engine's `output_pattern` primitive (data-dependent part count, exactly like upstream's channel scan) and the per-part BWA_MEM/BWA_MEM2 + BAM_MERGE_INDEX_SAMTOOLS fan-out is reproduced: every part is aligned (`{sample}.NNNN.bam`, upstream prefix `{meta.id}.{token}`) and merged + indexed into `{sample}.sorted.bam` (upstream MERGE_BAM prefix `{meta.id}.sorted`) before MarkDuplicates — no input cap. Requires `mapped_bam = "sorted"`; not supported with `umi_read_structure`. See the deviation note below for the merge gating design. Requires the engine's `output_pattern` primitive — available on the oxo-flow 0.17 line (engine floor 0.17.0) |
+  requires setting `mapped_bam = "0001"` (not auto-adjusted) and aligns part 0001 only) — fastp's `--split_by_lines` parts are enumerated at runtime via the engine's `output_pattern` primitive (data-dependent part count, exactly like upstream's channel scan) and the per-part BWA_MEM/BWA_MEM2 + BAM_MERGE_INDEX_SAMTOOLS fan-out is reproduced: every part is aligned (`{sample}.NNNN.bam`, upstream prefix `{meta.id}.{token}`) and merged + indexed into `{sample}.sorted.bam` (upstream MERGE_BAM prefix `{meta.id}.sorted`) before MarkDuplicates — no input cap. Requires `mapped_bam = "sorted"`; not supported with `umi_read_structure`. See the deviation note below for the merge gating design. Requires the engine's `output_pattern` primitive — available on the oxo-flow 0.17 line (engine floor 0.17.0) |
 | Mutect2 (paired + tumor-only, FilterMutectCalls, optional GetPileupSummaries → CalculateContamination) | `call_mutect2` (+ `contamination_estimation`) | off | pair-fanned via `config/somatic_pairs.tsv` (`pair_id, experiment=tumor, control=normal`; empty control = tumor-only). Deviation: Mutect2's optional `--germline-resource` / `--panel-of-normals` inputs are not wired; `contamination_estimation` instead uses `contamination_resource`/`contamination_resource_tbi` (gnomAD sites) for GetPileupSummaries, which now passes the required `--variant` and `--intervals` (upstream falls back to the variant VCF when no intervals file is supplied) and writes all intermediate pileups/contamination/segmentation tables under `{config.out_dir}/intermediates/...`. Adopted from 3.11/3.12: `FilterMutectCalls --stats` receives the caller stats file (upstream #2358, the rules stage `*.mutect2.stats` as an input); the paired vs tumor-only rule split carries the `meta.normal_id`-conditional normal-sample argument (upstream `conf/modules/mutect2.config:22`); `config.force_call_alleles` adds `--alleles` via the complementary when-gated co-writers `gatk_mutect2_{paired,tumor_only}_alleles` (upstream #2365; `--force_call_alleles_tbi` auto-generated in-task); all Mutect2 rules (paired and tumor-only, including the `_alleles` co-writers) declare and publish the upstream `--f1r2-tar-gz` artifact (`{pair}.mutect2.f1r2.tar.gz` / `{experiment}.mutect2.f1r2.tar.gz`; no phantom `.baf.tsv` output, no `|| true` masking); `gatk_learnreadorientationmodel_paired` and `gatk_learnreadorientationmodel_tumor_only` consume it (upstream 3.12.0 runs `LearnReadOrientationModel` unconditionally on every Mutect2 call, tumor-only included), and both `gatk_filtermutectcalls_paired` and `gatk_filtermutectcalls_tumor_only` pass `--orientation-bias-artifact-priors` plus the contamination/segmentation tables when contamination estimation ran; `gatk_getpileupsummaries_tumor_only` and `gatk_calculatecontamination_tumor_only` implement the upstream `contamination_resource_provided` tumor-only branch (no matched normal); filtering stats are published as `<filtered.vcf.gz>.filteringStats.tsv` (the actual GATK suffix) |
 | Strelka2 somatic | `call_strelka_somatic` | off | paired only (upstream `configureStrelkaSomaticWorkflow.py` requires a normal BAM — tumor-only pairs skip it); Strelka 2.9.10 lowercase `somatic.snvs/indels.vcf.gz` outputs are normalized to `{pair}.strelka.somatic_snvs/.somatic_indels.vcf.gz` (+ `.tbi`) as upstream |
 | Manta somatic SV | `call_manta_somatic` | off | paired only (tumor-only SV runs the per-sample germline `manta_germline`); publishes somaticSV.vcf.gz |
@@ -468,10 +500,12 @@ Deviations (all documented, nothing silently dropped):
   healthy pipeline. `split_parts = true` is the default (flipped by the
   data-loss fix — the historical default aligned part `0001.` only, silently
   dropping parts 0002+ that fastp's multi-thread `--split_by_lines` emits);
-  `split_parts = false` pins `mapped_bam = "0001"` and aligns part 0001 only,
-  which small/medium inputs that fit a single part may use to skip the merge
-  machinery. UMI consensus mode (`umi_read_structure`) is not supported with
-  `split_parts` — the two gates are mutually exclusive.
+  `split_parts = false` requires setting `mapped_bam = "0001"` (not
+  auto-adjusted) and aligns part 0001 only, which small/medium inputs that
+  fit a single part may use to skip the merge machinery. UMI consensus mode
+  (`umi_read_structure`) is not supported with `split_parts` — the two gates
+  are mutually exclusive; UMI requires `split_parts = false` and
+  `mapped_bam = "0001"`.
 - **scatter/gather is opt-in and uses per-chromosome intervals**: the
   upstream per-interval fan-out (duration-binned windows) becomes
   `scatter_gatk = true` in the port — one interval per chromosome (the
@@ -561,16 +595,39 @@ solved-closure transitive checks), static contract checks
 deterministic stubs (`test/audit_g1_branch_test.sh`), regression/mutation
 checks (`test/audit_g1_mutation_test.sh`), staging checks
 (`test/staging_test.sh`) and FilterVariantTranches fixture-resource checks
-(`test/vqsr_check.py`). CI runs the same script on every push.
+(`test/vqsr_check.py`). `test/usability_claims_test.py` guards the coupled
+config combinations (dry-run matrix for `split_parts`/`mapped_bam`,
+`save_output_as_bam`/`alignment_ext`/`recal_index_ext`, and
+`umi_read_structure`), asserts dry-run scheduling/gating for the optional
+branches (UMI, reference preparation, Manta, indexcov, NGSCheckMate, VEP,
+snpEff, joint germline), checks the README/metadata contracts documented
+below, and runs `bash -n` on every engine-rendered rule shell plus the
+source rule shells; `test/usability_refprep_test.sh` executes the reference
+preparation rule shells with deterministic stubs. CI runs the same script
+on every push.
 
-The suite needs `bash`, `python3` and `oxo-flow`; it runs offline and backs
-up/restores `config/somatic_pairs.tsv` around the branch dry-runs. It uses
-temporary directories and does not delete pre-existing `results/`. CI pins
-oxo-flow v0.38.0 with SHA-256 verification.
+The suite needs `bash`, `python3`, `git` (run from a git worktree; the
+tracked-file guard uses `git ls-files`) and `oxo-flow`; it runs offline and
+backs up/restores `config/somatic_pairs.tsv` around the branch dry-runs. It
+uses temporary directories and does not delete pre-existing `results/`. CI
+pins oxo-flow v0.38.0 with SHA-256 verification.
 
 ### Verification scope and known limitations
 
-- **Default path:** validated end-to-end on a GRCh38 GATK bundle; VEP
+- **Live evidence:** the recorded live run (base commit `000dceb8`,
+  oxo-flow v0.38.0, 2026-12-22, exit 0) executed the **single-part**
+  configuration (`split_parts = false`, `mapped_bam = "0001"`; 35 tasks,
+  `vep_cache_ready = false`). The shipped **default** `split_parts = true`
+  runtime-discovered multi-part path (`fastp_split` →
+  `bwa_mem_split`/`bwa_mem2_split` → `bam_merge_index_samtools`) was **not**
+  exercised by that live run, and this workflow revision has a different
+  checksum from the live-tested base commit, so no live evidence is bound to
+  this head. That default path is covered by validate/dry-run (which
+  schedules `fastp_split` and `bam_merge_index_samtools`), `bash -n` on all
+  rendered and source rule shells, and executed stub-shell tests for
+  `fastp_split` and `bam_merge_index_samtools`; the per-part BWA/BWA-MEM2
+  aligner shells are not instantiated by dry-run and are not stub-executed
+  or live-run (their syntax is covered by `bash -n`). VEP
   annotation is skipped while `vep_cache_ready = false` (upstream's default
   tool set includes VEP, but the cache is user data and must match
   `vep_cache_version = 112`).
@@ -580,14 +637,33 @@ oxo-flow v0.38.0 with SHA-256 verification.
   via `vqsr_snp_resources`/`vqsr_snp_resources_tbi`; real data keeps the
   Broad resources with overlapping variants.
 - **Opt-in branches:** callers, joint germline, scatter/gather, somatic
-  pairs, UMI and reference preparation are config-gated off by default and
-  covered by dry-run matrices and deterministic stub-shell tests. The
-  scatter/gather and per-caller VEP fan-out shells are not live-run in the
+  pairs, UMI, reference preparation, Manta, indexcov, NGSCheckMate and
+  VEP/snpEff are config-gated off by default. Dry-run matrix tests assert
+  their scheduling/gating (including the coupled settings above and no
+  dropped rules), every source/rendered rule shell passes `bash -n`, and the
+  deterministic stub-shell suites execute: FastQC (staging mock),
+  `mosdepth_md` and the WES twins (`mosdepth_md_wes`/`mosdepth_recal_wes`),
+  fastp/fastp_split/fastp_umi, `bam_merge_index_samtools`, TIDDIT somatic +
+  SVDB, Strelka germline/somatic, CNVkit batch/genemetrics, Mutect2 paired /
+  tumor-only / paired-alleles plus FilterMutectCalls,
+  LearnReadOrientationModel, GetPileupSummaries and CalculateContamination,
+  MuSE call/sump, MSIsensor-pro scan/stage/msi, ASCAT, Control-FREEC,
+  GenomicsDBImport (joint/scatter), scatter `merge_index_samtools`,
+  DeepVariant, MultiQC, the Varlociraptor tumor-only rendered shell, and
+  reference preparation (`bwa_index`, `bwamem2_index`,
+  `gatk_createsequencedictionary`, `samtools_faidx`). Shells covered by
+  dry-run and `bash -n` only (not stub-executed) include FreeBayes
+  germline/somatic and its sort/filter/tabix chain, bcftools mpileup,
+  Manta germline/somatic, LoFreq, MSIsensor2, goleft indexcov,
+  NGSCheckMate, VEP/snpEff, Varlociraptor germline, cnvkit_export and the
+  joint VQSR/GenotypeGVCFs/MergeVcfs and other scatter/gather rules. None of
+  the scatter/gather or per-caller VEP/snpEff shells is live-run in the
   default fixture path; validate on your reference before production use.
 - **DeepVariant** requires a glibc >= 2.34 host (see Requirements); the
   pinned env is not functional for its native entrypoints on older glibc.
 - **Input size:** `split_parts = true` (default) has no input cap;
-  `split_parts = false` relies on fastp's single-part output (~50M pairs).
+  `split_parts = false` requires `mapped_bam = "0001"` and relies on
+  fastp's single-part output (~50M pairs).
 - **Reference arrays:** `known_indels`/`known_indels_tbi` are arrays updated
   together; `chromosomes` must match the FASTA `.fai` when `scatter_gatk=true`.
 

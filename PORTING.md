@@ -62,7 +62,12 @@ bounds.
 - `split_parts = true` is the default and aligns every fastp split part via
   runtime-discovered `output_pattern` fan-out plus BAM merge/index (requires
   `mapped_bam = "sorted"`); `split_parts = false` is the single-part path
-  (only part 0001, ~50M-pair cap) and corresponds to the historical default.
+  (requires `mapped_bam = "0001"`, not auto-adjusted; only part 0001,
+  ~50M-pair cap) and corresponds to the historical default.
+- Coupled config settings must be changed together: `save_output_as_bam = true`
+  requires `alignment_ext = "bam"` and `recal_index_ext = "bam.bai"`;
+  `umi_read_structure` requires `split_parts = false` and
+  `mapped_bam = "0001"` (UMI is unsupported with `split_parts = true`).
 - `merge_wait_timeout` bounds the wait for split parts/part BAMs.
 - `known_indels` and `known_indels_tbi` are TOML arrays updated together.
 - `scatter_gatk = true` uses one interval per chromosome from
