@@ -133,6 +133,9 @@ new_work() {
     printf 'cram\n' > "$W/fixtures/normal.cram"
     printf 'vcf\n' | gzip -c > "$W/fixtures/dbsnp.vcf.gz"
     printf 'tbi\n' > "$W/fixtures/dbsnp.vcf.gz.tbi"
+    # Deterministic fresh-source ordering: dbsnp index newer than its VCF.
+    touch -t 202001010000 "$W/fixtures/dbsnp.vcf.gz"
+    touch -t 202001010001 "$W/fixtures/dbsnp.vcf.gz.tbi"
     printf 'scan\n' > "$W/fixtures/scan.list"
     : > "$W/fixtures/empty_scan.list"
     printf 'alleles\n' > "$W/fixtures/alleles.vcf.gz"
@@ -264,15 +267,23 @@ log=${STUB_LOG:-/dev/null}
 sub=${1:-}
 shift || true
 [ "${MUSE_EXIT:-0}" = 0 ] || exit "${MUSE_EXIT}"
-out=""; prev=""
+out=""; dbsnp=""; prev=""
 for a in "$@"; do
     [ "$prev" = "-O" ] && out=$a
+    [ "$prev" = "-D" ] && dbsnp=$a
     prev=$a
 done
 [ -n "$out" ] || exit 2
 if [ "$sub" = "call" ]; then
     [ "${MUSE_OMIT:-0}" = 1 ] || printf 'muse-call\n' > "${out}.MuSE.txt"
 elif [ "$sub" = "sump" ]; then
+    if [ -n "$dbsnp" ]; then
+        [ -f "${dbsnp}.tbi" ] || { echo "MuSE stub: missing dbsnp index ${dbsnp}.tbi" >&2; exit 3; }
+        if [ "${dbsnp}.tbi" -ot "$dbsnp" ]; then
+            echo "MuSE stub: dbsnp index is older than its VCF: ${dbsnp}.tbi" >&2
+            exit 3
+        fi
+    fi
     [ "${MUSE_OMIT:-0}" = 1 ] || printf 'muse-sump\n' > "$out"
 else
     exit 2

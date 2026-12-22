@@ -155,7 +155,8 @@ echo "  freebayes/mpileup somatic chain + tumor-only on with filled sheet; off b
 echo "==> somatic muse branch: dry-run with call_muse + filled pair sheet"
 # Upstream nf-core/sarek 3.12.0 BAM_VARIANT_CALLING_SOMATIC_MUSE: MUSE_CALL
 # (`MuSE call` on the pair, tumor BAM then normal BAM, *.MuSE.txt) +
-# MUSE_SUMP (`MuSE sump` against dbsnp with the upstream -ot timestamp guard,
+# MUSE_SUMP (`MuSE sump` against dbsnp; source-order check before copy (a stale
+# .tbi older than its VCF fails closed), upstream -ot guard preserved by copy mtimes,
 # then bgzip + tabix). Both take params.wes ? '-E' : '-G' as ext.args. The
 # port drives it through the [[pairs]] fan-out from config/somatic_pairs.tsv;
 # the shipped sheet is header-only. This block flips call_muse and asserts
@@ -163,7 +164,13 @@ echo "==> somatic muse branch: dry-run with call_muse + filled pair sheet"
 sed 's/^call_muse = false$/call_muse = true/' main.oxoflow > .muse-test-tmp.oxoflow
 printf 'pair_id\texperiment\tcontrol\npair1\ttest\ttest2\n' > config/somatic_pairs.tsv
 # NOTE: no --samples here — same reason as the tiddit block above.
-"$OXO" dry-run .muse-test-tmp.oxoflow > /tmp/oxo-dryrun-muse-$$.txt 2>&1
+# muse_sump declares config.dbsnp/dbsnp_tbi as inputs; oxo-flow >= 0.38 fails
+# a dry-run closed on missing source inputs, so point them at the tiny tracked
+# VCF/TBI fixture instead of the /data placeholder paths.
+"$OXO" dry-run .muse-test-tmp.oxoflow \
+    --arg dbsnp=test/fixtures/filtervarianttranches_fixture_resources.vcf.gz \
+    --arg dbsnp_tbi=test/fixtures/filtervarianttranches_fixture_resources.vcf.gz.tbi \
+    > /tmp/oxo-dryrun-muse-$$.txt 2>&1
 for r in muse_call_pair1 muse_sump_pair1; do
     grep -qE "^  [0-9]+\. ${r}[^ ]*  \[run" /tmp/oxo-dryrun-muse-$$.txt \
         || { echo "somatic muse branch: ${r} not scheduled"; exit 1; }
@@ -187,7 +194,8 @@ echo "==> somatic msisensorpro branch: dry-run with call_msisensorpro + filled p
 sed 's/^call_msisensorpro = false$/call_msisensorpro = true/' main.oxoflow > .msi-test-tmp.oxoflow
 printf 'pair_id\texperiment\tcontrol\npair1\ttest\ttest2\n' > config/somatic_pairs.tsv
 # NOTE: no --samples here — same reason as the tiddit block above.
-"$OXO" dry-run .msi-test-tmp.oxoflow > /tmp/oxo-dryrun-msi-$$.txt 2>&1
+"$OXO" dry-run .msi-test-tmp.oxoflow \
+    --arg fasta=test/fixtures/reference.fa > /tmp/oxo-dryrun-msi-$$.txt 2>&1
 for r in msisensorpro_scan msisensorpro_msi_pair1; do
     grep -qE "^  [0-9]+\. ${r}[^ ]*  \[run" /tmp/oxo-dryrun-msi-$$.txt \
         || { echo "somatic msisensorpro branch: ${r} not scheduled"; exit 1; }
@@ -195,7 +203,10 @@ done
 # With a user-supplied scan list the scan rule must stay off.
 sed 's/^call_msisensorpro = false$/call_msisensorpro = true/; s/^msisensorpro_scan_ready = false$/msisensorpro_scan_ready = true/' \
     main.oxoflow > .msi-test-tmp2.oxoflow
-"$OXO" dry-run .msi-test-tmp2.oxoflow > /tmp/oxo-dryrun-msi2-$$.txt 2>&1
+"$OXO" dry-run .msi-test-tmp2.oxoflow \
+    --arg fasta=test/fixtures/reference.fa \
+    --arg msisensorpro_scan=test/fixtures/msisensor_scan.list \
+    > /tmp/oxo-dryrun-msi2-$$.txt 2>&1
 if grep -qE "^  [0-9]+\. msisensorpro_scan[^ ]*  \[run" /tmp/oxo-dryrun-msi2-$$.txt; then
     echo "somatic msisensorpro branch: scan rule scheduled despite msisensorpro_scan_ready"; exit 1
 fi
@@ -218,7 +229,10 @@ echo "==> somatic cnvkit branch: dry-run with call_cnvkit + filled pair sheet"
 sed 's/^call_cnvkit = false$/call_cnvkit = true/' main.oxoflow > .cnv-test-tmp.oxoflow
 printf 'pair_id\texperiment\tcontrol\npair1\ttest\ttest2\n' > config/somatic_pairs.tsv
 # NOTE: no --samples here — same reason as the tiddit block above.
-"$OXO" dry-run .cnv-test-tmp.oxoflow > /tmp/oxo-dryrun-cnv-$$.txt 2>&1
+"$OXO" dry-run .cnv-test-tmp.oxoflow \
+    --arg fasta=test/fixtures/reference.fa \
+    --arg fasta_fai=test/fixtures/reference.fa.fai \
+    > /tmp/oxo-dryrun-cnv-$$.txt 2>&1
 for r in cnvkit_batch_pair1 cnvkit_genemetrics_pair1 cnvkit_export_pair1; do
     grep -qE "^  [0-9]+\. ${r}[^ ]*  \[run" /tmp/oxo-dryrun-cnv-$$.txt \
         || { echo "somatic cnvkit branch: ${r} not scheduled"; exit 1; }
@@ -239,7 +253,10 @@ echo "==> lofreq branch: dry-run with call_lofreq (cohort fan-out)"
 # samtools CRAM->BAM pre-conversion. This block flips call_lofreq and asserts
 # the cohort instances schedule (and stay off by default).
 sed 's/^call_lofreq = false$/call_lofreq = true/' main.oxoflow > .lof-test-tmp.oxoflow
-"$OXO" dry-run .lof-test-tmp.oxoflow > /tmp/oxo-dryrun-lof-$$.txt 2>&1
+"$OXO" dry-run .lof-test-tmp.oxoflow \
+    --arg fasta=test/fixtures/reference.fa \
+    --arg fasta_fai=test/fixtures/reference.fa.fai \
+    > /tmp/oxo-dryrun-lof-$$.txt 2>&1
 for r in lofreq_call_cohort_test lofreq_call_cohort_test2 \
          bcftools_stats_lofreq_cohort_test \
          vcftools_tstv_count_lofreq_cohort_test; do
@@ -253,37 +270,22 @@ fi
 rm -f .lof-test-tmp.oxoflow
 echo "  lofreq_call on (cohort fan-out + QC family); off by default"
 
-echo "==> varlociraptor branch: dry-run with call_varlociraptor (cohort fan-out)"
+echo "==> varlociraptor branch: gate matrix (call_mutect2 x pairs x call_varlociraptor) + mutations + executed shell"
 # Upstream nf-core/sarek 3.12.0 wires varlociraptor via POST_VARIANTCALLING
 # (VCF_VARLOCIRAPTOR_GERMLINE on the published caller VCFs; per sample:
 # estimate alignment-properties, preprocess variants, call variants --output
 # P.bcf generic --scenario S --obs alias=<candidate>, filter-calls
 # control-fdr local-smart, final bcftools sort). The port fans the germline
 # leg over every cohort sample with the haplotypecaller VCF as the candidate,
-# and the tumor-only leg over the same samples but only where a mutect2
-# tumor-only VCF exists (empty-control rows in config/somatic_pairs.tsv).
-# This block flips call_varlociraptor + call_mutect2 and asserts the cohort
-# instances schedule (and stay off by default). The tumor-only varlociraptor
-# leg is gated on the mutect2 tumor-only VCF — so call_mutect2 must be on and
-# the pair sheet must carry an empty-control row, or the leg's VCF input is a
-# non-existent workflow-level file and the instance never schedules.
-sed 's/^call_varlociraptor = false$/call_varlociraptor = true/; s/^call_mutect2 = false$/call_mutect2 = true/' main.oxoflow > .var-test-tmp.oxoflow
-printf 'pair_id\texperiment\tcontrol\ntumoronly\ttest\t\n' > config/somatic_pairs.tsv
-"$OXO" dry-run .var-test-tmp.oxoflow > /tmp/oxo-dryrun-var-$$.txt 2>&1
-for r in varlociraptor_call_germline_cohort_test varlociraptor_call_germline_cohort_test2 \
-         gatk_mutect2_tumor_only_tumoronly \
-         varlociraptor_call_tumor_only_cohort_test \
-         varlociraptor_call_tumor_only_cohort_test2; do
-    grep -qE "^  [0-9]+\. ${r}[^ ]*  \[run" /tmp/oxo-dryrun-var-$$.txt \
-        || { echo "varlociraptor branch: ${r} not scheduled"; exit 1; }
-done
-# Default config must have no varlociraptor instance.
-if grep -qE "^  [0-9]+\. varlociraptor_[a-z_]*[^ ]*  \[run" /tmp/oxo-dryrun-$$.txt; then
-    echo "varlociraptor branch: rule scheduled with default config"; exit 1
-fi
-rm -f .var-test-tmp.oxoflow
-restore_pairs
-echo "  call_varlociraptor on (germline + tumor-only cohort fan-out); off by default"
+# and the tumor-only leg over empty-control rows in config/somatic_pairs.tsv,
+# gated on call_varlociraptor && call_mutect2 because its mutect2 tumor-only
+# candidate VCF is produced only when call_mutect2 is true. The Python test
+# runs the full call_mutect2 x call_varlociraptor x pair-sheet matrix
+# (positive/negative scheduling, empty missing_inputs, producer coverage),
+# mutation self-tests for the gate, and executed stub-shell checks for the
+# valid and fail-closed candidate paths.
+OXO="$OXO" python3 test/varlociraptor_gate_test.py
+echo "  call_varlociraptor tumor-only leg gated on call_mutect2 + empty control; off by default; matrix/mutations/shell PASS"
 
 echo "==> somatic ascat/controlfreec/msisensor2 branch: dry-run with the three flags + filled pair sheet"
 # Upstream nf-core/sarek 3.12.0: BAM_VARIANT_CALLING_SOMATIC_ASCAT (ASCAT per
@@ -328,7 +330,7 @@ echo "==> force_call_alleles branch: dry-run with call_mutect2 + force_call_alle
 # when-gated co-writers of the two Mutect2 rules. This block asserts the
 # *_alleles instances schedule with the flag set (paired + tumor-only rows)
 # and never at default, with the base twins mutually excluded.
-sed 's@^call_mutect2 = false$@call_mutect2 = true@; s@^force_call_alleles = ""$@force_call_alleles = "fixtures/alleles.vcf.gz"@' main.oxoflow > .fca-test-tmp.oxoflow
+sed 's@^call_mutect2 = false$@call_mutect2 = true@; s@^force_call_alleles = ""$@force_call_alleles = "test/fixtures/filtervarianttranches_fixture_resources.vcf.gz"@' main.oxoflow > .fca-test-tmp.oxoflow
 printf 'pair_id\texperiment\tcontrol\npair1\ttest\ttest2\ntumoronly\ttest\t\n' > config/somatic_pairs.tsv
 "$OXO" dry-run .fca-test-tmp.oxoflow > /tmp/oxo-dryrun-fca-$$.txt 2>&1
 for r in gatk_mutect2_paired_alleles_pair1 gatk_mutect2_tumor_only_alleles_tumoronly; do

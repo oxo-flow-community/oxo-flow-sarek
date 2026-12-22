@@ -225,10 +225,12 @@ msisensor2_models = "/data/references/GRCh38/Annotation/MSIsensor2/models_hg38.t
 # per sample VCF_VARLOCIRAPTOR_* — estimate alignment-properties, preprocess,
 # `call variants --output P.bcf generic --scenario S --obs alias=vcf`,
 # filter-calls control-fdr local-smart, final sort). Bypasses the small-
-# variantcallers normalization/filtering path entirely. The port fans it over
-# every cohort sample with the candidate VCFs taken from the ported caller
-# outputs; scenarios ship as pre-rendered yaml (the single static sex = "XX"
-# renders sex_string=female, contamination fixed at 0.0).
+# variantcallers normalization/filtering path entirely. The port fans the
+# germline leg over every cohort sample (haplotypecaller candidate VCF) and
+# the tumor-only leg over empty-control pair rows where mutect2 produces a
+# tumor-only candidate VCF (gated on call_mutect2 as well); scenarios ship as
+# pre-rendered yaml (the single static sex = "XX" renders sex_string=female,
+# contamination fixed at 0.0).
 call_varlociraptor = false
 varlociraptor_fdr = 0.05     # upstream params.varlociraptor_fdr
 # CalculateContamination: GetPileupSummaries + CalculateContamination on the
@@ -3104,8 +3106,10 @@ conda = "envs/strelka.yaml"
 # MuSE tumor-normal somatic SNV (upstream BAM_VARIANT_CALLING_SOMATIC_MUSE:
 # MUSE_CALL + MUSE_SUMP). MUSE_CALL runs `MuSE call` on the pair (tumor BAM
 # first, normal second, per the upstream module) emitting *.MuSE.txt;
-# MUSE_SUMP runs `MuSE sump` against dbsnp (with the upstream -ot timestamp
-# guard: MuSE complains if the dbsnp index is older than the VCF), then
+# MUSE_SUMP runs `MuSE sump` against dbsnp (source-index mtime check before
+# copy: a stale/mismatched dbsnp .tbi older than its VCF fails closed instead
+# of being touched fresh; copied mtimes are preserved so copy order cannot
+# fake staleness), then
 # bgzip + tabix. Both processes take params.wes ? '-E' : '-G' as ext.args
 # (WES vs WGS); the port drives it through the [[pairs]] fan-out from
 # config/somatic_pairs.tsv. Prefixes mirror upstream: call uses "{pair}"
@@ -3185,10 +3189,23 @@ mkdir -p "$TARGET"
 rm -f "$TARGET/{experiment}_vs_{control}.muse.vcf.gz" "$TARGET/{experiment}_vs_{control}.muse.vcf.gz.tbi"
 [ -f "{config.dbsnp}" ] || die "dbsnp VCF not found: {config.dbsnp} (set [config] dbsnp or pass --arg dbsnp=...)"
 [ -f "{config.dbsnp_tbi}" ] || die "dbsnp index not found: {config.dbsnp_tbi} (set [config] dbsnp_tbi or pass --arg dbsnp_tbi=...)"
-cp -L "$(abspath "{config.dbsnp}")" "$(abspath "{config.dbsnp_tbi}")" "$SCRATCH/res/"
+DBSNP_SRC=$(abspath "{config.dbsnp}")
+DBSNP_TBI_SRC=$(abspath "{config.dbsnp_tbi}")
+# Check the SOURCE index freshness BEFORE copying. MuSE rejects a dbsnp index
+# older than its VCF; silently touching a stale copied index would mask a
+# genuinely mismatched source (dbSNP replaced without reindexing) and let
+# wrong annotation through. Fail closed on a stale source index instead.
+if [ "$DBSNP_TBI_SRC" -ot "$DBSNP_SRC" ]; then
+    die "dbsnp index is older than its VCF (stale or mismatched index): $DBSNP_TBI_SRC < $DBSNP_SRC; regenerate the tabix index (tabix -p vcf) before running MuSE"
+fi
+# Copy and preserve the source mtimes so a copy-order timestamp skew can
+# never make the staged index look older than the staged VCF (the upstream
+# -ot guard motivation) while a genuinely stale source is rejected above.
+cp -L "$DBSNP_SRC" "$DBSNP_TBI_SRC" "$SCRATCH/res/"
 DBSNP="$SCRATCH/res/$(basename "{config.dbsnp}")"
 DBSNP_TBI="$SCRATCH/res/$(basename "{config.dbsnp_tbi}")"
-if [ "$DBSNP_TBI" -ot "$DBSNP" ]; then touch "$DBSNP_TBI"; fi
+touch -r "$DBSNP_SRC" "$DBSNP"
+touch -r "$DBSNP_TBI_SRC" "$DBSNP_TBI"
 if [ "{config.wes}" = "true" ]; then MUSE_MODE="-E"; else MUSE_MODE="-G"; fi
 MuSE sump "$MUSE_MODE" -I {input[0]} -n {effective_threads} -D "$DBSNP" -O "$SCRATCH/res/{experiment}_vs_{control}.muse.vcf"
 [ -s "$SCRATCH/res/{experiment}_vs_{control}.muse.vcf" ] || die "MuSE sump did not produce required output: $SCRATCH/res/{experiment}_vs_{control}.muse.vcf"
@@ -3271,14 +3288,14 @@ conda = "envs/lofreq.yaml"
 # `call variants --output P.bcf generic --scenario S --obs alias=vcf`,
 # filter-calls control-fdr (local-smart), final bcftools sort). The port
 # fans the germline leg over every cohort sample with the haplotypecaller
-# VCF as the candidate, and the tumor-only leg over the same samples but
-# only where a mutect2 tumor-only VCF exists (empty-control rows in
-# config/somatic_pairs.tsv). Scenarios ship as pre-rendered yaml: the
-# upstream yte templates render sex_string=female for the port's fixed
-# sex = "XX", contamination fraction 0.0; the shared per-sample artifacts
-# carry the candidate-caller infix on the tumor-only leg to keep the two
-# legs' outputs distinct. Upstream runs no bcftools/vcftools QC on
-# varlociraptor outputs (they feed annotation only), so no QC family is
+# VCF as the candidate, and the tumor-only leg over empty-control pair rows
+# in config/somatic_pairs.tsv, gated on call_varlociraptor && call_mutect2 so
+# its mutect2 tumor-only candidate VCF always has a producer. Scenarios ship
+# as pre-rendered yaml: the upstream yte templates render sex_string=female
+# for the port's fixed sex = "XX", contamination fraction 0.0; the shared
+# per-sample artifacts carry the candidate-caller infix on the tumor-only leg
+# to keep the two legs' outputs distinct. Upstream runs no bcftools/vcftools
+# QC on varlociraptor outputs (they feed annotation only), so no QC family is
 # ported. The somatic pair leg (joint tumor/normal obs +
 # CONCAT_SOMATIC_STRELKA) is not ported yet.
 [[rules]]
@@ -3336,24 +3353,24 @@ conda = "envs/varlociraptor.yaml"
 [[rules]]
 name = "varlociraptor_call_tumor_only"
 input = [
-  "{config.out_dir}/recalibrated/{sample}/{sample}.recal.{config.alignment_ext}",
-  "{config.out_dir}/recalibrated/{sample}/{sample}.recal.{config.recal_index_ext}",
-  "{config.out_dir}/variant_calling/mutect2/{sample}/{sample}.mutect2.vcf.gz",
+  "{config.out_dir}/recalibrated/{experiment}/{experiment}.recal.{config.alignment_ext}",
+  "{config.out_dir}/recalibrated/{experiment}/{experiment}.recal.{config.recal_index_ext}",
+  "{config.out_dir}/variant_calling/mutect2/{experiment}/{experiment}.mutect2.vcf.gz",
   "assets/varlociraptor_tumor_only.yaml",
 ]
 output = [
-  "{config.out_dir}/variant_calling/varlociraptor/{sample}/{sample}.mutect2.alignment-properties.json",
-  "{config.out_dir}/variant_calling/varlociraptor/{sample}/{sample}.mutect2.tumor_only.varlociraptor.vcf.gz",
-  "{config.out_dir}/variant_calling/varlociraptor/{sample}/{sample}.mutect2.tumor_only.varlociraptor.vcf.gz.tbi",
-  "{config.out_dir}/variant_calling/varlociraptor/{sample}/{sample}.mutect2.scenario.varlociraptor.yaml",
+  "{config.out_dir}/variant_calling/varlociraptor/{experiment}/{experiment}.mutect2.alignment-properties.json",
+  "{config.out_dir}/variant_calling/varlociraptor/{experiment}/{experiment}.mutect2.tumor_only.varlociraptor.vcf.gz",
+  "{config.out_dir}/variant_calling/varlociraptor/{experiment}/{experiment}.mutect2.tumor_only.varlociraptor.vcf.gz.tbi",
+  "{config.out_dir}/variant_calling/varlociraptor/{experiment}/{experiment}.mutect2.scenario.varlociraptor.yaml",
 ]
 description = "Varlociraptor statistical tumor-only calling on the mutect2 tumor-only VCF (nf-core VCF_VARLOCIRAPTOR_TUMOR_ONLY; estimate alignment-properties, preprocess, call variants generic --obs tumor=<candidate>, filter-calls control-fdr --events somatic_tumor_high somatic_tumor_low, final sort)"
-when = "config.call_varlociraptor"
-log = "logs/varlociraptor_call_tumor_only_{sample}.log"
+when = "config.call_varlociraptor && config.call_mutect2 && wildcard.control == ''"
+log = "logs/varlociraptor_call_tumor_only_{experiment}.log"
 shell = """
 set -euo pipefail
 
-SCRATCH=$(mktemp -d "${TMPDIR:-/tmp}/sarek.varlociraptor_call_tumor_only.{sample}.XXXXXX") || exit 1
+SCRATCH=$(mktemp -d "${TMPDIR:-/tmp}/sarek.varlociraptor_call_tumor_only.{experiment}.XXXXXX") || exit 1
 trap 'rm -rf "$SCRATCH"' EXIT
 export TMPDIR="$SCRATCH/tmp"
 mkdir -p "$SCRATCH/tmp" "$SCRATCH/ref" "$SCRATCH/res" || exit 1
@@ -3367,15 +3384,16 @@ ln -sf "$(abspath "{config.fasta_fai}")" "$SCRATCH/ref/reference.fasta.fai"
 REF_FAI="$SCRATCH/ref/reference.fasta.fai"
 [ -f "{config.dict}" ] || die "reference sequence dictionary not found: {config.dict} (set [config] dict or pass --arg dict=...)"
 ln -sf "$(abspath "{config.dict}")" "$SCRATCH/ref/reference.dict"
-mkdir -p {config.out_dir}/variant_calling/varlociraptor/{sample}
-varlociraptor estimate alignment-properties "$REF" --bams {input[0]} > "$SCRATCH/res/{sample}.mutect2.alignment-properties.json"
-varlociraptor preprocess variants "$REF" --alignment-properties "$SCRATCH/res/{sample}.mutect2.alignment-properties.json" --bam {input[0]} --candidates {input[2]} --output "$SCRATCH/res/{sample}.mutect2.preprocess.bcf" --atomic-candidate-variants
-varlociraptor call variants --output "$SCRATCH/res/{sample}.mutect2.call.bcf" generic --scenario {input[3]} --obs tumor={input[2]}
-bcftools sort --output "$SCRATCH/res/{sample}.mutect2.sorted.vcf.gz" --temp-dir "$SCRATCH/tmp" --output-type z --write-index=tbi "$SCRATCH/res/{sample}.mutect2.call.bcf"
-varlociraptor filter-calls control-fdr --mode local-smart "$SCRATCH/res/{sample}.mutect2.sorted.vcf.gz" --events somatic_tumor_high somatic_tumor_low --fdr {config.varlociraptor_fdr} > "$SCRATCH/res/{sample}.mutect2.filtered.bcf"
-bcftools sort --output "$SCRATCH/res/{sample}.mutect2.tumor_only.varlociraptor.vcf.gz" --temp-dir "$SCRATCH/tmp" --output-type z --write-index=tbi "$SCRATCH/res/{sample}.mutect2.filtered.bcf"
-mv "$SCRATCH/res/{sample}.mutect2.alignment-properties.json" "$SCRATCH/res/{sample}.mutect2.tumor_only.varlociraptor.vcf.gz" "$SCRATCH/res/{sample}.mutect2.tumor_only.varlociraptor.vcf.gz.tbi" {config.out_dir}/variant_calling/varlociraptor/{sample}/
-cp {input[3]} {config.out_dir}/variant_calling/varlociraptor/{sample}/{sample}.mutect2.scenario.varlociraptor.yaml
+mkdir -p {config.out_dir}/variant_calling/varlociraptor/{experiment}
+[ -s "{input[2]}" ] || die "Mutect2 tumor-only candidate VCF not found or empty: {input[2]} (requires call_mutect2=true to produce it)"
+varlociraptor estimate alignment-properties "$REF" --bams {input[0]} > "$SCRATCH/res/{experiment}.mutect2.alignment-properties.json"
+varlociraptor preprocess variants "$REF" --alignment-properties "$SCRATCH/res/{experiment}.mutect2.alignment-properties.json" --bam {input[0]} --candidates {input[2]} --output "$SCRATCH/res/{experiment}.mutect2.preprocess.bcf" --atomic-candidate-variants
+varlociraptor call variants --output "$SCRATCH/res/{experiment}.mutect2.call.bcf" generic --scenario {input[3]} --obs tumor={input[2]}
+bcftools sort --output "$SCRATCH/res/{experiment}.mutect2.sorted.vcf.gz" --temp-dir "$SCRATCH/tmp" --output-type z --write-index=tbi "$SCRATCH/res/{experiment}.mutect2.call.bcf"
+varlociraptor filter-calls control-fdr --mode local-smart "$SCRATCH/res/{experiment}.mutect2.sorted.vcf.gz" --events somatic_tumor_high somatic_tumor_low --fdr {config.varlociraptor_fdr} > "$SCRATCH/res/{experiment}.mutect2.filtered.bcf"
+bcftools sort --output "$SCRATCH/res/{experiment}.mutect2.tumor_only.varlociraptor.vcf.gz" --temp-dir "$SCRATCH/tmp" --output-type z --write-index=tbi "$SCRATCH/res/{experiment}.mutect2.filtered.bcf"
+mv "$SCRATCH/res/{experiment}.mutect2.alignment-properties.json" "$SCRATCH/res/{experiment}.mutect2.tumor_only.varlociraptor.vcf.gz" "$SCRATCH/res/{experiment}.mutect2.tumor_only.varlociraptor.vcf.gz.tbi" {config.out_dir}/variant_calling/varlociraptor/{experiment}/
+cp {input[3]} {config.out_dir}/variant_calling/varlociraptor/{experiment}/{experiment}.mutect2.scenario.varlociraptor.yaml
 """
 
 [rules.resources]

@@ -123,10 +123,20 @@ def check_workflow(wf_text, r_text):
         '[ -s "$SCRATCH/res/{experiment}_vs_{control}.muse.vcf" ]',
         '[ -s "$SCRATCH/res/{experiment}_vs_{control}.muse.vcf.gz" ]',
         '[ -s "$SCRATCH/res/{experiment}_vs_{control}.muse.vcf.gz.tbi" ]',
-        'if [ "$DBSNP_TBI" -ot "$DBSNP" ]; then touch "$DBSNP_TBI"; fi',
+        'if [ "$DBSNP_TBI_SRC" -ot "$DBSNP_SRC" ]; then',
+        'die "dbsnp index is older than its VCF (stale or mismatched index)',
+        'cp -L "$DBSNP_SRC" "$DBSNP_TBI_SRC" "$SCRATCH/res/"',
+        'touch -r "$DBSNP_SRC" "$DBSNP"',
+        'touch -r "$DBSNP_TBI_SRC" "$DBSNP_TBI"',
     ):
         if needle not in shell("muse_sump"):
             bad("muse_sump: missing guard: " + needle)
+    if 'touch "$DBSNP_TBI"' in shell("muse_sump"):
+        bad("muse_sump: still touches a copied index (masks stale source mtimes)")
+    s_ms = shell("muse_sump")
+    src_guard = 'if [ "$DBSNP_TBI_SRC" -ot "$DBSNP_SRC" ]'
+    if src_guard in s_ms and "cp -L" in s_ms and s_ms.index(src_guard) > s_ms.index("cp -L"):
+        bad("muse_sump: source index mtime check must run before copying")
 
     # --- ASCAT rule + R runner ---
     s = shell("ascat_somatic")
@@ -315,6 +325,15 @@ def run_mutations(wf, r):
         ),
         r,
     )
+    mutate(
+        "muse stale source index check reverted to copied-index touch",
+        wf.replace(
+            'if [ "$DBSNP_TBI_SRC" -ot "$DBSNP_SRC" ]; then',
+            'if [ "$DBSNP_TBI" -ot "$DBSNP" ]; then touch "$DBSNP_TBI"; fi\nif false; then',
+            1,
+        ),
+        r,
+    )
     return failures
 
 
@@ -329,7 +348,7 @@ def main():
         print("FAIL: " + e)
     if errors or mutation_failures:
         sys.exit(1)
-    print("  somatic contract static checks + %d mutation self-tests PASS" % 7)
+    print("  somatic contract static checks + %d mutation self-tests PASS" % 8)
 
 
 if __name__ == "__main__":
