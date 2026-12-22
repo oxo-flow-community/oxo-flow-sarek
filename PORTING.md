@@ -1,0 +1,77 @@
+# Porting notes — oxo-flow-sarek
+
+Detailed provenance for the oxo-flow port of
+[`nf-core/sarek`](https://github.com/nf-core/sarek) `3.12.0`
+(commit `786a11bb4f989751d1c4bb87908ffc6096635ff3`). See `README.md` for
+installation, usage, configuration, outputs, testing and known limitations.
+
+## DeepVariant environment (`envs/deepvariant.yaml`)
+
+The opt-in `call_deepvariant` branch uses prebuilt DeepVariant 1.10.0 release
+binaries and seven savedmodels fetched at environment-build time from
+Google's public GCS bucket, pinned by GCS generation and md5 through the
+helper bundle `envs/_tools/deepvariant_1_10_0`. The environment also pins
+Python 3.10.14, TensorFlow 2.16.1, tf-keras 2.16.0, Keras 3.5.0,
+JAX/jaxlib 0.4.30, etils 1.7.0, intervaltree 3.1.0, ml_collections 0.1.1,
+psutil 5.9.8, pandas/scikit-learn/pysam/Pillow/altair/jsonschema/ipython/protobuf
+4.21.9, plus bioconda samtools/bcftools 1.15.1, parallel 20260922, unzip 6.0
+and crcmod 1.7.
+
+- The launcher extracts each verified zipapp with Python and runs the entry
+  script with the environment's `sys.executable` (never its hardcoded
+  `/usr/bin/python3`), so no container runtime or runtime network is needed.
+- The official 1.10.0 native modules (`_message.so`,
+  `examples_from_stream.so`) require GLIBC >= 2.34. Hosts with older glibc
+  build the env and import the Python stack, but the native-bearing
+  entrypoints (`make_examples`, `call_variants`, `postprocess_variants`,
+  `vcf_stats_report`) exit with an explicit GLIBC >= 2.34 message. Use a
+  glibc >= 2.34 host or build DeepVariant from source against the host glibc.
+- A `# helper-bundle-sha256` line in `envs/deepvariant.yaml` (checked by
+  `test/run.sh`) makes any helper edit invalidate the env key. The installer
+  accepts an optional `OXO_DV_ARTIFACT_CACHE` directory for slow or flaky
+  egress; layout is `<cache>/1.10.0/<artifact path>` (matching
+  `artifacts.json`, e.g. `<cache>/1.10.0/bin/make_examples.zip` and
+  `<cache>/1.10.0/models/wgs/...`), verified by pinned size + md5; the
+  installer reads existing entries and does not populate the cache itself.
+
+## Environment pinning
+
+Every computational rule declares exactly one conda environment under
+`envs/*.yaml`; the pre-existing system staging rule `msis_scan_stage` has no
+environment block. Upstream container image tags are kept only as provenance
+comments and in the README Fidelity table. Pins that deliberately differ from
+upstream module/image pins are documented in the Fidelity cells: bwa 0.7.17
+vs upstream 0.7.19; gatk4 4.5.0.0 vs the 4.6.2.0 pins upstream uses for some
+processes; mosdepth 0.3.14 + htslib 1.23.1; the GATK4 environment keeps
+python 3.6.15 + samtools/htslib 1.14 for the openssl-1.1/ncurses ABI;
+DeepVariant uses the Python-3.10-compatible pip build `pyh8b19718_2`;
+FreeBayes/vcflib use the co-solvable htslib 1.21 line required by
+`freebayes=1.3.10=hbefcdb2_0` and `vcflib=1.0.14=h34261f4_0`; VEP uses
+htslib 1.21 build `h5efdd21_0`, co-solvable with its perl-5.32 closure.
+
+Full env pins are audited offline by `test/env_pin_check.py` against the
+committed metadata snapshot `test/env_metadata.json`, including inter-package
+dependency and range-compatibility checks plus solved-closure transitive
+validation for the recorded VEP closure. Direct-pin checks use the unpatched
+Anaconda API metadata; closure checks use solver-visible repodata metadata,
+which includes upstream repodata patches such as widened libzlib/libdeflate
+bounds.
+
+## Port-specific behavior notes
+
+- `split_parts = true` is the default and aligns every fastp split part via
+  runtime-discovered `output_pattern` fan-out plus BAM merge/index (requires
+  `mapped_bam = "sorted"`); `split_parts = false` is the single-part path
+  (requires `mapped_bam = "0001"`, not auto-adjusted; only part 0001,
+  ~50M-pair cap) and corresponds to the historical default.
+- Coupled config settings must be changed together: `save_output_as_bam = true`
+  requires `alignment_ext = "bam"` and `recal_index_ext = "bam.bai"`;
+  `umi_read_structure` requires `split_parts = false` and
+  `mapped_bam = "0001"` (UMI is unsupported with `split_parts = true`).
+- `merge_wait_timeout` bounds the wait for split parts/part BAMs.
+- `known_indels` and `known_indels_tbi` are TOML arrays updated together.
+- `scatter_gatk = true` uses one interval per chromosome from
+  `config.chromosomes` (keep in sync with the FASTA `.fai`) instead of
+  upstream's duration-binned windows; gathers write the same paths as the
+  single-job branch.
+- `chromosomes` must match the reference `.fai` contigs when scattering.

@@ -5,6 +5,17 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 OXO=${OXO:-oxo-flow}
 
+# The tracked-workflow container guard below uses `git ls-files`; fail with a
+# clear precondition message instead of a raw git error outside a worktree.
+if ! command -v git >/dev/null 2>&1; then
+    echo "test/run.sh requires git (the tracked-file guard uses git ls-files)" >&2
+    exit 1
+fi
+if ! git rev-parse --is-inside-work-tree >/dev/null 2>&1; then
+    echo "test/run.sh must run from a git worktree (the tracked-file guard uses git ls-files)" >&2
+    exit 1
+fi
+
 # Preserve the tracked somatic pairs sheet across the branch dry-runs below.
 # The old flow overwrote it and restored with `git checkout`, which destroyed
 # uncommitted user edits and failed outside a git worktree.
@@ -403,5 +414,11 @@ bash test/audit_g1_branch_test.sh
 
 echo "==> G1 audit executed old-logic mutation tests (strict fake-green, samtools -C, CNVkit WGS/WES, tumor-only orientation/priors, scatter deletion, old env pins)"
 OXO="$OXO" bash test/audit_g1_mutation_test.sh
+
+echo "==> usability contracts, coupled-flag and optional-branch dry-run matrices, bash -n on rendered/source shells"
+OXO="$OXO" python3 test/usability_claims_test.py
+
+echo "==> reference preparation executed shell tests (stubbed bwa/bwa-mem2/GATK/samtools)"
+bash test/usability_refprep_test.sh
 
 echo "PASS"
