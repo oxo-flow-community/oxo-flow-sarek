@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Usability-contract guards for the PR #36 fixes.
+"""Usability-contract guards for the README/metadata usability claims.
 
 Checks:
 1. README live-evidence caveat: single-part live run only; default
@@ -19,6 +19,11 @@ Checks:
 8. `bash -n` passes on every engine-rendered rule shell from
    `oxo-flow debug` plus every source rule shell in main.oxoflow
    (including the runtime-wildcard split aligners).
+9. Version-fidelity wording: bwa/GATK pin claims match the shipped
+   envs/*.yaml pins, the deliberate pin differences (bwa 0.7.17 vs the
+   upstream 0.7.19 image, GATK 4.5.0.0 vs some upstream 4.6.2.0 pins) are
+   documented, and no unqualified "same tool versions" claim remains in
+   README or metadata.json.
 """
 import json
 import os
@@ -181,6 +186,33 @@ def static_contract_checks():
     for needle in ("git", "git ls-files", "worktree",
                    "usability_claims_test.py", "usability_refprep_test.sh"):
         check(needle in test_sec, "README Test section missing %r" % needle)
+
+    # 7. Version-fidelity claims match the shipped env pins
+    bwa_env = read(os.path.join(ROOT, "envs", "bwa-samtools.yaml"))
+    check("bwa=0.7.17" in bwa_env,
+          "envs/bwa-samtools.yaml no longer pins bwa=0.7.17; update the "
+          "README fidelity wording")
+    check("the 0.7.19 image is used by the prepare_reference rules" not in plain_ws,
+          "README still claims the prepare_reference rules run the 0.7.19 image "
+          "(they use envs/bwa-samtools.yaml, bwa 0.7.17)")
+    check("| `bwa_index` | bwa 0.7.19 |" not in readme,
+          "README fidelity table still lists bwa_index as bwa 0.7.19 "
+          "(the rule uses envs/bwa-samtools.yaml, bwa 0.7.17)")
+    check("upstream's container image ships 0.7.19" in plain_ws,
+          "README must document the upstream 0.7.19 container image as a "
+          "deliberate pin difference from the port's bwa 0.7.17 env")
+    check("deliberate pin differences" in plain_ws,
+          "README must qualify its version claim with the documented "
+          "deliberate pin differences")
+    check("same tool versions and equivalent analysis steps, invoked"
+          not in plain_ws,
+          "README still claims unqualified 'same tool versions'")
+    check("Same tool versions" not in strip_md(metadata),
+          "metadata.json description still claims 'Same tool versions'")
+    porting = re.sub(r"\s+", " ", read(os.path.join(ROOT, "PORTING.md")))
+    check("bwa 0.7.17 vs upstream 0.7.19" in porting,
+          "PORTING.md must keep documenting the bwa 0.7.17 vs upstream 0.7.19 "
+          "pin difference")
 
     print("  README/metadata static contracts PASS")
 
