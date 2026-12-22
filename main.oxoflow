@@ -67,15 +67,14 @@ vep_species = "homo_sapiens"
 # The VEP cache version must match the VEP binary in envs/vep.yaml
 # (upstream's image pins 116; this env ships ensembl-vep 112, whose
 # cache format is version-locked — a 116 cache is unreadable).
-# The cache itself is user data (upstream bundles it in the container
-# at /.vep; ~30GB for whole-genome GRCh38, or a gtf2vep subset) —
+# The cache itself is user data (upstream bundles it in its container; ~30GB for whole-genome GRCh38, or a gtf2vep subset) —
 # the VEP rules gate on vep_cache_ready. Upstream fails hard without
 # the cache; set the flag after placing it at vep_dir_cache (see
 # README fidelity table). annotate_vep is true by default (upstream
 # tool set), so with the shipped vep_cache_ready = false the VEP
 # rules are skipped at plan time.
 vep_cache_version = 112
-vep_dir_cache = "/.vep"
+vep_dir_cache = "REPLACE_WITH_VEP_CACHE"
 vep_cache_ready = false
 # snpEff annotation (upstream SNPEFF_SNPEFF via VCF_ANNOTATE_SNPEFF): the
 # database is just the name of a db installed under snpEff's data dir
@@ -110,23 +109,23 @@ skip_vcftools = false
 skip_multiqc = false
 
 # Reference data (user-provided; GRCh38 GATK bundle layout from upstream
-# conf/igenomes.config, substituted at port time). The /data/references
-# paths below are placeholders matching that upstream layout — point them
-# at your local bundle in [config] or override them via --arg; rule shells
-# fail fast with a clear message when a configured reference file is missing.
-fasta = "/data/references/GRCh38/Sequence/WholeGenomeFasta/Homo_sapiens_assembly38.fasta"
-fasta_fai = "/data/references/GRCh38/Sequence/WholeGenomeFasta/Homo_sapiens_assembly38.fasta.fai"
-dict = "/data/references/GRCh38/Sequence/WholeGenomeFasta/Homo_sapiens_assembly38.dict"
-bwa_index_dir = "/data/references/GRCh38/Sequence/BWAIndex/"
-dbsnp = "/data/references/GRCh38/Annotation/GATKBundle/dbsnp_146.hg38.vcf.gz"
-dbsnp_tbi = "/data/references/GRCh38/Annotation/GATKBundle/dbsnp_146.hg38.vcf.gz.tbi"
+# conf/igenomes.config). The REPLACE_WITH_GRCh38_BUNDLE/ paths below are
+# clearly marked placeholders (not bundled data) — point them at your local
+# bundle in [config] or override them via --arg; rule shells fail fast with
+# a clear message when a configured reference file is missing.
+fasta = "REPLACE_WITH_GRCh38_BUNDLE/Sequence/WholeGenomeFasta/Homo_sapiens_assembly38.fasta"
+fasta_fai = "REPLACE_WITH_GRCh38_BUNDLE/Sequence/WholeGenomeFasta/Homo_sapiens_assembly38.fasta.fai"
+dict = "REPLACE_WITH_GRCh38_BUNDLE/Sequence/WholeGenomeFasta/Homo_sapiens_assembly38.dict"
+bwa_index_dir = "REPLACE_WITH_GRCh38_BUNDLE/Sequence/BWAIndex/"
+dbsnp = "REPLACE_WITH_GRCh38_BUNDLE/Annotation/GATKBundle/dbsnp_146.hg38.vcf.gz"
+dbsnp_tbi = "REPLACE_WITH_GRCh38_BUNDLE/Annotation/GATKBundle/dbsnp_146.hg38.vcf.gz.tbi"
 known_indels = [
-  "/data/references/GRCh38/Annotation/GATKBundle/Mills_and_1000G_gold_standard.indels.hg38.vcf.gz",
-  "/data/references/GRCh38/Annotation/GATKBundle/Homo_sapiens_assembly38.known_indels.vcf.gz",
+  "REPLACE_WITH_GRCh38_BUNDLE/Annotation/GATKBundle/Mills_and_1000G_gold_standard.indels.hg38.vcf.gz",
+  "REPLACE_WITH_GRCh38_BUNDLE/Annotation/GATKBundle/Homo_sapiens_assembly38.known_indels.vcf.gz",
 ]
 known_indels_tbi = [
-  "/data/references/GRCh38/Annotation/GATKBundle/Mills_and_1000G_gold_standard.indels.hg38.vcf.gz.tbi",
-  "/data/references/GRCh38/Annotation/GATKBundle/Homo_sapiens_assembly38.known_indels.vcf.gz.tbi",
+  "REPLACE_WITH_GRCh38_BUNDLE/Annotation/GATKBundle/Mills_and_1000G_gold_standard.indels.hg38.vcf.gz.tbi",
+  "REPLACE_WITH_GRCh38_BUNDLE/Annotation/GATKBundle/Homo_sapiens_assembly38.known_indels.vcf.gz.tbi",
 ]
 
 # Optional branches (all default-off; upstream equivalents in parentheses)
@@ -136,7 +135,7 @@ known_indels_tbi = [
 # prepare_reference and writes into results/reference/. Point bwa_index_dir /
 # bwa_mem2_index_dir / fasta_fai / dict at the built files to use them.
 prepare_reference = false
-bwa_mem2_index_dir = "/data/references/GRCh38/Sequence/BWAmem2Index/"
+bwa_mem2_index_dir = "REPLACE_WITH_GRCh38_BUNDLE/Sequence/BWAmem2Index/"
 
 # Optional callers (upstream --tools list, one boolean per tool)
 call_freebayes = false
@@ -174,7 +173,7 @@ call_msisensorpro = false
 # Set true when supplying your own msi-scan list (the msisensorpro_scan rule
 # then stays off; point msisensorpro_scan below at the file).
 msisensorpro_scan_ready = false
-msisensorpro_scan = "/data/references/GRCh38/Annotation/MSIsensorPro/Homo_sapiens_assembly38.msisensor_scan.list"
+msisensorpro_scan = "REPLACE_WITH_GRCh38_BUNDLE/Annotation/MSIsensorPro/Homo_sapiens_assembly38.msisensor_scan.list"
 # CNVkit CNV calling (upstream BAM_VARIANT_CALLING_CNVKIT: CNVKIT_BATCH ->
 # CNVKIT_CALL -> CNVKIT_EXPORT + CNVKIT_GENEMETRICS). Uses the wes flag for
 # the hybrid/wgs batch method switch. cnvkit_targets is the upstream
@@ -197,8 +196,8 @@ call_lofreq = false
 # G1000_alleles_hg38_chr22.txt / G1000_loci_hg38_chr22.txt or an unzipped
 # directory of per-chromosome files — is supported).
 call_ascat = false
-ascat_alleles = "/data/references/GRCh38/Annotation/ASCAT/G1000_alleles_hg38_chr22.txt"
-ascat_loci = "/data/references/GRCh38/Annotation/ASCAT/G1000_loci_hg38_chr22.txt"
+ascat_alleles = "REPLACE_WITH_GRCh38_BUNDLE/Annotation/ASCAT/G1000_alleles_hg38_chr22.txt"
+ascat_loci = "REPLACE_WITH_GRCh38_BUNDLE/Annotation/ASCAT/G1000_loci_hg38_chr22.txt"
 ascat_purity = ""           # optional manual tumor purity (rho_manual); empty = estimate
 ascat_ploidy = ""           # optional manual ploidy (psi_manual); empty = estimate
 ascat_penalty = "70"        # upstream 3.11.0 #2328 ascat_penalty (default 70): ascat.aspcf penalty
@@ -220,7 +219,7 @@ cf_window = ""              # upstream params.cf_window; empty = unset
 # user data (upstream igenomes: Annotation/MSIsensor2/models_hg38/...tar.gz;
 # the rule untars it to models/ before -M).
 call_msisensor2 = false
-msisensor2_models = "/data/references/GRCh38/Annotation/MSIsensor2/models_hg38.tar.gz"
+msisensor2_models = "REPLACE_WITH_GRCh38_BUNDLE/Annotation/MSIsensor2/models_hg38.tar.gz"
 # Varlociraptor statistical calling (upstream BAM_VARIANT_CALLING_*_VARLOCIRAPTOR:
 # per sample VCF_VARLOCIRAPTOR_* — estimate alignment-properties, preprocess,
 # `call variants --output P.bcf generic --scenario S --obs alias=vcf`,
@@ -240,15 +239,15 @@ varlociraptor_fdr = 0.05     # upstream params.varlociraptor_fdr
 # params.contamination_resource / germline_resource; gnomAD af-only sites)
 # with its tabix index.
 contamination_estimation = false
-contamination_resource = "/data/references/GRCh38/Annotation/GATKBundle/af-only-gnomad.hg38.vcf.gz"
-contamination_resource_tbi = "/data/references/GRCh38/Annotation/GATKBundle/af-only-gnomad.hg38.vcf.gz.tbi"
+contamination_resource = "REPLACE_WITH_GRCh38_BUNDLE/Annotation/GATKBundle/af-only-gnomad.hg38.vcf.gz"
+contamination_resource_tbi = "REPLACE_WITH_GRCh38_BUNDLE/Annotation/GATKBundle/af-only-gnomad.hg38.vcf.gz.tbi"
 tools_ngscheckmate = false
 freebayes_filter = 30        # upstream params.freebayes_filter
-ngscheckmate_bed = "/data/references/GRCh38/Annotation/NGSCheckMate/SNP_GRCh38_hg38_wChr.bed"
+ngscheckmate_bed = "REPLACE_WITH_GRCh38_BUNDLE/Annotation/NGSCheckMate/SNP_GRCh38_hg38_wChr.bed"
 
 # VQSR resources for joint germline (upstream conf/igenomes.config known_snps)
-known_snps = "/data/references/GRCh38/Annotation/GATKBundle/1000G_omni2.5.hg38.vcf.gz"
-known_snps_tbi = "/data/references/GRCh38/Annotation/GATKBundle/1000G_omni2.5.hg38.vcf.gz.tbi"
+known_snps = "REPLACE_WITH_GRCh38_BUNDLE/Annotation/GATKBundle/1000G_omni2.5.hg38.vcf.gz"
+known_snps_tbi = "REPLACE_WITH_GRCh38_BUNDLE/Annotation/GATKBundle/1000G_omni2.5.hg38.vcf.gz.tbi"
 
 # GATK FilterVariantTranches resources. Empty lists (default) preserve the
 # Broad GRCh38 real-data behavior: dbSNP is the SNP resource and known_indels
