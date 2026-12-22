@@ -270,37 +270,22 @@ fi
 rm -f .lof-test-tmp.oxoflow
 echo "  lofreq_call on (cohort fan-out + QC family); off by default"
 
-echo "==> varlociraptor branch: dry-run with call_varlociraptor (cohort fan-out)"
+echo "==> varlociraptor branch: gate matrix (call_mutect2 x pairs x call_varlociraptor) + mutations + executed shell"
 # Upstream nf-core/sarek 3.12.0 wires varlociraptor via POST_VARIANTCALLING
 # (VCF_VARLOCIRAPTOR_GERMLINE on the published caller VCFs; per sample:
 # estimate alignment-properties, preprocess variants, call variants --output
 # P.bcf generic --scenario S --obs alias=<candidate>, filter-calls
 # control-fdr local-smart, final bcftools sort). The port fans the germline
 # leg over every cohort sample with the haplotypecaller VCF as the candidate,
-# and the tumor-only leg over the same samples but only where a mutect2
-# tumor-only VCF exists (empty-control rows in config/somatic_pairs.tsv).
-# This block flips call_varlociraptor + call_mutect2 and asserts the cohort
-# instances schedule (and stay off by default). The tumor-only varlociraptor
-# leg is pair-fanned over empty-control rows only, like mutect2 tumor-only,
-# so its input VCF is produced only for those experiment samples (oxo-flow
-# 0.38 fails closed if a non-empty-control cohort sample is fanned out here
-# without a producer).
-sed 's/^call_varlociraptor = false$/call_varlociraptor = true/; s/^call_mutect2 = false$/call_mutect2 = true/' main.oxoflow > .var-test-tmp.oxoflow
-printf 'pair_id\texperiment\tcontrol\ntumoronly\ttest\t\n' > config/somatic_pairs.tsv
-"$OXO" dry-run .var-test-tmp.oxoflow > /tmp/oxo-dryrun-var-$$.txt 2>&1
-for r in varlociraptor_call_germline_cohort_test varlociraptor_call_germline_cohort_test2 \
-         gatk_mutect2_tumor_only_tumoronly \
-         varlociraptor_call_tumor_only_tumoronly; do
-    grep -qE "^  [0-9]+\. ${r}[^ ]*  \[run" /tmp/oxo-dryrun-var-$$.txt \
-        || { echo "varlociraptor branch: ${r} not scheduled"; exit 1; }
-done
-# Default config must have no varlociraptor instance.
-if grep -qE "^  [0-9]+\. varlociraptor_[a-z_]*[^ ]*  \[run" /tmp/oxo-dryrun-$$.txt; then
-    echo "varlociraptor branch: rule scheduled with default config"; exit 1
-fi
-rm -f .var-test-tmp.oxoflow
-restore_pairs
-echo "  call_varlociraptor on (germline + tumor-only cohort fan-out); off by default"
+# and the tumor-only leg over empty-control rows in config/somatic_pairs.tsv,
+# gated on call_varlociraptor && call_mutect2 because its mutect2 tumor-only
+# candidate VCF is produced only when call_mutect2 is true. The Python test
+# runs the full call_mutect2 x call_varlociraptor x pair-sheet matrix
+# (positive/negative scheduling, empty missing_inputs, producer coverage),
+# mutation self-tests for the gate, and executed stub-shell checks for the
+# valid and fail-closed candidate paths.
+OXO="$OXO" python3 test/varlociraptor_gate_test.py
+echo "  call_varlociraptor tumor-only leg gated on call_mutect2 + empty control; off by default; matrix/mutations/shell PASS"
 
 echo "==> somatic ascat/controlfreec/msisensor2 branch: dry-run with the three flags + filled pair sheet"
 # Upstream nf-core/sarek 3.12.0: BAM_VARIANT_CALLING_SOMATIC_ASCAT (ASCAT per

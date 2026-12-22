@@ -225,10 +225,12 @@ msisensor2_models = "/data/references/GRCh38/Annotation/MSIsensor2/models_hg38.t
 # per sample VCF_VARLOCIRAPTOR_* — estimate alignment-properties, preprocess,
 # `call variants --output P.bcf generic --scenario S --obs alias=vcf`,
 # filter-calls control-fdr local-smart, final sort). Bypasses the small-
-# variantcallers normalization/filtering path entirely. The port fans it over
-# every cohort sample with the candidate VCFs taken from the ported caller
-# outputs; scenarios ship as pre-rendered yaml (the single static sex = "XX"
-# renders sex_string=female, contamination fixed at 0.0).
+# variantcallers normalization/filtering path entirely. The port fans the
+# germline leg over every cohort sample (haplotypecaller candidate VCF) and
+# the tumor-only leg over empty-control pair rows where mutect2 produces a
+# tumor-only candidate VCF (gated on call_mutect2 as well); scenarios ship as
+# pre-rendered yaml (the single static sex = "XX" renders sex_string=female,
+# contamination fixed at 0.0).
 call_varlociraptor = false
 varlociraptor_fdr = 0.05     # upstream params.varlociraptor_fdr
 # CalculateContamination: GetPileupSummaries + CalculateContamination on the
@@ -3286,14 +3288,14 @@ conda = "envs/lofreq.yaml"
 # `call variants --output P.bcf generic --scenario S --obs alias=vcf`,
 # filter-calls control-fdr (local-smart), final bcftools sort). The port
 # fans the germline leg over every cohort sample with the haplotypecaller
-# VCF as the candidate, and the tumor-only leg over the same samples but
-# only where a mutect2 tumor-only VCF exists (empty-control rows in
-# config/somatic_pairs.tsv). Scenarios ship as pre-rendered yaml: the
-# upstream yte templates render sex_string=female for the port's fixed
-# sex = "XX", contamination fraction 0.0; the shared per-sample artifacts
-# carry the candidate-caller infix on the tumor-only leg to keep the two
-# legs' outputs distinct. Upstream runs no bcftools/vcftools QC on
-# varlociraptor outputs (they feed annotation only), so no QC family is
+# VCF as the candidate, and the tumor-only leg over empty-control pair rows
+# in config/somatic_pairs.tsv, gated on call_varlociraptor && call_mutect2 so
+# its mutect2 tumor-only candidate VCF always has a producer. Scenarios ship
+# as pre-rendered yaml: the upstream yte templates render sex_string=female
+# for the port's fixed sex = "XX", contamination fraction 0.0; the shared
+# per-sample artifacts carry the candidate-caller infix on the tumor-only leg
+# to keep the two legs' outputs distinct. Upstream runs no bcftools/vcftools
+# QC on varlociraptor outputs (they feed annotation only), so no QC family is
 # ported. The somatic pair leg (joint tumor/normal obs +
 # CONCAT_SOMATIC_STRELKA) is not ported yet.
 [[rules]]
@@ -3363,7 +3365,7 @@ output = [
   "{config.out_dir}/variant_calling/varlociraptor/{experiment}/{experiment}.mutect2.scenario.varlociraptor.yaml",
 ]
 description = "Varlociraptor statistical tumor-only calling on the mutect2 tumor-only VCF (nf-core VCF_VARLOCIRAPTOR_TUMOR_ONLY; estimate alignment-properties, preprocess, call variants generic --obs tumor=<candidate>, filter-calls control-fdr --events somatic_tumor_high somatic_tumor_low, final sort)"
-when = "config.call_varlociraptor && wildcard.control == ''"
+when = "config.call_varlociraptor && config.call_mutect2 && wildcard.control == ''"
 log = "logs/varlociraptor_call_tumor_only_{experiment}.log"
 shell = """
 set -euo pipefail
@@ -3383,6 +3385,7 @@ REF_FAI="$SCRATCH/ref/reference.fasta.fai"
 [ -f "{config.dict}" ] || die "reference sequence dictionary not found: {config.dict} (set [config] dict or pass --arg dict=...)"
 ln -sf "$(abspath "{config.dict}")" "$SCRATCH/ref/reference.dict"
 mkdir -p {config.out_dir}/variant_calling/varlociraptor/{experiment}
+[ -s "{input[2]}" ] || die "Mutect2 tumor-only candidate VCF not found or empty: {input[2]} (requires call_mutect2=true to produce it)"
 varlociraptor estimate alignment-properties "$REF" --bams {input[0]} > "$SCRATCH/res/{experiment}.mutect2.alignment-properties.json"
 varlociraptor preprocess variants "$REF" --alignment-properties "$SCRATCH/res/{experiment}.mutect2.alignment-properties.json" --bam {input[0]} --candidates {input[2]} --output "$SCRATCH/res/{experiment}.mutect2.preprocess.bcf" --atomic-candidate-variants
 varlociraptor call variants --output "$SCRATCH/res/{experiment}.mutect2.call.bcf" generic --scenario {input[3]} --obs tumor={input[2]}
