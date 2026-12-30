@@ -74,6 +74,19 @@ defaults = {
     "config.mosdepth_fast_mode": "true",
     "config.dbsnp": "fixtures/dbsnp.vcf.gz",
     "config.dbsnp_tbi": "fixtures/dbsnp.vcf.gz.tbi",
+    "config.known_indels": "[fixtures/mills.vcf.gz,fixtures/known_indels.vcf.gz]",
+    "config.known_indels_tbi": "[fixtures/mills.vcf.gz.tbi,fixtures/known_indels.vcf.gz.tbi]",
+    "config.known_snps": "fixtures/known_snps.vcf.gz",
+    "config.known_snps_tbi": "fixtures/known_snps.vcf.gz.tbi",
+    "config.vqsr_snp_resources": "[]",
+    "config.vqsr_snp_resources_tbi": "[]",
+    "config.vqsr_indel_resources": "[]",
+    "config.vqsr_indel_resources_tbi": "[]",
+    "config.vep_genome": "GRCh38",
+    "config.vep_species": "homo_sapiens",
+    "config.vep_cache_version": "112",
+    "config.vep_dir_cache": "fixtures/vep_cache",
+    "config.vep_custom_args": "--everything --filter_common --per_gene --total_length --offline --format vcf",
     "config.msisensorpro_scan": "fixtures/scan.list",
     "config.ascat_alleles": "fixtures/alleles_dir",
     "config.ascat_loci": "fixtures/loci_dir",
@@ -168,7 +181,7 @@ for a in "$@"; do
     if [ "$skip" = 1 ]; then skip=0; continue; fi
     case "$a" in
         --java-options) skip=1; continue ;;
-        Mutect2|FilterMutectCalls|LearnReadOrientationModel|GetPileupSummaries|CalculateContamination|GenomicsDBImport|HaplotypeCaller)
+        Mutect2|FilterMutectCalls|LearnReadOrientationModel|GetPileupSummaries|CalculateContamination|GenomicsDBImport|HaplotypeCaller|FilterVariantTranches)
             sub=$a; break ;;
     esac
 done
@@ -233,6 +246,21 @@ case "$sub" in
             mkdir -p "$workspace"
             printf 'callset\n' > "$workspace/callset.json"
         fi
+        ;;
+    FilterVariantTranches)
+        [ -n "$out" ] || exit 2
+        rescount=0; expect_res=0
+        for a in "$@"; do
+            if [ "$expect_res" = 1 ]; then
+                [ -f "$a" ] || { echo "FilterVariantTranches stub: missing resource $a" >&2; exit 2; }
+                rescount=$((rescount + 1)); expect_res=0; continue
+            fi
+            [ "$a" = "--resource" ] && expect_res=1
+        done
+        [ "$expect_res" = 0 ] || { echo "FilterVariantTranches stub: dangling --resource" >&2; exit 2; }
+        [ "$rescount" -ge 1 ] || { echo "FilterVariantTranches stub: no --resource given" >&2; exit 2; }
+        [ "$omit" = "output" ] || [ "$omit" = "vcf" ] || printf 'filtered\n' | gzip -c > "$out"
+        [ "$omit" = "output" ] || [ "$omit" = "tbi" ] || printf 'tbi\n' > "$out.tbi"
         ;;
     *)
         echo "gatk stub: unsupported subcommand '$sub'" >&2; exit 2 ;;

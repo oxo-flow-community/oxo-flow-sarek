@@ -45,6 +45,10 @@ else:
         '[ -f "{config.dbsnp}" ]',
         'SITES="--resource $DBSNP"',
         'for v in $(echo {config.known_indels}',
+        '[ -f "{config.known_snps}" ]',
+        '[ -f "{config.known_snps_tbi}" ]',
+        'KNOWN_SNPS="$SCRATCH/res/$(basename "{config.known_snps}")"',
+        'SITES="$SITES --resource $KNOWN_SNPS"',
         'FilterVariantTranches --variant {input[0]} $SITES',
         '--output "$SCRATCH/res/{sample}.haplotypecaller.filtered.vcf.gz"',
         'mv "$SCRATCH/res/{sample}.haplotypecaller.filtered.vcf.gz" '

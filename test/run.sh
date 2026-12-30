@@ -397,6 +397,9 @@ python3 test/audit_g1_contract_check.py
 echo "==> VQSR fixture resource checks (config override wiring, fixture VCF/index, strict mv)"
 python3 test/vqsr_check.py
 
+echo "==> scientific-alignment executed shell tests (FilterVariantTranches known_snps resources, all VEP rules default vep_custom_args + override + mutation)"
+bash test/audit_science_branch_test.sh
+
 echo "==> staging regression checks (fastqc --outdir, scratch mv sources, mock smoke)"
 bash test/staging_test.sh
 
