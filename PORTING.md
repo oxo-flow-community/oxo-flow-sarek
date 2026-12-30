@@ -41,8 +41,10 @@ Every computational rule declares exactly one conda environment under
 environment block. Upstream container image tags are kept only as provenance
 comments and in the README Fidelity table. Pins that deliberately differ from
 upstream module/image pins are documented in the Fidelity cells: bwa 0.7.17
-vs upstream 0.7.19; gatk4 4.5.0.0 vs the 4.6.2.0 pins upstream uses for some
-processes; mosdepth 0.3.14 + htslib 1.23.1; the GATK4 environment keeps
+vs upstream 0.7.19; gatk4 4.5.0.0 vs upstream gatk4-lite 4.7.0.0 (most
+modules at this tag; upstream cnnscorevariants pins gatk4 4.5.0.0);
+ensembl-vep 112.0 / cache 112 vs upstream 116.3 / cache 116;
+mosdepth 0.3.14 + htslib 1.23.1; the GATK4 environment keeps
 python 3.6.15 + samtools/htslib 1.14 for the openssl-1.1/ncurses ABI;
 DeepVariant uses the Python-3.10-compatible pip build `pyh8b19718_2`;
 FreeBayes/vcflib use the co-solvable htslib 1.21 line required by
@@ -70,6 +72,13 @@ bounds.
   `mapped_bam = "0001"` (UMI is unsupported with `split_parts = true`).
 - `merge_wait_timeout` bounds the wait for split parts/part BAMs.
 - `known_indels` and `known_indels_tbi` are TOML arrays updated together.
+- `known_snps` and `known_snps_tbi` (1000G omni2.5 hg38) are required by the
+  default FilterVariantTranches resource set (upstream
+  `known_sites_indels.concat(known_sites_snps).unique()`) and by joint
+  germline VQSR.
+- `vep_custom_args` defaults to upstream `params.vep_custom_args`
+  (`--everything --filter_common --per_gene --total_length --offline
+  --format vcf`) and is appended to every VEP rule invocation.
 - `scatter_gatk = true` uses one interval per chromosome from
   `config.chromosomes` (keep in sync with the FASTA `.fai`) instead of
   upstream's duration-binned windows; gathers write the same paths as the

@@ -64,15 +64,21 @@ gatk_pcr_indel_model = "CONSERVATIVE"
 seq_platform = "ILLUMINA"
 vep_genome = "GRCh38"
 vep_species = "homo_sapiens"
+# Extra VEP arguments appended to every VEP rule invocation. The default is
+# upstream params.vep_custom_args (nf-core/sarek 3.12.0 nextflow.config:135,
+# appended by conf/modules/annotate.config), so annotation semantics match
+# upstream; override in [config] or via --arg to change it.
+vep_custom_args = "--everything --filter_common --per_gene --total_length --offline --format vcf"
 # The VEP cache version must match the VEP binary in envs/vep.yaml
 # (upstream's image pins 116; this env ships ensembl-vep 112, whose
 # cache format is version-locked — a 116 cache is unreadable).
 # The cache itself is user data (upstream bundles it in its container; ~30GB for whole-genome GRCh38, or a gtf2vep subset) —
 # the VEP rules gate on vep_cache_ready. Upstream fails hard without
 # the cache; set the flag after placing it at vep_dir_cache (see
-# README fidelity table). annotate_vep is true by default (upstream
-# tool set), so with the shipped vep_cache_ready = false the VEP
-# rules are skipped at plan time.
+# README fidelity table). annotate_vep is true by default (the port's
+# runnable germline default; upstream params.tools defaults to null — see
+# README), so with the shipped vep_cache_ready = false the VEP rules are
+# skipped at plan time.
 vep_cache_version = 112
 vep_dir_cache = "REPLACE_WITH_VEP_CACHE"
 vep_cache_ready = false
@@ -245,19 +251,22 @@ tools_ngscheckmate = false
 freebayes_filter = 30        # upstream params.freebayes_filter
 ngscheckmate_bed = "REPLACE_WITH_GRCh38_BUNDLE/Annotation/NGSCheckMate/SNP_GRCh38_hg38_wChr.bed"
 
-# VQSR resources for joint germline (upstream conf/igenomes.config known_snps)
+# known_snps: FilterVariantTranches default resource set + joint germline VQSR
+# (upstream conf/igenomes.config known_snps)
 known_snps = "REPLACE_WITH_GRCh38_BUNDLE/Annotation/GATKBundle/1000G_omni2.5.hg38.vcf.gz"
 known_snps_tbi = "REPLACE_WITH_GRCh38_BUNDLE/Annotation/GATKBundle/1000G_omni2.5.hg38.vcf.gz.tbi"
 
 # GATK FilterVariantTranches resources. Empty lists (default) preserve the
-# Broad GRCh38 real-data behavior: dbSNP is the SNP resource and known_indels
-# is the indel resource list. GATK 4.5 FilterVariantTranches accepts repeated
-# untyped `--resource` VCFs and requires at least one overlapping resource of
-# either type. For synthetic fixtures (bundled raw/ reads produce chr21 SNP
-# calls that do not overlap real human resources) set these override lists and
-# their TBI indexes; when either override list is non-empty the override lists
-# replace the defaults (SNP resources then indel resources). The committed
-# test fixture is SNP-only because the fixture calls are all SNPs.
+# Broad GRCh38 real-data behavior: dbSNP + known_indels + known_snps (the
+# upstream known_sites_indels.concat(known_sites_snps) resource set: dbSNP,
+# Mills/known indels, and the 1000G omni2.5 SNP resource above). GATK 4.5
+# FilterVariantTranches accepts repeated untyped `--resource` VCFs and
+# requires at least one overlapping resource of either type. For synthetic
+# fixtures (bundled raw/ reads produce chr21 SNP calls that do not overlap
+# real human resources) set these override lists and their TBI indexes; when
+# either override list is non-empty the override lists replace the defaults
+# (SNP resources then indel resources). The committed test fixture is SNP-only
+# because the fixture calls are all SNPs.
 vqsr_snp_resources = []
 vqsr_snp_resources_tbi = []
 vqsr_indel_resources = []
@@ -1778,10 +1787,16 @@ else
         [ -f "$v" ] || die "known-indels index not found: $v (set [config] known_indels_tbi or pass --arg known_indels_tbi=...)"
         ln -sf "$(abspath "$v")" "$SCRATCH/res/$(basename "$v")"
     done
+    [ -f "{config.known_snps}" ] || die "known-snps VCF not found: {config.known_snps} (set [config] known_snps or pass --arg known_snps=...)"
+    [ -f "{config.known_snps_tbi}" ] || die "known-snps index not found: {config.known_snps_tbi} (set [config] known_snps_tbi or pass --arg known_snps_tbi=...)"
+    ln -sf "$(abspath "{config.known_snps}")" "$SCRATCH/res/$(basename "{config.known_snps}")"
+    ln -sf "$(abspath "{config.known_snps_tbi}")" "$SCRATCH/res/$(basename "{config.known_snps_tbi}")"
+    KNOWN_SNPS="$SCRATCH/res/$(basename "{config.known_snps}")"
     SITES="--resource $DBSNP"
     for v in $(echo {config.known_indels} | tr -d '[]"' | tr ',' ' '); do
         SITES="$SITES --resource $SCRATCH/res/$(basename "$v")"
     done
+    SITES="$SITES --resource $KNOWN_SNPS"
 fi
 gatk --java-options "-Xmx{effective_memory_mb}m -XX:-UsePerfData" FilterVariantTranches --variant {input[0]} $SITES --output "$SCRATCH/res/{sample}.haplotypecaller.filtered.vcf.gz" --tmp-dir "$SCRATCH/tmp" --info-key CNN_1D
 mv "$SCRATCH/res/{sample}.haplotypecaller.filtered.vcf.gz" "$SCRATCH/res/{sample}.haplotypecaller.filtered.vcf.gz.tbi" {config.out_dir}/variant_calling/haplotypecaller/{sample}/
@@ -4576,7 +4591,9 @@ conda = "envs/vcftools.yaml"
 # ENSEMBLVEP_VEP — nf-core/ensemblvep/vep module
 # (GRCh38: --assembly GRCh38 --species homo_sapiens --cache --cache_version 112
 # --dir_cache /.vep; ext.args '--stats_file <id>_VEP.ann.summary.html --vcf';
-# ext.prefix = vcf basename minus '.vcf' + '_VEP.ann'; tabix index after)
+# ext.prefix = vcf basename minus '.vcf' + '_VEP.ann'; tabix index after;
+# upstream annotate.config also appends config.vep_custom_args, default
+# '--everything --filter_common --per_gene --total_length --offline --format vcf')
 # ---------------------------------------------------------------------------
 [[rules]]
 name = "ensemblvep_vep"
@@ -4599,7 +4616,7 @@ abspath() { if [ -z "$1" ]; then echo "ERROR: empty path passed to abspath" >&2;
 [ -d "{config.vep_dir_cache}" ] || die "VEP cache directory not found: {config.vep_dir_cache} (set [config] vep_dir_cache or pass --arg vep_dir_cache=...)"
 rm -f "$SCRATCH/res/{sample}.haplotypecaller.filtered_VEP.ann.vcf.gz" "$SCRATCH/res/{sample}.haplotypecaller.filtered_VEP.ann.vcf.gz.tbi" "$SCRATCH/res/{sample}.haplotypecaller.filtered_VEP.ann.summary.html"
 mkdir -p {config.out_dir}/annotation/haplotypecaller/{sample} {config.out_dir}/reports/EnsemblVEP/haplotypecaller/{sample}
-vep -i {input[0]} -o "$SCRATCH/res/{sample}.haplotypecaller.filtered_VEP.ann.vcf.gz" --stats_file "$SCRATCH/res/{sample}.haplotypecaller.filtered_VEP.ann.summary.html" --vcf --compress_output bgzip --assembly {config.vep_genome} --species {config.vep_species} --cache --cache_version {config.vep_cache_version} --dir_cache {config.vep_dir_cache} --fork 6
+vep -i {input[0]} -o "$SCRATCH/res/{sample}.haplotypecaller.filtered_VEP.ann.vcf.gz" --stats_file "$SCRATCH/res/{sample}.haplotypecaller.filtered_VEP.ann.summary.html" --vcf --compress_output bgzip --assembly {config.vep_genome} --species {config.vep_species} --cache --cache_version {config.vep_cache_version} --dir_cache {config.vep_dir_cache} --fork 6 {config.vep_custom_args}
 tabix "$SCRATCH/res/{sample}.haplotypecaller.filtered_VEP.ann.vcf.gz"
 mv "$SCRATCH/res/{sample}.haplotypecaller.filtered_VEP.ann.vcf.gz" "$SCRATCH/res/{sample}.haplotypecaller.filtered_VEP.ann.vcf.gz.tbi" {config.out_dir}/annotation/haplotypecaller/{sample}/
 mv "$SCRATCH/res/{sample}.haplotypecaller.filtered_VEP.ann.summary.html" {config.out_dir}/reports/EnsemblVEP/haplotypecaller/{sample}/
@@ -4743,7 +4760,7 @@ if [ ! -d "{config.vep_dir_cache}" ]; then
   exit 1
 fi
 mkdir -p {config.out_dir}/annotation/freebayes/{sample} {config.out_dir}/reports/EnsemblVEP/freebayes/{sample}
-vep -i {input[0]} -o "$SCRATCH/res/{sample}.freebayes.filtered_VEP.ann.vcf.gz" --stats_file "$SCRATCH/res/{sample}.freebayes.filtered_VEP.ann.summary.html" --vcf --compress_output bgzip --assembly {config.vep_genome} --species {config.vep_species} --cache --cache_version {config.vep_cache_version} --dir_cache {config.vep_dir_cache} --fork 6
+vep -i {input[0]} -o "$SCRATCH/res/{sample}.freebayes.filtered_VEP.ann.vcf.gz" --stats_file "$SCRATCH/res/{sample}.freebayes.filtered_VEP.ann.summary.html" --vcf --compress_output bgzip --assembly {config.vep_genome} --species {config.vep_species} --cache --cache_version {config.vep_cache_version} --dir_cache {config.vep_dir_cache} --fork 6 {config.vep_custom_args}
 tabix "$SCRATCH/res/{sample}.freebayes.filtered_VEP.ann.vcf.gz"
 mv "$SCRATCH/res/{sample}.freebayes.filtered_VEP.ann.vcf.gz" "$SCRATCH/res/{sample}.freebayes.filtered_VEP.ann.vcf.gz.tbi" {config.out_dir}/annotation/freebayes/{sample}/
 mv "$SCRATCH/res/{sample}.freebayes.filtered_VEP.ann.summary.html" {config.out_dir}/reports/EnsemblVEP/freebayes/{sample}/
@@ -4883,7 +4900,7 @@ if [ ! -d "{config.vep_dir_cache}" ]; then
   exit 1
 fi
 mkdir -p {config.out_dir}/annotation/freebayessomatic/{experiment}_vs_{control} {config.out_dir}/reports/EnsemblVEP/freebayessomatic/{experiment}_vs_{control}
-vep -i {input[0]} -o "$SCRATCH/res/{experiment}_vs_{control}.freebayes.filtered_VEP.ann.vcf.gz" --stats_file "$SCRATCH/res/{experiment}_vs_{control}.freebayes.filtered_VEP.ann.summary.html" --vcf --compress_output bgzip --assembly {config.vep_genome} --species {config.vep_species} --cache --cache_version {config.vep_cache_version} --dir_cache {config.vep_dir_cache} --fork 6
+vep -i {input[0]} -o "$SCRATCH/res/{experiment}_vs_{control}.freebayes.filtered_VEP.ann.vcf.gz" --stats_file "$SCRATCH/res/{experiment}_vs_{control}.freebayes.filtered_VEP.ann.summary.html" --vcf --compress_output bgzip --assembly {config.vep_genome} --species {config.vep_species} --cache --cache_version {config.vep_cache_version} --dir_cache {config.vep_dir_cache} --fork 6 {config.vep_custom_args}
 tabix "$SCRATCH/res/{experiment}_vs_{control}.freebayes.filtered_VEP.ann.vcf.gz"
 mv "$SCRATCH/res/{experiment}_vs_{control}.freebayes.filtered_VEP.ann.vcf.gz" "$SCRATCH/res/{experiment}_vs_{control}.freebayes.filtered_VEP.ann.vcf.gz.tbi" {config.out_dir}/annotation/freebayessomatic/{experiment}_vs_{control}/
 mv "$SCRATCH/res/{experiment}_vs_{control}.freebayes.filtered_VEP.ann.summary.html" {config.out_dir}/reports/EnsemblVEP/freebayessomatic/{experiment}_vs_{control}/
@@ -5018,7 +5035,7 @@ if [ ! -d "{config.vep_dir_cache}" ]; then
   exit 1
 fi
 mkdir -p {config.out_dir}/annotation/strelka/{sample} {config.out_dir}/reports/EnsemblVEP/strelka/{sample}
-vep -i {input[0]} -o "$SCRATCH/res/{sample}.strelka.variants_VEP.ann.vcf.gz" --stats_file "$SCRATCH/res/{sample}.strelka.variants_VEP.ann.summary.html" --vcf --compress_output bgzip --assembly {config.vep_genome} --species {config.vep_species} --cache --cache_version {config.vep_cache_version} --dir_cache {config.vep_dir_cache} --fork 6
+vep -i {input[0]} -o "$SCRATCH/res/{sample}.strelka.variants_VEP.ann.vcf.gz" --stats_file "$SCRATCH/res/{sample}.strelka.variants_VEP.ann.summary.html" --vcf --compress_output bgzip --assembly {config.vep_genome} --species {config.vep_species} --cache --cache_version {config.vep_cache_version} --dir_cache {config.vep_dir_cache} --fork 6 {config.vep_custom_args}
 tabix "$SCRATCH/res/{sample}.strelka.variants_VEP.ann.vcf.gz"
 mv "$SCRATCH/res/{sample}.strelka.variants_VEP.ann.vcf.gz" "$SCRATCH/res/{sample}.strelka.variants_VEP.ann.vcf.gz.tbi" {config.out_dir}/annotation/strelka/{sample}/
 mv "$SCRATCH/res/{sample}.strelka.variants_VEP.ann.summary.html" {config.out_dir}/reports/EnsemblVEP/strelka/{sample}/
@@ -5153,7 +5170,7 @@ if [ ! -d "{config.vep_dir_cache}" ]; then
   exit 1
 fi
 mkdir -p {config.out_dir}/annotation/bcftools/{sample} {config.out_dir}/reports/EnsemblVEP/bcftools/{sample}
-vep -i {input[0]} -o "$SCRATCH/res/{sample}.bcftools_VEP.ann.vcf.gz" --stats_file "$SCRATCH/res/{sample}.bcftools_VEP.ann.summary.html" --vcf --compress_output bgzip --assembly {config.vep_genome} --species {config.vep_species} --cache --cache_version {config.vep_cache_version} --dir_cache {config.vep_dir_cache} --fork 6
+vep -i {input[0]} -o "$SCRATCH/res/{sample}.bcftools_VEP.ann.vcf.gz" --stats_file "$SCRATCH/res/{sample}.bcftools_VEP.ann.summary.html" --vcf --compress_output bgzip --assembly {config.vep_genome} --species {config.vep_species} --cache --cache_version {config.vep_cache_version} --dir_cache {config.vep_dir_cache} --fork 6 {config.vep_custom_args}
 tabix "$SCRATCH/res/{sample}.bcftools_VEP.ann.vcf.gz"
 mv "$SCRATCH/res/{sample}.bcftools_VEP.ann.vcf.gz" "$SCRATCH/res/{sample}.bcftools_VEP.ann.vcf.gz.tbi" {config.out_dir}/annotation/bcftools/{sample}/
 mv "$SCRATCH/res/{sample}.bcftools_VEP.ann.summary.html" {config.out_dir}/reports/EnsemblVEP/bcftools/{sample}/
@@ -5288,7 +5305,7 @@ if [ ! -d "{config.vep_dir_cache}" ]; then
   exit 1
 fi
 mkdir -p {config.out_dir}/annotation/deepvariant/{sample} {config.out_dir}/reports/EnsemblVEP/deepvariant/{sample}
-vep -i {input[0]} -o "$SCRATCH/res/{sample}.deepvariant_VEP.ann.vcf.gz" --stats_file "$SCRATCH/res/{sample}.deepvariant_VEP.ann.summary.html" --vcf --compress_output bgzip --assembly {config.vep_genome} --species {config.vep_species} --cache --cache_version {config.vep_cache_version} --dir_cache {config.vep_dir_cache} --fork 6
+vep -i {input[0]} -o "$SCRATCH/res/{sample}.deepvariant_VEP.ann.vcf.gz" --stats_file "$SCRATCH/res/{sample}.deepvariant_VEP.ann.summary.html" --vcf --compress_output bgzip --assembly {config.vep_genome} --species {config.vep_species} --cache --cache_version {config.vep_cache_version} --dir_cache {config.vep_dir_cache} --fork 6 {config.vep_custom_args}
 tabix "$SCRATCH/res/{sample}.deepvariant_VEP.ann.vcf.gz"
 mv "$SCRATCH/res/{sample}.deepvariant_VEP.ann.vcf.gz" "$SCRATCH/res/{sample}.deepvariant_VEP.ann.vcf.gz.tbi" {config.out_dir}/annotation/deepvariant/{sample}/
 mv "$SCRATCH/res/{sample}.deepvariant_VEP.ann.summary.html" {config.out_dir}/reports/EnsemblVEP/deepvariant/{sample}/
@@ -5428,7 +5445,7 @@ if [ ! -d "{config.vep_dir_cache}" ]; then
   exit 1
 fi
 mkdir -p {config.out_dir}/annotation/lofreq/{sample} {config.out_dir}/reports/EnsemblVEP/lofreq/{sample}
-vep -i {input[0]} -o "$SCRATCH/res/{sample}.lofreq_VEP.ann.vcf.gz" --stats_file "$SCRATCH/res/{sample}.lofreq_VEP.ann.summary.html" --vcf --compress_output bgzip --assembly {config.vep_genome} --species {config.vep_species} --cache --cache_version {config.vep_cache_version} --dir_cache {config.vep_dir_cache} --fork 6
+vep -i {input[0]} -o "$SCRATCH/res/{sample}.lofreq_VEP.ann.vcf.gz" --stats_file "$SCRATCH/res/{sample}.lofreq_VEP.ann.summary.html" --vcf --compress_output bgzip --assembly {config.vep_genome} --species {config.vep_species} --cache --cache_version {config.vep_cache_version} --dir_cache {config.vep_dir_cache} --fork 6 {config.vep_custom_args}
 tabix "$SCRATCH/res/{sample}.lofreq_VEP.ann.vcf.gz"
 mv "$SCRATCH/res/{sample}.lofreq_VEP.ann.vcf.gz" "$SCRATCH/res/{sample}.lofreq_VEP.ann.vcf.gz.tbi" {config.out_dir}/annotation/lofreq/{sample}/
 mv "$SCRATCH/res/{sample}.lofreq_VEP.ann.summary.html" {config.out_dir}/reports/EnsemblVEP/lofreq/{sample}/
@@ -5563,7 +5580,7 @@ if [ ! -d "{config.vep_dir_cache}" ]; then
   exit 1
 fi
 mkdir -p {config.out_dir}/annotation/manta/{sample} {config.out_dir}/reports/EnsemblVEP/manta/{sample}
-vep -i {input[0]} -o "$SCRATCH/res/{sample}.manta.diploid_sv_VEP.ann.vcf.gz" --stats_file "$SCRATCH/res/{sample}.manta.diploid_sv_VEP.ann.summary.html" --vcf --compress_output bgzip --assembly {config.vep_genome} --species {config.vep_species} --cache --cache_version {config.vep_cache_version} --dir_cache {config.vep_dir_cache} --fork 6
+vep -i {input[0]} -o "$SCRATCH/res/{sample}.manta.diploid_sv_VEP.ann.vcf.gz" --stats_file "$SCRATCH/res/{sample}.manta.diploid_sv_VEP.ann.summary.html" --vcf --compress_output bgzip --assembly {config.vep_genome} --species {config.vep_species} --cache --cache_version {config.vep_cache_version} --dir_cache {config.vep_dir_cache} --fork 6 {config.vep_custom_args}
 tabix "$SCRATCH/res/{sample}.manta.diploid_sv_VEP.ann.vcf.gz"
 mv "$SCRATCH/res/{sample}.manta.diploid_sv_VEP.ann.vcf.gz" "$SCRATCH/res/{sample}.manta.diploid_sv_VEP.ann.vcf.gz.tbi" {config.out_dir}/annotation/manta/{sample}/
 mv "$SCRATCH/res/{sample}.manta.diploid_sv_VEP.ann.summary.html" {config.out_dir}/reports/EnsemblVEP/manta/{sample}/
@@ -5698,7 +5715,7 @@ if [ ! -d "{config.vep_dir_cache}" ]; then
   exit 1
 fi
 mkdir -p {config.out_dir}/annotation/tiddit/{sample} {config.out_dir}/reports/EnsemblVEP/tiddit/{sample}
-vep -i {input[0]} -o "$SCRATCH/res/{sample}.tiddit_VEP.ann.vcf.gz" --stats_file "$SCRATCH/res/{sample}.tiddit_VEP.ann.summary.html" --vcf --compress_output bgzip --assembly {config.vep_genome} --species {config.vep_species} --cache --cache_version {config.vep_cache_version} --dir_cache {config.vep_dir_cache} --fork 6
+vep -i {input[0]} -o "$SCRATCH/res/{sample}.tiddit_VEP.ann.vcf.gz" --stats_file "$SCRATCH/res/{sample}.tiddit_VEP.ann.summary.html" --vcf --compress_output bgzip --assembly {config.vep_genome} --species {config.vep_species} --cache --cache_version {config.vep_cache_version} --dir_cache {config.vep_dir_cache} --fork 6 {config.vep_custom_args}
 tabix "$SCRATCH/res/{sample}.tiddit_VEP.ann.vcf.gz"
 mv "$SCRATCH/res/{sample}.tiddit_VEP.ann.vcf.gz" "$SCRATCH/res/{sample}.tiddit_VEP.ann.vcf.gz.tbi" {config.out_dir}/annotation/tiddit/{sample}/
 mv "$SCRATCH/res/{sample}.tiddit_VEP.ann.summary.html" {config.out_dir}/reports/EnsemblVEP/tiddit/{sample}/
@@ -6247,7 +6264,7 @@ if [ ! -d "{config.vep_dir_cache}" ]; then
   exit 1
 fi
 mkdir -p {config.out_dir}/annotation/haplotypecaller/joint_variant_calling {config.out_dir}/reports/EnsemblVEP/haplotypecaller/joint_variant_calling
-vep -i {input[0]} -o "$SCRATCH/res/joint_germline_recalibrated_VEP.ann.vcf.gz" --stats_file "$SCRATCH/res/joint_germline_recalibrated_VEP.ann.summary.html" --vcf --compress_output bgzip --assembly {config.vep_genome} --species {config.vep_species} --cache --cache_version {config.vep_cache_version} --dir_cache {config.vep_dir_cache} --fork 6
+vep -i {input[0]} -o "$SCRATCH/res/joint_germline_recalibrated_VEP.ann.vcf.gz" --stats_file "$SCRATCH/res/joint_germline_recalibrated_VEP.ann.summary.html" --vcf --compress_output bgzip --assembly {config.vep_genome} --species {config.vep_species} --cache --cache_version {config.vep_cache_version} --dir_cache {config.vep_dir_cache} --fork 6 {config.vep_custom_args}
 tabix "$SCRATCH/res/joint_germline_recalibrated_VEP.ann.vcf.gz"
 mv "$SCRATCH/res/joint_germline_recalibrated_VEP.ann.vcf.gz" "$SCRATCH/res/joint_germline_recalibrated_VEP.ann.vcf.gz.tbi" {config.out_dir}/annotation/haplotypecaller/joint_variant_calling/
 mv "$SCRATCH/res/joint_germline_recalibrated_VEP.ann.summary.html" {config.out_dir}/reports/EnsemblVEP/haplotypecaller/joint_variant_calling/

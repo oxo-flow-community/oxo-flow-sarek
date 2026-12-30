@@ -19,7 +19,7 @@ def fail(msg):
 text = open('main.oxoflow').read()
 
 # Dedicated override keys must default to empty so real-data users keep the
-# Broad GRCh38 dbSNP + known_indels --resource defaults.
+# Broad GRCh38 dbSNP + known_indels + known_snps --resource defaults.
 for key in ('vqsr_snp_resources', 'vqsr_snp_resources_tbi',
             'vqsr_indel_resources', 'vqsr_indel_resources_tbi'):
     if not re.search(r'(?m)^%s = \[\]\s*$' % re.escape(key), text):
@@ -45,6 +45,10 @@ else:
         '[ -f "{config.dbsnp}" ]',
         'SITES="--resource $DBSNP"',
         'for v in $(echo {config.known_indels}',
+        '[ -f "{config.known_snps}" ]',
+        '[ -f "{config.known_snps_tbi}" ]',
+        'KNOWN_SNPS="$SCRATCH/res/$(basename "{config.known_snps}")"',
+        'SITES="$SITES --resource $KNOWN_SNPS"',
         'FilterVariantTranches --variant {input[0]} $SITES',
         '--output "$SCRATCH/res/{sample}.haplotypecaller.filtered.vcf.gz"',
         'mv "$SCRATCH/res/{sample}.haplotypecaller.filtered.vcf.gz" '

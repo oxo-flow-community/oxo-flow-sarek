@@ -21,7 +21,8 @@ Checks:
    (including the runtime-wildcard split aligners).
 9. Version-fidelity wording: bwa/GATK pin claims match the shipped
    envs/*.yaml pins, the deliberate pin differences (bwa 0.7.17 vs the
-   upstream 0.7.19 image, GATK 4.5.0.0 vs some upstream 4.6.2.0 pins) are
+   upstream 0.7.19 image, GATK 4.5.0.0 vs upstream gatk4-lite 4.7.0.0,
+   ensembl-vep 112.0 vs upstream 116.3) are
    documented, and no unqualified "same tool versions" claim remains in
    README or metadata.json.
 """
