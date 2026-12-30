@@ -360,7 +360,7 @@ and port-specific helpers (`split_parts = true`, `merge_wait_timeout`,
 | `annotate_snpeff` | false | bool; annotate every caller VCF with snpEff |
 | `snpeff_db` | (empty) | string; snpEff database name (e.g. GRCh38.99); required when annotate_snpeff=true |
 | `snpeff_data_ready` | false | bool; user has staged the snpEff data directory |
-| `annotate_vep` | true | bool; request VEP annotation (default true like upstream; rules still need vep_cache_ready=true) |
+| `annotate_vep` | true | bool; request VEP annotation (port default true; upstream `params.tools` defaults to null; rules still need vep_cache_ready=true) |
 | `fasta` | `"REPLACE_WITH_GRCh38_BUNDLE/Sequence/WholeGenomeFasta/Homo_sapiens_assembly38.fasta"` | path; GRCh38 genome FASTA (clearly marked placeholder default; override with --arg) |
 | `fasta_fai` | `"REPLACE_WITH_GRCh38_BUNDLE/Sequence/WholeGenomeFasta/Homo_sapiens_assembly38.fasta.fai"` | path; FASTA index (`.fai`) |
 | `dict` | `"REPLACE_WITH_GRCh38_BUNDLE/Sequence/WholeGenomeFasta/Homo_sapiens_assembly38.dict"` | path; sequence dictionary (`.dict`) |
