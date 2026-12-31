@@ -1,5 +1,14 @@
+# Upstream nf-core/sarek SNPEFF_SNPEFF + HTSLIB_BGZIPTABIX module envs
+# (conda equivalent of the biocontainers snpeff image plus htslib bgzip/tabix
+# used by every snpEff rule shell). snpeff 5.4.0c itself only pulls openjdk,
+# python and zlib; upstream runs bgzip/tabix from a separate htslib 1.24 + xz
+# environment (modules/nf-core/htslib/bgziptabix/environment.yml), so pin
+# that closure here instead of relying on host binaries. Channel NAMES only.
 channels:
   - conda-forge
   - bioconda
+  - nodefaults
 dependencies:
   - bioconda::snpeff=5.4.0c
+  - bioconda::htslib=1.24=ha79157c_0
+  - conda-forge::xz=5.8.5=h82af818_0

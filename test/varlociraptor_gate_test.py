@@ -254,15 +254,26 @@ case "$sub" in
         ;;
     call)
         [ -n "$out" ] && [ -n "$scenario" ] && [ -s "$scenario" ] || exit 2
+        alias=""; f=""
         case "$obs" in
-            tumor=*) f=${obs#tumor=}; [ -s "$f" ] || exit 2 ;;
-            *) exit 2 ;;
+            normal=*) alias=normal; f=${obs#normal=} ;;
+            tumor=*) alias=tumor; f=${obs#tumor=} ;;
+            *)
+                echo "varlociraptor call stub: --obs must bind normal= or tumor=, got '$obs'" >&2
+                exit 2 ;;
         esac
+        case "$f" in
+            *.preprocess.bcf) ;;
+            *)
+                echo "varlociraptor call stub: --obs $alias=<path> must reference the preprocess BCF, got '$f'" >&2
+                exit 2 ;;
+        esac
+        [ -n "$f" ] && [ -s "$f" ] || { echo "varlociraptor call stub: missing/empty preprocess BCF for $alias: $f" >&2; exit 2; }
         printf 'bcf\n' > "$out"
         ;;
     filter-calls)
         [ "$mode" = local-smart ] || exit 2
-        [ "$events" -ge 2 ] || exit 2
+        [ "$events" -ge 1 ] || exit 2
         [ -n "$fdr" ] || exit 2
         found=0
         for p in "${pos[@]}"; do
@@ -324,12 +335,16 @@ def prepare_exec_dir(tmp, name):
         fh.write("dict\n")
     recal = os.path.join(exec_dir, "results", "recalibrated", "test")
     mut = os.path.join(exec_dir, "results", "variant_calling", "mutect2", "test")
+    hap = os.path.join(
+        exec_dir, "results", "variant_calling", "haplotypecaller", "test")
     os.makedirs(recal)
     os.makedirs(mut)
+    os.makedirs(hap)
     for rel, body in (
         (os.path.join(recal, "test.recal.cram"), "cram\n"),
         (os.path.join(recal, "test.recal.cram.crai"), "crai\n"),
         (os.path.join(mut, "test.mutect2.vcf.gz"), "vcf\n"),
+        (os.path.join(hap, "test.haplotypecaller.vcf.gz"), "vcf\n"),
     ):
         with open(rel, "w", encoding="utf-8") as fh:
             fh.write(body)
@@ -354,6 +369,29 @@ def run_rendered(exec_dir, bin_dir, home, scratch, log_path, cmd):
         ["bash", "-c", cmd], cwd=exec_dir, env=env,
         stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
     )
+
+
+def parse_tool_calls(log_text):
+    calls = []
+    cur = None
+    for line in log_text.splitlines():
+        if line.startswith("TOOL:"):
+            if cur is not None:
+                calls.append(cur)
+            cur = [line]
+        elif cur is not None:
+            cur.append(line)
+    if cur is not None:
+        calls.append(cur)
+    return calls
+
+
+def arg_after(call, flag):
+    for i, tok in enumerate(call):
+        if tok == "ARG:" + flag and i + 1 < len(call):
+            nxt = call[i + 1]
+            return nxt[len("ARG:"):] if nxt.startswith("ARG:") else nxt
+    return None
 
 
 def check_executed_shell(base, tmp):
@@ -401,7 +439,6 @@ def check_executed_shell(base, tmp):
         "ARG:--candidates",
         "ARG:results/variant_calling/mutect2/test/test.mutect2.vcf.gz",
         "ARG:--obs",
-        "ARG:tumor=results/variant_calling/mutect2/test/test.mutect2.vcf.gz",
         "ARG:local-smart",
         "ARG:somatic_tumor_high",
         "ARG:somatic_tumor_low",
@@ -410,11 +447,26 @@ def check_executed_shell(base, tmp):
     ):
         if needle not in log_text:
             fail("executed valid shell stub log missing %r" % needle)
+    calls = parse_tool_calls(log_text)
+    pre_outs = [arg_after(c, "--output") for c in calls
+                if c[:2] == ["TOOL:varlociraptor", "ARG:preprocess"]]
+    obs_vals = [arg_after(c, "--obs") for c in calls
+                if c[:2] == ["TOOL:varlociraptor", "ARG:call"]]
+    if len(pre_outs) != 1 or len(obs_vals) != 1:
+        fail("executed tumor-only shell: expected one preprocess and one call, got %r / %r"
+             % (pre_outs, obs_vals))
+    if not pre_outs[0] or not pre_outs[0].endswith("test.mutect2.preprocess.bcf"):
+        fail("executed tumor-only shell: preprocess output wrong: %r" % pre_outs[0])
+    if obs_vals[0] != "tumor=" + pre_outs[0]:
+        fail("executed tumor-only shell: call --obs %r does not bind the preprocess BCF %r"
+             % (obs_vals[0], pre_outs[0]))
+    if any(v.endswith("test.mutect2.vcf.gz") for v in obs_vals):
+        fail("executed tumor-only shell: raw candidate VCF passed to call --obs")
     if os.listdir(scratch):
         fail("executed valid shell left scratch entries: %s"
              % sorted(os.listdir(scratch)))
     print("  executed valid tumor-only shell: declared outputs emitted, "
-          "candidate/atomic/scenario wiring asserted, scratch clean")
+          "preprocess BCF feeds call --obs tumor, scratch clean")
 
     for variant in ("missing", "empty"):
         exec_dir, bin_dir, home, scratch = prepare_exec_dir(tmp, variant)
@@ -445,6 +497,68 @@ def check_executed_shell(base, tmp):
             fail("executed %s-candidate shell left scratch entries: %s"
                  % (variant, sorted(os.listdir(scratch))))
     print("  executed missing/empty candidate shells fail closed before any tool call")
+
+
+def check_executed_germline_shell(base, tmp):
+    wf = workflow_for(base, True, True)
+    proc, data, _case_dir = dry_run(
+        wf, SHEETS["paired"], tmp, "exec-plan-germline",
+        extra_args=["--arg", "dict=fixtures/ref.dict"])
+    if proc.returncode != 0 or data is None:
+        fail("germline executed shell test: plan dry-run failed: %s"
+             % (proc.stderr or proc.stdout)[-500:])
+    entry = None
+    for item in data.get("plan") or []:
+        if (item.get("name") == "varlociraptor_call_germline_cohort_test" and
+                item.get("status") == "run"):
+            entry = item
+            break
+    if entry is None:
+        fail("germline executed shell test: germline varlociraptor rule not planned")
+    cmd = entry.get("command") or ""
+    exec_dir, bin_dir, home, scratch = prepare_exec_dir(tmp, "germline-valid")
+    log_path = os.path.join(exec_dir, "stub.log")
+    proc = run_rendered(exec_dir, bin_dir, home, scratch, log_path, cmd)
+    if proc.returncode != 0:
+        fail("executed valid germline shell exited %d: %s"
+             % (proc.returncode, (proc.stderr or proc.stdout)[-800:]))
+    target = os.path.join(
+        exec_dir, "results", "variant_calling", "varlociraptor", "test")
+    for name in (
+        "test.alignment-properties.json",
+        "test.haplotypecaller.germline.varlociraptor.vcf.gz",
+        "test.haplotypecaller.germline.varlociraptor.vcf.gz.tbi",
+        "test.scenario.varlociraptor.yaml",
+    ):
+        path = os.path.join(target, name)
+        if not os.path.isfile(path) or os.path.getsize(path) == 0:
+            fail("executed valid germline shell missing/empty output: %s" % name)
+    with open(log_path, encoding="utf-8") as fh:
+        log_text = fh.read()
+    if "ARG:normal=" not in log_text:
+        fail("executed valid germline shell did not pass --obs normal=<preprocess BCF>")
+    if "ARG:germline" not in log_text:
+        fail("executed valid germline shell did not pass --events germline")
+    calls = parse_tool_calls(log_text)
+    pre_outs = [arg_after(c, "--output") for c in calls
+                if c[:2] == ["TOOL:varlociraptor", "ARG:preprocess"]]
+    obs_vals = [arg_after(c, "--obs") for c in calls
+                if c[:2] == ["TOOL:varlociraptor", "ARG:call"]]
+    if len(pre_outs) != 1 or len(obs_vals) != 1:
+        fail("executed germline shell: expected one preprocess and one call, got %r / %r"
+             % (pre_outs, obs_vals))
+    if not pre_outs[0] or not pre_outs[0].endswith("test.haplotypecaller.preprocess.bcf"):
+        fail("executed germline shell: preprocess output wrong: %r" % pre_outs[0])
+    if obs_vals[0] != "normal=" + pre_outs[0]:
+        fail("executed germline shell: call --obs %r does not bind the preprocess BCF %r"
+             % (obs_vals[0], pre_outs[0]))
+    if any(v.endswith("test.haplotypecaller.vcf.gz") for v in obs_vals):
+        fail("executed germline shell: raw candidate VCF passed to call --obs")
+    if os.listdir(scratch):
+        fail("executed valid germline shell left scratch entries: %s"
+             % sorted(os.listdir(scratch)))
+    print("  executed valid germline shell: declared outputs emitted, "
+          "preprocess BCF feeds call --obs normal, scratch clean")
 
 
 def main():
@@ -486,6 +600,7 @@ def main():
             False, True, "tumor_only", tmp)
 
         check_executed_shell(base, tmp)
+        check_executed_germline_shell(base, tmp)
 
     print("varlociraptor gate matrix + mutation + executed shell checks PASS")
 
