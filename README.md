@@ -605,7 +605,23 @@ checks (`test/audit_g1_mutation_test.sh`), staging checks
 (`test/staging_test.sh`), FilterVariantTranches fixture-resource checks
 (`test/vqsr_check.py`) and executed scientific-alignment branch tests
 (`test/audit_science_branch_test.sh`: default FilterVariantTranches resources,
-all 10 VEP rules' default `vep_custom_args` + override, with mutation checks). `test/usability_claims_test.py` guards the coupled
+all 10 VEP rules' default `vep_custom_args` + override, with mutation checks).
+Phase-1 branch-coverage executed shell tests
+(`test/branch_coverage_phase1_test.py` + `test/branch_coverage_phase1_stub.py`)
+render and run the actual production shells for 33 hardened rules (6 UMI,
+4 BWA/BWA-MEM2 aligner rules including both split-part variants, 2
+MarkDuplicates, 11 core stats/BaseRecalibrator/ApplyBQSR/mosdepth/
+HaplotypeCaller/CNNScoreVariants/bcftools/vcftools rules, and all 10 snpEff
+rules) with deterministic stub tools: exact tool argv/flag assertions,
+numeric/content assertions, relative and absolute input paths, missing-input
+negative runs for every rule (plus later-input omissions for multi-input
+rules), stale file/directory/symlink shapes, failure and missing/empty output
+injection, input-inside-output guard checks, exact snpEff `-csvStats`
+declared-basename contract checks, and per-rule mutation self-tests for
+stale-output clearing, output validation, scratch cleanup trap, input guards
+and snpEff `-csvStats` suffix removal, plus representative input-presence
+guard mutations and the snpEff old malformed double-brace guard regression.
+`test/usability_claims_test.py` guards the coupled
 config combinations (dry-run matrix for `split_parts`/`mapped_bam`,
 `save_output_as_bam`/`alignment_ext`/`recal_index_ext`, and
 `umi_read_structure`), asserts dry-run scheduling/gating for the optional
@@ -636,8 +652,10 @@ pins oxo-flow v0.38.0 with SHA-256 verification.
   schedules `fastp_split` and `bam_merge_index_samtools`), `bash -n` on all
   rendered and source rule shells, and executed stub-shell tests for
   `fastp_split` and `bam_merge_index_samtools`; the per-part BWA/BWA-MEM2
-  aligner shells are not instantiated by dry-run and are not stub-executed
-  or live-run (their syntax is covered by `bash -n`). VEP
+  aligner shells are not instantiated by dry-run or live-run, but both
+  per-part shells (`bwa_mem_split`, `bwa_mem2_split`) and their single-part
+  twins are stub-executed by `test/branch_coverage_phase1_test.py` against
+  rendered production shells. VEP
   annotation is skipped while `vep_cache_ready = false` (upstream `tools`
   defaults to `null`; the port ships a germline default, and the cache is
   user data that must match `vep_cache_version = 112`).
@@ -661,11 +679,28 @@ pins oxo-flow v0.38.0 with SHA-256 verification.
   GenomicsDBImport (joint/scatter), scatter `merge_index_samtools`,
   DeepVariant, MultiQC, the Varlociraptor tumor-only rendered shell, and
   reference preparation (`bwa_index`, `bwamem2_index`,
-  `gatk_createsequencedictionary`, `samtools_faidx`). Shells covered by
+  `gatk_createsequencedictionary`, `samtools_faidx`). The phase-1 suite
+  additionally stub-executes all 6 UMI rules (`fgbio_fastqtobam`,
+  `samtools_bam2fq_umi`, `bwa_mem_umi`, `fgbio_groupreadsbyumi`,
+  `fgbio_callmolecularconsensusreads`, `samtools_bam2fq_consensus`), all 4
+  BWA/BWA-MEM2 aligner rules (`bwa_mem`, `bwa_mem_split`, `bwa_mem2`,
+  `bwa_mem2_split`), both MarkDuplicates rules (`gatk_markduplicates`,
+  `gatk_markduplicates_bam`), the core stats/recalibration/variant-calling
+  rules (`samtools_stats_md`, `gatk_baserecalibrator`, `gatk_applybqsr`,
+  `mosdepth_recal`, `samtools_stats_recal`, `gatk_haplotypecaller`,
+  `gatk_cnnscorevariants`, `bcftools_stats`, `vcftools_tstv_count`,
+  `vcftools_tstv_qual`, `vcftools_filter_summary`), and all 10 snpEff rules
+  (deterministic stubs with failure/guard/stale/rerun/mutation checks; not
+  substitutes for live tool runs). The snpEff rules follow upstream nf-core
+  by passing `-csvStats` a path ending in `.csv` and leaving stats enabled (no
+  `-noStats`, which in snpEff 5.4c disables CSV stats too); real snpEff
+  therefore also writes an undeclared default `snpEff_summary.html` in the
+  rule cwd and `<base>.genes.txt` in scratch. Only the CSV is declared for
+  MultiQC, and the stub models those real side outputs. Shells covered by
   dry-run and `bash -n` only (not stub-executed) include FreeBayes
   germline/somatic and its sort/filter/tabix chain, bcftools mpileup,
   Manta germline/somatic, LoFreq, MSIsensor2, goleft indexcov,
-  NGSCheckMate, snpEff, Varlociraptor germline, cnvkit_export and the
+  NGSCheckMate, Varlociraptor germline, cnvkit_export and the
   joint VQSR/GenotypeGVCFs/MergeVcfs and other scatter/gather rules
   (all 10 VEP rule shells are stub-executed by
   `test/audit_science_branch_test.sh`, including the default and overridden

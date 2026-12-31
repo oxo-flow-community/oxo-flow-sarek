@@ -424,4 +424,7 @@ OXO="$OXO" python3 test/usability_claims_test.py
 echo "==> reference preparation executed shell tests (stubbed bwa/bwa-mem2/GATK/samtools)"
 bash test/usability_refprep_test.sh
 
+echo "==> phase-1 branch coverage executed shell tests (33 rules: UMI, aligners, markdup, core stats/variant calls, snpEff; failure/guard/stale/cleanup/validation/old-guard mutations)"
+python3 test/branch_coverage_phase1_test.py
+
 echo "PASS"
