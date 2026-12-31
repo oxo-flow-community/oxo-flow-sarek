@@ -22,6 +22,15 @@ fi
 PAIRS_FILE=config/somatic_pairs.tsv
 PAIRS_BACKUP=$(mktemp "${TMPDIR:-/tmp}/sarek-pairs.XXXXXX")
 PAIRS_BACKED_UP=0
+# Actual-execution manifest: test harnesses append `rule<TAB>module` lines
+# only when they really execute a rendered rule shell (not from name
+# matching). The inventory test cross-checks its evidence against this file.
+CREATED_MANIFEST=0
+if [ -z "${SAREK_EXECUTED_MANIFEST:-}" ]; then
+    SAREK_EXECUTED_MANIFEST=$(mktemp "${TMPDIR:-/tmp}/sarek-executed.XXXXXX")
+    export SAREK_EXECUTED_MANIFEST
+    CREATED_MANIFEST=1
+fi
 restore_pairs() {
     if [ "$PAIRS_BACKED_UP" = 1 ]; then
         cp -p "$PAIRS_BACKUP" "$PAIRS_FILE"
@@ -31,6 +40,9 @@ cleanup() {
     restore_pairs
     rm -f "$PAIRS_BACKUP" .*-test-tmp*.oxoflow
     rm -f /tmp/oxo-dryrun-$$.txt /tmp/oxo-dryrun-*-$$.txt
+    if [ "$CREATED_MANIFEST" = 1 ]; then
+        rm -f "$SAREK_EXECUTED_MANIFEST"
+    fi
 }
 trap cleanup EXIT
 cp -p "$PAIRS_FILE" "$PAIRS_BACKUP"
@@ -436,5 +448,14 @@ bash test/usability_refprep_test.sh
 
 echo "==> phase-1 branch coverage executed shell tests (33 rules: UMI, aligners, markdup, core stats/variant calls, snpEff; failure/guard/stale/cleanup/validation/old-guard mutations)"
 python3 test/branch_coverage_phase1_test.py
+
+echo "==> gated-branch coverage executed shell tests (73 rules: FreeBayes/mpileup/TIDDIT/indexcov/cnvkit/MSIsensor2/NGSCheckMate/joint GVCF/VQSR/scatter/report tails; failure/guard/stale/cleanup/validation/mutations)"
+python3 test/branch_coverage_gated_test.py
+
+echo "==> branch truth table (172 rules, when atoms, pair gating, 16 engine dry-run spot-checks, gate-removal mutations)"
+OXO="$OXO" python3 test/test_branch_truth_table.py
+
+echo "==> branch coverage inventory drift + actual execution manifest cross-check"
+python3 test/branch_coverage_inventory_test.py
 
 echo "PASS"

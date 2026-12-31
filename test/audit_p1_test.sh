@@ -614,6 +614,7 @@ REALWRAP
     assert_contains '"argv": ["-Xmx' "$W/snpeff.log"
     assert_contains '"-nodownload", "-canon", "-v"' "$W/snpeff.log"
     assert_scratch_clean
+    record_execution snpeff_snpeff
     echo "  real htslib bgzip/tabix execution PASS (gzip -t + .tbi emitted)"
 else
     echo "  (real bgzip/tabix not on PATH; static env spec pin check stands)"

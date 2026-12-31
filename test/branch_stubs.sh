@@ -135,6 +135,7 @@ if remaining:
     raise SystemExit("unrendered tokens for %s: %s" % (rule, ",".join(remaining)))
 sys.stdout.write(shell)
 PY
+    printf '\n# sarek-rule: %s\n' "$rule"
 }
 
 init_test_env() {
@@ -180,11 +181,26 @@ new_work() {
     cp assets/ascat_run.R "$W/assets/ascat_run.R"
 }
 
+record_execution() {
+    local rule=$1
+    [ -n "${SAREK_EXECUTED_MANIFEST:-}" ] || return 0
+    [ -n "$rule" ] || return 0
+    printf '%s\t%s\n' "$rule" "${SAREK_EXECUTED_MODULE:-$(basename "$0")}" \
+        >> "$SAREK_EXECUTED_MANIFEST"
+}
+
 run_shell() {
     local w=$1
     shift
+    local rc=0
     ( cd "$w" && env TMPDIR="$SCRATCHROOT" PATH="$BIN:$PATH" "$@" bash rule.sh ) \
-        > "$w/run.stdout" 2> "$w/run.stderr"
+        > "$w/run.stdout" 2> "$w/run.stderr" || rc=$?
+    if [ -n "${SAREK_EXECUTED_MANIFEST:-}" ] && [ -f "$w/rule.sh" ]; then
+        local rule
+        rule=$(sed -n 's/^# sarek-rule: //p' "$w/rule.sh" | tail -n 1)
+        record_execution "$rule"
+    fi
+    return "$rc"
 }
 
 make_stubs() {

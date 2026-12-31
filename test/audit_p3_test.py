@@ -168,6 +168,9 @@ def seed_stale_outputs(d, kind):
     return output_paths(d, kind)
 
 
+LAST_RULE = None
+
+
 def run_shell(cmd, tmp, name, assets_override=None, seed=None):
     d, bin_dir, home, scratch = prepare_exec(tmp, name, assets_override)
     if seed:
@@ -182,6 +185,16 @@ def run_shell(cmd, tmp, name, assets_override=None, seed=None):
         ["bash", "-c", cmd], cwd=d, env=env,
         stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
     )
+    manifest = os.environ.get("SAREK_EXECUTED_MANIFEST")
+    if manifest and LAST_RULE:
+        if LAST_RULE.startswith("varlociraptor_call_germline"):
+            rec = "varlociraptor_call_germline"
+        elif LAST_RULE.startswith("varlociraptor_call_tumor_only"):
+            rec = "varlociraptor_call_tumor_only"
+        else:
+            rec = LAST_RULE
+        with open(manifest, "a", encoding="utf-8") as fh:
+            fh.write("%s\t%s\n" % (rec, "audit_p3_test.py"))
     log = read_text(log_path) if os.path.exists(log_path) else ""
     return proc, d, log, scratch
 
@@ -211,6 +224,8 @@ def assert_clean_scratch(scratch, label):
 
 
 def get_cmd(base, tmp, label, rule_name, rows, extra_args=(), assets_override=None, wf_text=None):
+    global LAST_RULE
+    LAST_RULE = rule_name
     wf = wf_text if wf_text is not None else vg.workflow_for(base, True, True)
     case, proc, data = prepare_case(
         tmp, label, wf, rows, assets_override=assets_override,
@@ -282,7 +297,7 @@ def check_static_contracts():
     for needle in (
         "params.ignore_soft_clipped_bases",
         "nextflow.config:91",
-        "conf/modules/mutect2.config:18-24",
+        "conf/modules/mutect2.config:19-23",
         "--normal-sample ${meta.patient}_${meta.normal_id}",
         "modules/nf-core/gatk4/mutect2/main.nf:36,57",
         "does not pass --intervals",
@@ -356,7 +371,7 @@ def check_static_contracts():
     for needle in (
         "Upstream 3.12.0 semantic notes",
         "somatic tumor/normal pair leg is not ported",
-        "conf/modules/mutect2.config:18-24",
+        "conf/modules/mutect2.config:19-23",
         "silently ignores RT alone with no",
         "fires only when both `ascat_loci_gc` and",
         "conf/modules/aligner.config:68",

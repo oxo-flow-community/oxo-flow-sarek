@@ -1,0 +1,6139 @@
+{
+  "schema": "oxo-flow-sarek-branch-coverage-inventory/v1",
+  "workflow": "main.oxoflow",
+  "upstream": {
+    "repo": "nf-core/sarek",
+    "url": "https://github.com/nf-core/sarek",
+    "tag": "3.12.0",
+    "commit": "786a11bb4f989751d1c4bb87908ffc6096635ff3"
+  },
+  "engine": {
+    "local_validation": "oxo-flow 0.38.1",
+    "ci_pinned": "oxo-flow v0.38.0 (SHA-256 a8896481d03e1145925c1c3b58676ca8a3015d6ee657ff661d0b9ce9180cd84e)"
+  },
+  "metadata": {
+    "rule_count": 172,
+    "scope_count": 172
+  },
+  "config_defaults": {
+    "out_dir": "results",
+    "genome": "GRCh38",
+    "aligner": "bwa-mem",
+    "trim_fastq": false,
+    "split_fastq": 50000000,
+    "split_parts": true,
+    "mapped_bam": "sorted",
+    "merge_wait_timeout": 1800,
+    "length_required": 15,
+    "wes": false,
+    "save_output_as_bam": false,
+    "joint_germline": false,
+    "gatk_pcr_indel_model": "CONSERVATIVE",
+    "seq_platform": "ILLUMINA",
+    "seq_center": "",
+    "vep_genome": "GRCh38",
+    "vep_species": "homo_sapiens",
+    "vep_custom_args": "--everything --filter_common --per_gene --total_length --offline --format vcf",
+    "vep_include_fasta": false,
+    "vep_cache_version": 112,
+    "vep_dir_cache": "REPLACE_WITH_VEP_CACHE",
+    "vep_cache_ready": false,
+    "annotate_snpeff": false,
+    "snpeff_db": "",
+    "snpeff_data_ready": false,
+    "patient": "test",
+    "sex": "XX",
+    "status": 0,
+    "lane": "L1",
+    "call_haplotypecaller": true,
+    "annotate_vep": true,
+    "skip_fastqc": false,
+    "skip_mosdepth": false,
+    "mosdepth_fast_mode": true,
+    "skip_samtools": false,
+    "skip_bcftools": false,
+    "skip_vcftools": false,
+    "skip_multiqc": false,
+    "intervals": "",
+    "fasta": "REPLACE_WITH_GRCh38_BUNDLE/Sequence/WholeGenomeFasta/Homo_sapiens_assembly38.fasta",
+    "fasta_fai": "REPLACE_WITH_GRCh38_BUNDLE/Sequence/WholeGenomeFasta/Homo_sapiens_assembly38.fasta.fai",
+    "dict": "REPLACE_WITH_GRCh38_BUNDLE/Sequence/WholeGenomeFasta/Homo_sapiens_assembly38.dict",
+    "bwa_index_dir": "REPLACE_WITH_GRCh38_BUNDLE/Sequence/BWAIndex/",
+    "dbsnp": "REPLACE_WITH_GRCh38_BUNDLE/Annotation/GATKBundle/dbsnp_146.hg38.vcf.gz",
+    "dbsnp_tbi": "REPLACE_WITH_GRCh38_BUNDLE/Annotation/GATKBundle/dbsnp_146.hg38.vcf.gz.tbi",
+    "known_indels": [
+      "REPLACE_WITH_GRCh38_BUNDLE/Annotation/GATKBundle/Mills_and_1000G_gold_standard.indels.hg38.vcf.gz",
+      "REPLACE_WITH_GRCh38_BUNDLE/Annotation/GATKBundle/Homo_sapiens_assembly38.known_indels.vcf.gz"
+    ],
+    "known_indels_tbi": [
+      "REPLACE_WITH_GRCh38_BUNDLE/Annotation/GATKBundle/Mills_and_1000G_gold_standard.indels.hg38.vcf.gz.tbi",
+      "REPLACE_WITH_GRCh38_BUNDLE/Annotation/GATKBundle/Homo_sapiens_assembly38.known_indels.vcf.gz.tbi"
+    ],
+    "prepare_reference": false,
+    "bwa_mem2_index_dir": "REPLACE_WITH_GRCh38_BUNDLE/Sequence/BWAmem2Index/",
+    "call_freebayes": false,
+    "call_strelka": false,
+    "call_manta": false,
+    "call_mpileup": false,
+    "call_tiddit": false,
+    "call_indexcov": false,
+    "call_deepvariant": false,
+    "call_mutect2": false,
+    "force_call_alleles": "",
+    "call_strelka_somatic": false,
+    "call_manta_somatic": false,
+    "call_muse": false,
+    "call_msisensorpro": false,
+    "msisensorpro_scan_ready": false,
+    "msisensorpro_scan": "REPLACE_WITH_GRCh38_BUNDLE/Annotation/MSIsensorPro/Homo_sapiens_assembly38.msisensor_scan.list",
+    "call_cnvkit": false,
+    "cnvkit_targets": "",
+    "call_lofreq": false,
+    "call_ascat": false,
+    "ascat_alleles": "REPLACE_WITH_GRCh38_BUNDLE/Annotation/ASCAT/G1000_alleles_hg38_chr22.txt",
+    "ascat_loci": "REPLACE_WITH_GRCh38_BUNDLE/Annotation/ASCAT/G1000_loci_hg38_chr22.txt",
+    "ascat_purity": "",
+    "ascat_ploidy": "",
+    "ascat_penalty": "70",
+    "ascat_genome": "hg38",
+    "ascat_min_base_qual": "20",
+    "ascat_min_map_qual": "35",
+    "ascat_min_counts": "10",
+    "ascat_loci_gc": "",
+    "ascat_loci_rt": "",
+    "call_controlfreec": false,
+    "cf_ploidy": "2",
+    "cf_coeff": 0.05,
+    "cf_contamination": 0,
+    "cf_contamination_adjustment": false,
+    "cf_mincov": 0,
+    "cf_minqual": 0,
+    "cf_window": "",
+    "call_msisensor2": false,
+    "msisensor2_models": "REPLACE_WITH_GRCh38_BUNDLE/Annotation/MSIsensor2/models_hg38.tar.gz",
+    "call_varlociraptor": false,
+    "varlociraptor_fdr": 0.05,
+    "varlociraptor_contamination": 0.0,
+    "contamination_estimation": false,
+    "contamination_resource": "REPLACE_WITH_GRCh38_BUNDLE/Annotation/GATKBundle/af-only-gnomad.hg38.vcf.gz",
+    "contamination_resource_tbi": "REPLACE_WITH_GRCh38_BUNDLE/Annotation/GATKBundle/af-only-gnomad.hg38.vcf.gz.tbi",
+    "tools_ngscheckmate": false,
+    "freebayes_filter": 30,
+    "ngscheckmate_bed": "REPLACE_WITH_GRCh38_BUNDLE/Annotation/NGSCheckMate/SNP_GRCh38_hg38_wChr.bed",
+    "known_snps": "REPLACE_WITH_GRCh38_BUNDLE/Annotation/GATKBundle/1000G_omni2.5.hg38.vcf.gz",
+    "known_snps_tbi": "REPLACE_WITH_GRCh38_BUNDLE/Annotation/GATKBundle/1000G_omni2.5.hg38.vcf.gz.tbi",
+    "vqsr_snp_resources": [],
+    "vqsr_snp_resources_tbi": [],
+    "vqsr_indel_resources": [],
+    "vqsr_indel_resources_tbi": [],
+    "alignment_ext": "cram",
+    "recal_index_ext": "cram.crai",
+    "umi_read_structure": "",
+    "group_by_umi_strategy": "Adjacency",
+    "joint_interval_name": "whole_genome",
+    "scatter_gatk": false,
+    "chromosomes": [
+      "chr1",
+      "chr2",
+      "chr3",
+      "chr4",
+      "chr5",
+      "chr6",
+      "chr7",
+      "chr8",
+      "chr9",
+      "chr10",
+      "chr11",
+      "chr12",
+      "chr13",
+      "chr14",
+      "chr15",
+      "chr16",
+      "chr17",
+      "chr18",
+      "chr19",
+      "chr20",
+      "chr21",
+      "chr22",
+      "chrX",
+      "chrY",
+      "chrM"
+    ]
+  },
+  "when_atoms": {
+    "config": [
+      "aligner",
+      "annotate_snpeff",
+      "annotate_vep",
+      "call_ascat",
+      "call_cnvkit",
+      "call_controlfreec",
+      "call_deepvariant",
+      "call_freebayes",
+      "call_haplotypecaller",
+      "call_indexcov",
+      "call_lofreq",
+      "call_manta",
+      "call_manta_somatic",
+      "call_mpileup",
+      "call_msisensor2",
+      "call_msisensorpro",
+      "call_muse",
+      "call_mutect2",
+      "call_strelka",
+      "call_strelka_somatic",
+      "call_tiddit",
+      "call_varlociraptor",
+      "contamination_estimation",
+      "force_call_alleles",
+      "joint_germline",
+      "msisensorpro_scan_ready",
+      "prepare_reference",
+      "save_output_as_bam",
+      "scatter_gatk",
+      "skip_bcftools",
+      "skip_fastqc",
+      "skip_mosdepth",
+      "skip_multiqc",
+      "skip_samtools",
+      "skip_vcftools",
+      "snpeff_data_ready",
+      "split_fastq",
+      "split_parts",
+      "tools_ngscheckmate",
+      "trim_fastq",
+      "umi_read_structure",
+      "vep_cache_ready",
+      "wes"
+    ],
+    "wildcard": [
+      "wildcard.control"
+    ],
+    "total": 44
+  },
+  "summary": {
+    "rule_templates": 172,
+    "rules_executed_live_default": 19,
+    "rules_runtime_skipped_default": 0,
+    "rules_plan_skipped_default": 151,
+    "rules_deferred_output_pattern": 2,
+    "default_dag_instances": 579,
+    "default_run_instances": 36,
+    "default_skipped_instances": 543,
+    "pair_wildcard_rules": 43,
+    "pair_wildcard_rule_names": [
+      "bcftools_mpileup_call_somatic",
+      "bcftools_mpileup_call_somatic_tumor_only",
+      "tiddit_sv_somatic",
+      "svdb_merge_tiddit",
+      "gatk_mutect2_paired",
+      "gatk_mutect2_tumor_only",
+      "gatk_mutect2_paired_alleles",
+      "gatk_mutect2_tumor_only_alleles",
+      "gatk_learnreadorientationmodel_paired",
+      "gatk_learnreadorientationmodel_tumor_only",
+      "gatk_getpileupsummaries_paired",
+      "gatk_calculatecontamination_paired",
+      "gatk_getpileupsummaries_tumor_only",
+      "gatk_calculatecontamination_tumor_only",
+      "gatk_filtermutectcalls_paired",
+      "gatk_filtermutectcalls_tumor_only",
+      "strelka_somatic",
+      "muse_call",
+      "muse_sump",
+      "varlociraptor_call_tumor_only",
+      "msisensorpro_msi",
+      "cnvkit_batch",
+      "cnvkit_genemetrics",
+      "cnvkit_export",
+      "ascat_somatic",
+      "controlfreec_mpileup",
+      "controlfreec_freec",
+      "controlfreec_assesssignificance",
+      "controlfreec2bed",
+      "msisensor2_msi",
+      "manta_somatic",
+      "freebayes_somatic",
+      "freebayes_somatic_tumor_only",
+      "bcftools_sort_freebayes_somatic",
+      "tabix_freebayes_somatic",
+      "vcffilter_freebayes_somatic",
+      "tabix_freebayes_somatic_filt",
+      "bcftools_stats_freebayes_somatic",
+      "vcftools_tstv_count_freebayes_somatic",
+      "vcftools_tstv_qual_freebayes_somatic",
+      "vcftools_filter_summary_freebayes_somatic",
+      "ensemblvep_vep_freebayes_somatic",
+      "snpeff_snpeff_freebayes_somatic"
+    ],
+    "rules_executed_by_tests": 172,
+    "rules_static_only": 0,
+    "static_only_rules": [],
+    "test_manifest_runs": 1709,
+    "test_manifest_modules": 13,
+    "default_skipped_reason": "when condition false (all 543 engine dry-run skip entries)"
+  },
+  "pair_wildcard_gating": {
+    "rules_total": 43,
+    "rule_names": [
+      "bcftools_mpileup_call_somatic",
+      "bcftools_mpileup_call_somatic_tumor_only",
+      "tiddit_sv_somatic",
+      "svdb_merge_tiddit",
+      "gatk_mutect2_paired",
+      "gatk_mutect2_tumor_only",
+      "gatk_mutect2_paired_alleles",
+      "gatk_mutect2_tumor_only_alleles",
+      "gatk_learnreadorientationmodel_paired",
+      "gatk_learnreadorientationmodel_tumor_only",
+      "gatk_getpileupsummaries_paired",
+      "gatk_calculatecontamination_paired",
+      "gatk_getpileupsummaries_tumor_only",
+      "gatk_calculatecontamination_tumor_only",
+      "gatk_filtermutectcalls_paired",
+      "gatk_filtermutectcalls_tumor_only",
+      "strelka_somatic",
+      "muse_call",
+      "muse_sump",
+      "varlociraptor_call_tumor_only",
+      "msisensorpro_msi",
+      "cnvkit_batch",
+      "cnvkit_genemetrics",
+      "cnvkit_export",
+      "ascat_somatic",
+      "controlfreec_mpileup",
+      "controlfreec_freec",
+      "controlfreec_assesssignificance",
+      "controlfreec2bed",
+      "msisensor2_msi",
+      "manta_somatic",
+      "freebayes_somatic",
+      "freebayes_somatic_tumor_only",
+      "bcftools_sort_freebayes_somatic",
+      "tabix_freebayes_somatic",
+      "vcffilter_freebayes_somatic",
+      "tabix_freebayes_somatic_filt",
+      "bcftools_stats_freebayes_somatic",
+      "vcftools_tstv_count_freebayes_somatic",
+      "vcftools_tstv_qual_freebayes_somatic",
+      "vcftools_filter_summary_freebayes_somatic",
+      "ensemblvep_vep_freebayes_somatic",
+      "snpeff_snpeff_freebayes_somatic"
+    ],
+    "shipped_pair_sheet": "config/somatic_pairs.tsv (header-only)",
+    "expanded_without_pairs": false,
+    "default_plan_behavior": "unexpanded template instances skipped by when condition false because wildcard.control is unbound",
+    "all_flags_without_pairs": "still 0 runnable pair-wildcard instances; the 43 templates remain skipped (verified by the somatic-flags-no-pairs engine dry-run scenario)",
+    "upstream_comparison": "nf-core/sarek 3.12.0 has no pair-wildcard file-null fan-out; somatic pairs come explicitly from the input samplesheet and paired/tumor-only branches follow the samplesheet/status. The port models this with [[pairs]] driven by config/somatic_pairs.tsv. A header-only sheet intentionally gates all 43 pair rules off; filling the sheet and call_* booleans expands per pair with wildcard.control != '' selecting paired rules and == '' selecting tumor-only rules. This is a documented port gating convention, verified by engine dry-run scenarios pair-default, pair-mutect2, pair-somatic-all, pair-freebayes-mpileup-tiddit and somatic-flags-no-pairs."
+  },
+  "rules": [
+    {
+      "name": "prepare_intervals",
+      "when": "true",
+      "atoms": [],
+      "pair_wildcard": false,
+      "group_sample_fanout": false,
+      "scatter_variable": null,
+      "output_pattern_producer": false,
+      "deferred_output_pattern": false,
+      "live_default": {
+        "classification": "executed",
+        "reason": "run in default dry-run plan (live-default)",
+        "instances": 1,
+        "run": 1,
+        "skip": 0
+      },
+      "executed_by_tests": {
+        "modules": [
+          "audit_p2_test.sh"
+        ],
+        "runs": 10
+      },
+      "static_only": false
+    },
+    {
+      "name": "bwa_index",
+      "when": "config.prepare_reference",
+      "atoms": [
+        "config.prepare_reference"
+      ],
+      "pair_wildcard": false,
+      "group_sample_fanout": false,
+      "scatter_variable": null,
+      "output_pattern_producer": false,
+      "deferred_output_pattern": false,
+      "live_default": {
+        "classification": "plan-skipped",
+        "reason": "when condition false at plan time",
+        "instances": 1,
+        "run": 0,
+        "skip": 1
+      },
+      "executed_by_tests": {
+        "modules": [
+          "usability_refprep_test.sh"
+        ],
+        "runs": 3
+      },
+      "static_only": false
+    },
+    {
+      "name": "bwamem2_index",
+      "when": "config.prepare_reference",
+      "atoms": [
+        "config.prepare_reference"
+      ],
+      "pair_wildcard": false,
+      "group_sample_fanout": false,
+      "scatter_variable": null,
+      "output_pattern_producer": false,
+      "deferred_output_pattern": false,
+      "live_default": {
+        "classification": "plan-skipped",
+        "reason": "when condition false at plan time",
+        "instances": 1,
+        "run": 0,
+        "skip": 1
+      },
+      "executed_by_tests": {
+        "modules": [
+          "usability_refprep_test.sh"
+        ],
+        "runs": 2
+      },
+      "static_only": false
+    },
+    {
+      "name": "gatk_createsequencedictionary",
+      "when": "config.prepare_reference",
+      "atoms": [
+        "config.prepare_reference"
+      ],
+      "pair_wildcard": false,
+      "group_sample_fanout": false,
+      "scatter_variable": null,
+      "output_pattern_producer": false,
+      "deferred_output_pattern": false,
+      "live_default": {
+        "classification": "plan-skipped",
+        "reason": "when condition false at plan time",
+        "instances": 1,
+        "run": 0,
+        "skip": 1
+      },
+      "executed_by_tests": {
+        "modules": [
+          "usability_refprep_test.sh"
+        ],
+        "runs": 2
+      },
+      "static_only": false
+    },
+    {
+      "name": "samtools_faidx",
+      "when": "config.prepare_reference",
+      "atoms": [
+        "config.prepare_reference"
+      ],
+      "pair_wildcard": false,
+      "group_sample_fanout": false,
+      "scatter_variable": null,
+      "output_pattern_producer": false,
+      "deferred_output_pattern": false,
+      "live_default": {
+        "classification": "plan-skipped",
+        "reason": "when condition false at plan time",
+        "instances": 1,
+        "run": 0,
+        "skip": 1
+      },
+      "executed_by_tests": {
+        "modules": [
+          "usability_refprep_test.sh"
+        ],
+        "runs": 2
+      },
+      "static_only": false
+    },
+    {
+      "name": "fastqc",
+      "when": "!config.skip_fastqc",
+      "atoms": [
+        "config.skip_fastqc"
+      ],
+      "pair_wildcard": false,
+      "group_sample_fanout": true,
+      "scatter_variable": null,
+      "output_pattern_producer": false,
+      "deferred_output_pattern": false,
+      "live_default": {
+        "classification": "executed",
+        "reason": "run in default dry-run plan (live-default)",
+        "instances": 2,
+        "run": 2,
+        "skip": 0
+      },
+      "executed_by_tests": {
+        "modules": [
+          "staging_test.sh"
+        ],
+        "runs": 1
+      },
+      "static_only": false
+    },
+    {
+      "name": "fastp",
+      "when": "(config.trim_fastq || config.split_fastq > 0) && config.umi_read_structure == '' && !config.split_parts",
+      "atoms": [
+        "config.split_fastq",
+        "config.split_parts",
+        "config.trim_fastq",
+        "config.umi_read_structure"
+      ],
+      "pair_wildcard": false,
+      "group_sample_fanout": true,
+      "scatter_variable": null,
+      "output_pattern_producer": false,
+      "deferred_output_pattern": false,
+      "live_default": {
+        "classification": "plan-skipped",
+        "reason": "when condition false at plan time",
+        "instances": 2,
+        "run": 0,
+        "skip": 2
+      },
+      "executed_by_tests": {
+        "modules": [
+          "audit_g1_branch_test.sh",
+          "staging_test.sh"
+        ],
+        "runs": 3
+      },
+      "static_only": false
+    },
+    {
+      "name": "fastp_split",
+      "when": "(config.trim_fastq || config.split_fastq > 0) && config.umi_read_structure == '' && config.split_parts",
+      "atoms": [
+        "config.split_fastq",
+        "config.split_parts",
+        "config.trim_fastq",
+        "config.umi_read_structure"
+      ],
+      "pair_wildcard": false,
+      "group_sample_fanout": true,
+      "scatter_variable": null,
+      "output_pattern_producer": true,
+      "deferred_output_pattern": false,
+      "live_default": {
+        "classification": "executed",
+        "reason": "run in default dry-run plan (live-default)",
+        "instances": 2,
+        "run": 2,
+        "skip": 0
+      },
+      "executed_by_tests": {
+        "modules": [
+          "audit_g1_branch_test.sh"
+        ],
+        "runs": 2
+      },
+      "static_only": false
+    },
+    {
+      "name": "fgbio_fastqtobam",
+      "when": "config.umi_read_structure != ''",
+      "atoms": [
+        "config.umi_read_structure"
+      ],
+      "pair_wildcard": false,
+      "group_sample_fanout": true,
+      "scatter_variable": null,
+      "output_pattern_producer": false,
+      "deferred_output_pattern": false,
+      "live_default": {
+        "classification": "plan-skipped",
+        "reason": "when condition false at plan time",
+        "instances": 2,
+        "run": 0,
+        "skip": 2
+      },
+      "executed_by_tests": {
+        "modules": [
+          "branch_coverage_phase1_test.py"
+        ],
+        "runs": 17
+      },
+      "static_only": false
+    },
+    {
+      "name": "samtools_bam2fq_umi",
+      "when": "config.umi_read_structure != ''",
+      "atoms": [
+        "config.umi_read_structure"
+      ],
+      "pair_wildcard": false,
+      "group_sample_fanout": true,
+      "scatter_variable": null,
+      "output_pattern_producer": false,
+      "deferred_output_pattern": false,
+      "live_default": {
+        "classification": "plan-skipped",
+        "reason": "when condition false at plan time",
+        "instances": 2,
+        "run": 0,
+        "skip": 2
+      },
+      "executed_by_tests": {
+        "modules": [
+          "branch_coverage_phase1_test.py"
+        ],
+        "runs": 16
+      },
+      "static_only": false
+    },
+    {
+      "name": "bwa_mem_umi",
+      "when": "config.umi_read_structure != ''",
+      "atoms": [
+        "config.umi_read_structure"
+      ],
+      "pair_wildcard": false,
+      "group_sample_fanout": true,
+      "scatter_variable": null,
+      "output_pattern_producer": false,
+      "deferred_output_pattern": false,
+      "live_default": {
+        "classification": "plan-skipped",
+        "reason": "when condition false at plan time",
+        "instances": 2,
+        "run": 0,
+        "skip": 2
+      },
+      "executed_by_tests": {
+        "modules": [
+          "branch_coverage_phase1_test.py"
+        ],
+        "runs": 18
+      },
+      "static_only": false
+    },
+    {
+      "name": "fgbio_groupreadsbyumi",
+      "when": "config.umi_read_structure != ''",
+      "atoms": [
+        "config.umi_read_structure"
+      ],
+      "pair_wildcard": false,
+      "group_sample_fanout": true,
+      "scatter_variable": null,
+      "output_pattern_producer": false,
+      "deferred_output_pattern": false,
+      "live_default": {
+        "classification": "plan-skipped",
+        "reason": "when condition false at plan time",
+        "instances": 2,
+        "run": 0,
+        "skip": 2
+      },
+      "executed_by_tests": {
+        "modules": [
+          "branch_coverage_phase1_test.py"
+        ],
+        "runs": 14
+      },
+      "static_only": false
+    },
+    {
+      "name": "fgbio_callmolecularconsensusreads",
+      "when": "config.umi_read_structure != ''",
+      "atoms": [
+        "config.umi_read_structure"
+      ],
+      "pair_wildcard": false,
+      "group_sample_fanout": true,
+      "scatter_variable": null,
+      "output_pattern_producer": false,
+      "deferred_output_pattern": false,
+      "live_default": {
+        "classification": "plan-skipped",
+        "reason": "when condition false at plan time",
+        "instances": 2,
+        "run": 0,
+        "skip": 2
+      },
+      "executed_by_tests": {
+        "modules": [
+          "branch_coverage_phase1_test.py"
+        ],
+        "runs": 15
+      },
+      "static_only": false
+    },
+    {
+      "name": "samtools_bam2fq_consensus",
+      "when": "config.umi_read_structure != ''",
+      "atoms": [
+        "config.umi_read_structure"
+      ],
+      "pair_wildcard": false,
+      "group_sample_fanout": true,
+      "scatter_variable": null,
+      "output_pattern_producer": false,
+      "deferred_output_pattern": false,
+      "live_default": {
+        "classification": "plan-skipped",
+        "reason": "when condition false at plan time",
+        "instances": 2,
+        "run": 0,
+        "skip": 2
+      },
+      "executed_by_tests": {
+        "modules": [
+          "branch_coverage_phase1_test.py"
+        ],
+        "runs": 14
+      },
+      "static_only": false
+    },
+    {
+      "name": "fastp_umi",
+      "when": "(config.trim_fastq || config.split_fastq > 0) && config.umi_read_structure != '' && !config.split_parts",
+      "atoms": [
+        "config.split_fastq",
+        "config.split_parts",
+        "config.trim_fastq",
+        "config.umi_read_structure"
+      ],
+      "pair_wildcard": false,
+      "group_sample_fanout": true,
+      "scatter_variable": null,
+      "output_pattern_producer": false,
+      "deferred_output_pattern": false,
+      "live_default": {
+        "classification": "plan-skipped",
+        "reason": "when condition false at plan time",
+        "instances": 2,
+        "run": 0,
+        "skip": 2
+      },
+      "executed_by_tests": {
+        "modules": [
+          "audit_g1_branch_test.sh"
+        ],
+        "runs": 1
+      },
+      "static_only": false
+    },
+    {
+      "name": "bwa_mem",
+      "when": "config.aligner == 'bwa-mem' && !config.split_parts",
+      "atoms": [
+        "config.aligner",
+        "config.split_parts"
+      ],
+      "pair_wildcard": false,
+      "group_sample_fanout": true,
+      "scatter_variable": null,
+      "output_pattern_producer": false,
+      "deferred_output_pattern": false,
+      "live_default": {
+        "classification": "plan-skipped",
+        "reason": "when condition false at plan time",
+        "instances": 2,
+        "run": 0,
+        "skip": 2
+      },
+      "executed_by_tests": {
+        "modules": [
+          "branch_coverage_phase1_test.py"
+        ],
+        "runs": 19
+      },
+      "static_only": false
+    },
+    {
+      "name": "bwa_mem_split",
+      "when": "config.aligner == 'bwa-mem' && config.split_parts",
+      "atoms": [
+        "config.aligner",
+        "config.split_parts"
+      ],
+      "pair_wildcard": false,
+      "group_sample_fanout": true,
+      "scatter_variable": null,
+      "output_pattern_producer": false,
+      "deferred_output_pattern": true,
+      "live_default": {
+        "classification": "deferred",
+        "reason": "output_pattern consumer of fresh wildcard {part} from fastp_split; absent from the static dry-run plan until runtime part discovery",
+        "instances": 0,
+        "run": 0,
+        "skip": 0
+      },
+      "executed_by_tests": {
+        "modules": [
+          "branch_coverage_phase1_test.py"
+        ],
+        "runs": 19
+      },
+      "static_only": false
+    },
+    {
+      "name": "bwa_mem2",
+      "when": "config.aligner == 'bwa-mem2' && !config.split_parts",
+      "atoms": [
+        "config.aligner",
+        "config.split_parts"
+      ],
+      "pair_wildcard": false,
+      "group_sample_fanout": true,
+      "scatter_variable": null,
+      "output_pattern_producer": false,
+      "deferred_output_pattern": false,
+      "live_default": {
+        "classification": "plan-skipped",
+        "reason": "when condition false at plan time",
+        "instances": 2,
+        "run": 0,
+        "skip": 2
+      },
+      "executed_by_tests": {
+        "modules": [
+          "branch_coverage_phase1_test.py"
+        ],
+        "runs": 19
+      },
+      "static_only": false
+    },
+    {
+      "name": "bwa_mem2_split",
+      "when": "config.aligner == 'bwa-mem2' && config.split_parts",
+      "atoms": [
+        "config.aligner",
+        "config.split_parts"
+      ],
+      "pair_wildcard": false,
+      "group_sample_fanout": true,
+      "scatter_variable": null,
+      "output_pattern_producer": false,
+      "deferred_output_pattern": true,
+      "live_default": {
+        "classification": "deferred",
+        "reason": "output_pattern consumer of fresh wildcard {part} from fastp_split; absent from the static dry-run plan until runtime part discovery",
+        "instances": 0,
+        "run": 0,
+        "skip": 0
+      },
+      "executed_by_tests": {
+        "modules": [
+          "branch_coverage_phase1_test.py"
+        ],
+        "runs": 19
+      },
+      "static_only": false
+    },
+    {
+      "name": "bam_merge_index_samtools",
+      "when": "config.split_parts",
+      "atoms": [
+        "config.split_parts"
+      ],
+      "pair_wildcard": false,
+      "group_sample_fanout": true,
+      "scatter_variable": null,
+      "output_pattern_producer": false,
+      "deferred_output_pattern": false,
+      "live_default": {
+        "classification": "executed",
+        "reason": "run in default dry-run plan (live-default)",
+        "instances": 2,
+        "run": 2,
+        "skip": 0
+      },
+      "executed_by_tests": {
+        "modules": [
+          "audit_g1_branch_test.sh"
+        ],
+        "runs": 4
+      },
+      "static_only": false
+    },
+    {
+      "name": "gatk_markduplicates",
+      "when": "!config.save_output_as_bam",
+      "atoms": [
+        "config.save_output_as_bam"
+      ],
+      "pair_wildcard": false,
+      "group_sample_fanout": true,
+      "scatter_variable": null,
+      "output_pattern_producer": false,
+      "deferred_output_pattern": false,
+      "live_default": {
+        "classification": "executed",
+        "reason": "run in default dry-run plan (live-default)",
+        "instances": 2,
+        "run": 2,
+        "skip": 0
+      },
+      "executed_by_tests": {
+        "modules": [
+          "branch_coverage_phase1_test.py"
+        ],
+        "runs": 14
+      },
+      "static_only": false
+    },
+    {
+      "name": "gatk_markduplicates_bam",
+      "when": "config.save_output_as_bam",
+      "atoms": [
+        "config.save_output_as_bam"
+      ],
+      "pair_wildcard": false,
+      "group_sample_fanout": true,
+      "scatter_variable": null,
+      "output_pattern_producer": false,
+      "deferred_output_pattern": false,
+      "live_default": {
+        "classification": "plan-skipped",
+        "reason": "when condition false at plan time",
+        "instances": 2,
+        "run": 0,
+        "skip": 2
+      },
+      "executed_by_tests": {
+        "modules": [
+          "branch_coverage_phase1_test.py"
+        ],
+        "runs": 14
+      },
+      "static_only": false
+    },
+    {
+      "name": "mosdepth_md",
+      "when": "!config.skip_mosdepth && !config.wes",
+      "atoms": [
+        "config.skip_mosdepth",
+        "config.wes"
+      ],
+      "pair_wildcard": false,
+      "group_sample_fanout": true,
+      "scatter_variable": null,
+      "output_pattern_producer": false,
+      "deferred_output_pattern": false,
+      "live_default": {
+        "classification": "executed",
+        "reason": "run in default dry-run plan (live-default)",
+        "instances": 2,
+        "run": 2,
+        "skip": 0
+      },
+      "executed_by_tests": {
+        "modules": [
+          "audit_g1_branch_test.sh"
+        ],
+        "runs": 1
+      },
+      "static_only": false
+    },
+    {
+      "name": "mosdepth_md_wes",
+      "when": "!config.skip_mosdepth && config.wes",
+      "atoms": [
+        "config.skip_mosdepth",
+        "config.wes"
+      ],
+      "pair_wildcard": false,
+      "group_sample_fanout": true,
+      "scatter_variable": null,
+      "output_pattern_producer": false,
+      "deferred_output_pattern": false,
+      "live_default": {
+        "classification": "plan-skipped",
+        "reason": "when condition false at plan time",
+        "instances": 2,
+        "run": 0,
+        "skip": 2
+      },
+      "executed_by_tests": {
+        "modules": [
+          "audit_g1_branch_test.sh"
+        ],
+        "runs": 2
+      },
+      "static_only": false
+    },
+    {
+      "name": "samtools_stats_md",
+      "when": "!config.skip_samtools",
+      "atoms": [
+        "config.skip_samtools"
+      ],
+      "pair_wildcard": false,
+      "group_sample_fanout": true,
+      "scatter_variable": null,
+      "output_pattern_producer": false,
+      "deferred_output_pattern": false,
+      "live_default": {
+        "classification": "executed",
+        "reason": "run in default dry-run plan (live-default)",
+        "instances": 2,
+        "run": 2,
+        "skip": 0
+      },
+      "executed_by_tests": {
+        "modules": [
+          "branch_coverage_phase1_test.py"
+        ],
+        "runs": 16
+      },
+      "static_only": false
+    },
+    {
+      "name": "gatk_baserecalibrator",
+      "when": "!config.scatter_gatk",
+      "atoms": [
+        "config.scatter_gatk"
+      ],
+      "pair_wildcard": false,
+      "group_sample_fanout": true,
+      "scatter_variable": null,
+      "output_pattern_producer": false,
+      "deferred_output_pattern": false,
+      "live_default": {
+        "classification": "executed",
+        "reason": "run in default dry-run plan (live-default)",
+        "instances": 2,
+        "run": 2,
+        "skip": 0
+      },
+      "executed_by_tests": {
+        "modules": [
+          "branch_coverage_phase1_test.py"
+        ],
+        "runs": 15
+      },
+      "static_only": false
+    },
+    {
+      "name": "gatk_applybqsr",
+      "when": "!config.scatter_gatk",
+      "atoms": [
+        "config.scatter_gatk"
+      ],
+      "pair_wildcard": false,
+      "group_sample_fanout": true,
+      "scatter_variable": null,
+      "output_pattern_producer": false,
+      "deferred_output_pattern": false,
+      "live_default": {
+        "classification": "executed",
+        "reason": "run in default dry-run plan (live-default)",
+        "instances": 2,
+        "run": 2,
+        "skip": 0
+      },
+      "executed_by_tests": {
+        "modules": [
+          "branch_coverage_phase1_test.py"
+        ],
+        "runs": 16
+      },
+      "static_only": false
+    },
+    {
+      "name": "mosdepth_recal",
+      "when": "!config.skip_mosdepth && !config.wes",
+      "atoms": [
+        "config.skip_mosdepth",
+        "config.wes"
+      ],
+      "pair_wildcard": false,
+      "group_sample_fanout": true,
+      "scatter_variable": null,
+      "output_pattern_producer": false,
+      "deferred_output_pattern": false,
+      "live_default": {
+        "classification": "executed",
+        "reason": "run in default dry-run plan (live-default)",
+        "instances": 2,
+        "run": 2,
+        "skip": 0
+      },
+      "executed_by_tests": {
+        "modules": [
+          "branch_coverage_phase1_test.py"
+        ],
+        "runs": 16
+      },
+      "static_only": false
+    },
+    {
+      "name": "mosdepth_recal_wes",
+      "when": "!config.skip_mosdepth && config.wes",
+      "atoms": [
+        "config.skip_mosdepth",
+        "config.wes"
+      ],
+      "pair_wildcard": false,
+      "group_sample_fanout": true,
+      "scatter_variable": null,
+      "output_pattern_producer": false,
+      "deferred_output_pattern": false,
+      "live_default": {
+        "classification": "plan-skipped",
+        "reason": "when condition false at plan time",
+        "instances": 2,
+        "run": 0,
+        "skip": 2
+      },
+      "executed_by_tests": {
+        "modules": [
+          "audit_g1_branch_test.sh"
+        ],
+        "runs": 1
+      },
+      "static_only": false
+    },
+    {
+      "name": "samtools_stats_recal",
+      "when": "!config.skip_samtools",
+      "atoms": [
+        "config.skip_samtools"
+      ],
+      "pair_wildcard": false,
+      "group_sample_fanout": true,
+      "scatter_variable": null,
+      "output_pattern_producer": false,
+      "deferred_output_pattern": false,
+      "live_default": {
+        "classification": "executed",
+        "reason": "run in default dry-run plan (live-default)",
+        "instances": 2,
+        "run": 2,
+        "skip": 0
+      },
+      "executed_by_tests": {
+        "modules": [
+          "branch_coverage_phase1_test.py"
+        ],
+        "runs": 16
+      },
+      "static_only": false
+    },
+    {
+      "name": "gatk_haplotypecaller",
+      "when": "config.call_haplotypecaller && !config.joint_germline && !config.scatter_gatk",
+      "atoms": [
+        "config.call_haplotypecaller",
+        "config.joint_germline",
+        "config.scatter_gatk"
+      ],
+      "pair_wildcard": false,
+      "group_sample_fanout": true,
+      "scatter_variable": null,
+      "output_pattern_producer": false,
+      "deferred_output_pattern": false,
+      "live_default": {
+        "classification": "executed",
+        "reason": "run in default dry-run plan (live-default)",
+        "instances": 2,
+        "run": 2,
+        "skip": 0
+      },
+      "executed_by_tests": {
+        "modules": [
+          "branch_coverage_phase1_test.py"
+        ],
+        "runs": 15
+      },
+      "static_only": false
+    },
+    {
+      "name": "gatk_cnnscorevariants",
+      "when": "config.call_haplotypecaller && !config.joint_germline",
+      "atoms": [
+        "config.call_haplotypecaller",
+        "config.joint_germline"
+      ],
+      "pair_wildcard": false,
+      "group_sample_fanout": true,
+      "scatter_variable": null,
+      "output_pattern_producer": false,
+      "deferred_output_pattern": false,
+      "live_default": {
+        "classification": "executed",
+        "reason": "run in default dry-run plan (live-default)",
+        "instances": 2,
+        "run": 2,
+        "skip": 0
+      },
+      "executed_by_tests": {
+        "modules": [
+          "branch_coverage_phase1_test.py"
+        ],
+        "runs": 15
+      },
+      "static_only": false
+    },
+    {
+      "name": "gatk_filtervarianttranches",
+      "when": "config.call_haplotypecaller && !config.joint_germline",
+      "atoms": [
+        "config.call_haplotypecaller",
+        "config.joint_germline"
+      ],
+      "pair_wildcard": false,
+      "group_sample_fanout": true,
+      "scatter_variable": null,
+      "output_pattern_producer": false,
+      "deferred_output_pattern": false,
+      "live_default": {
+        "classification": "executed",
+        "reason": "run in default dry-run plan (live-default)",
+        "instances": 2,
+        "run": 2,
+        "skip": 0
+      },
+      "executed_by_tests": {
+        "modules": [
+          "audit_science_branch_test.sh"
+        ],
+        "runs": 3
+      },
+      "static_only": false
+    },
+    {
+      "name": "freebayes",
+      "when": "config.call_freebayes",
+      "atoms": [
+        "config.call_freebayes"
+      ],
+      "pair_wildcard": false,
+      "group_sample_fanout": true,
+      "scatter_variable": null,
+      "output_pattern_producer": false,
+      "deferred_output_pattern": false,
+      "live_default": {
+        "classification": "plan-skipped",
+        "reason": "when condition false at plan time",
+        "instances": 2,
+        "run": 0,
+        "skip": 2
+      },
+      "executed_by_tests": {
+        "modules": [
+          "branch_coverage_gated_test.py"
+        ],
+        "runs": 12
+      },
+      "static_only": false
+    },
+    {
+      "name": "bcftools_sort_freebayes",
+      "when": "config.call_freebayes",
+      "atoms": [
+        "config.call_freebayes"
+      ],
+      "pair_wildcard": false,
+      "group_sample_fanout": true,
+      "scatter_variable": null,
+      "output_pattern_producer": false,
+      "deferred_output_pattern": false,
+      "live_default": {
+        "classification": "plan-skipped",
+        "reason": "when condition false at plan time",
+        "instances": 2,
+        "run": 0,
+        "skip": 2
+      },
+      "executed_by_tests": {
+        "modules": [
+          "branch_coverage_gated_test.py"
+        ],
+        "runs": 12
+      },
+      "static_only": false
+    },
+    {
+      "name": "tabix_freebayes",
+      "when": "config.call_freebayes",
+      "atoms": [
+        "config.call_freebayes"
+      ],
+      "pair_wildcard": false,
+      "group_sample_fanout": true,
+      "scatter_variable": null,
+      "output_pattern_producer": false,
+      "deferred_output_pattern": false,
+      "live_default": {
+        "classification": "plan-skipped",
+        "reason": "when condition false at plan time",
+        "instances": 2,
+        "run": 0,
+        "skip": 2
+      },
+      "executed_by_tests": {
+        "modules": [
+          "branch_coverage_gated_test.py"
+        ],
+        "runs": 11
+      },
+      "static_only": false
+    },
+    {
+      "name": "vcffilter_freebayes",
+      "when": "config.call_freebayes",
+      "atoms": [
+        "config.call_freebayes"
+      ],
+      "pair_wildcard": false,
+      "group_sample_fanout": true,
+      "scatter_variable": null,
+      "output_pattern_producer": false,
+      "deferred_output_pattern": false,
+      "live_default": {
+        "classification": "plan-skipped",
+        "reason": "when condition false at plan time",
+        "instances": 2,
+        "run": 0,
+        "skip": 2
+      },
+      "executed_by_tests": {
+        "modules": [
+          "branch_coverage_gated_test.py"
+        ],
+        "runs": 13
+      },
+      "static_only": false
+    },
+    {
+      "name": "tabix_freebayes_filt",
+      "when": "config.call_freebayes",
+      "atoms": [
+        "config.call_freebayes"
+      ],
+      "pair_wildcard": false,
+      "group_sample_fanout": true,
+      "scatter_variable": null,
+      "output_pattern_producer": false,
+      "deferred_output_pattern": false,
+      "live_default": {
+        "classification": "plan-skipped",
+        "reason": "when condition false at plan time",
+        "instances": 2,
+        "run": 0,
+        "skip": 2
+      },
+      "executed_by_tests": {
+        "modules": [
+          "branch_coverage_gated_test.py"
+        ],
+        "runs": 11
+      },
+      "static_only": false
+    },
+    {
+      "name": "strelka_germline",
+      "when": "config.call_strelka",
+      "atoms": [
+        "config.call_strelka"
+      ],
+      "pair_wildcard": false,
+      "group_sample_fanout": true,
+      "scatter_variable": null,
+      "output_pattern_producer": false,
+      "deferred_output_pattern": false,
+      "live_default": {
+        "classification": "plan-skipped",
+        "reason": "when condition false at plan time",
+        "instances": 2,
+        "run": 0,
+        "skip": 2
+      },
+      "executed_by_tests": {
+        "modules": [
+          "audit_g1_branch_test.sh",
+          "audit_p2_test.sh"
+        ],
+        "runs": 8
+      },
+      "static_only": false
+    },
+    {
+      "name": "manta_germline",
+      "when": "config.call_manta",
+      "atoms": [
+        "config.call_manta"
+      ],
+      "pair_wildcard": false,
+      "group_sample_fanout": true,
+      "scatter_variable": null,
+      "output_pattern_producer": false,
+      "deferred_output_pattern": false,
+      "live_default": {
+        "classification": "plan-skipped",
+        "reason": "when condition false at plan time",
+        "instances": 2,
+        "run": 0,
+        "skip": 2
+      },
+      "executed_by_tests": {
+        "modules": [
+          "audit_p2_test.sh"
+        ],
+        "runs": 6
+      },
+      "static_only": false
+    },
+    {
+      "name": "bcftools_mpileup_call",
+      "when": "config.call_mpileup",
+      "atoms": [
+        "config.call_mpileup"
+      ],
+      "pair_wildcard": false,
+      "group_sample_fanout": true,
+      "scatter_variable": null,
+      "output_pattern_producer": false,
+      "deferred_output_pattern": false,
+      "live_default": {
+        "classification": "plan-skipped",
+        "reason": "when condition false at plan time",
+        "instances": 2,
+        "run": 0,
+        "skip": 2
+      },
+      "executed_by_tests": {
+        "modules": [
+          "branch_coverage_gated_test.py"
+        ],
+        "runs": 12
+      },
+      "static_only": false
+    },
+    {
+      "name": "bcftools_mpileup_call_somatic",
+      "when": "config.call_mpileup && wildcard.control != ''",
+      "atoms": [
+        "config.call_mpileup",
+        "wildcard.control"
+      ],
+      "pair_wildcard": true,
+      "group_sample_fanout": false,
+      "scatter_variable": null,
+      "output_pattern_producer": false,
+      "deferred_output_pattern": false,
+      "live_default": {
+        "classification": "plan-skipped",
+        "reason": "when condition false (wildcard.control unbound: header-only config/somatic_pairs.tsv leaves the pair rule unexpanded)",
+        "instances": 1,
+        "run": 0,
+        "skip": 1
+      },
+      "executed_by_tests": {
+        "modules": [
+          "branch_coverage_gated_test.py"
+        ],
+        "runs": 12
+      },
+      "static_only": false
+    },
+    {
+      "name": "bcftools_mpileup_call_somatic_tumor_only",
+      "when": "config.call_mpileup && wildcard.control == ''",
+      "atoms": [
+        "config.call_mpileup",
+        "wildcard.control"
+      ],
+      "pair_wildcard": true,
+      "group_sample_fanout": false,
+      "scatter_variable": null,
+      "output_pattern_producer": false,
+      "deferred_output_pattern": false,
+      "live_default": {
+        "classification": "plan-skipped",
+        "reason": "when condition false (wildcard.control unbound: header-only config/somatic_pairs.tsv leaves the pair rule unexpanded)",
+        "instances": 1,
+        "run": 0,
+        "skip": 1
+      },
+      "executed_by_tests": {
+        "modules": [
+          "branch_coverage_gated_test.py"
+        ],
+        "runs": 12
+      },
+      "static_only": false
+    },
+    {
+      "name": "tiddit_sv",
+      "when": "config.call_tiddit",
+      "atoms": [
+        "config.call_tiddit"
+      ],
+      "pair_wildcard": false,
+      "group_sample_fanout": true,
+      "scatter_variable": null,
+      "output_pattern_producer": false,
+      "deferred_output_pattern": false,
+      "live_default": {
+        "classification": "plan-skipped",
+        "reason": "when condition false at plan time",
+        "instances": 2,
+        "run": 0,
+        "skip": 2
+      },
+      "executed_by_tests": {
+        "modules": [
+          "branch_coverage_gated_test.py"
+        ],
+        "runs": 12
+      },
+      "static_only": false
+    },
+    {
+      "name": "tabix_tiddit",
+      "when": "config.call_tiddit",
+      "atoms": [
+        "config.call_tiddit"
+      ],
+      "pair_wildcard": false,
+      "group_sample_fanout": true,
+      "scatter_variable": null,
+      "output_pattern_producer": false,
+      "deferred_output_pattern": false,
+      "live_default": {
+        "classification": "plan-skipped",
+        "reason": "when condition false at plan time",
+        "instances": 2,
+        "run": 0,
+        "skip": 2
+      },
+      "executed_by_tests": {
+        "modules": [
+          "branch_coverage_gated_test.py"
+        ],
+        "runs": 12
+      },
+      "static_only": false
+    },
+    {
+      "name": "tiddit_sv_somatic",
+      "when": "config.call_tiddit && wildcard.control != ''",
+      "atoms": [
+        "config.call_tiddit",
+        "wildcard.control"
+      ],
+      "pair_wildcard": true,
+      "group_sample_fanout": false,
+      "scatter_variable": null,
+      "output_pattern_producer": false,
+      "deferred_output_pattern": false,
+      "live_default": {
+        "classification": "plan-skipped",
+        "reason": "when condition false (wildcard.control unbound: header-only config/somatic_pairs.tsv leaves the pair rule unexpanded)",
+        "instances": 1,
+        "run": 0,
+        "skip": 1
+      },
+      "executed_by_tests": {
+        "modules": [
+          "audit_g1_branch_test.sh",
+          "audit_p1_test.sh"
+        ],
+        "runs": 3
+      },
+      "static_only": false
+    },
+    {
+      "name": "svdb_merge_tiddit",
+      "when": "config.call_tiddit && wildcard.control != ''",
+      "atoms": [
+        "config.call_tiddit",
+        "wildcard.control"
+      ],
+      "pair_wildcard": true,
+      "group_sample_fanout": false,
+      "scatter_variable": null,
+      "output_pattern_producer": false,
+      "deferred_output_pattern": false,
+      "live_default": {
+        "classification": "plan-skipped",
+        "reason": "when condition false (wildcard.control unbound: header-only config/somatic_pairs.tsv leaves the pair rule unexpanded)",
+        "instances": 1,
+        "run": 0,
+        "skip": 1
+      },
+      "executed_by_tests": {
+        "modules": [
+          "audit_g1_branch_test.sh"
+        ],
+        "runs": 1
+      },
+      "static_only": false
+    },
+    {
+      "name": "samtools_reindex_bam",
+      "when": "!config.wes && config.call_indexcov",
+      "atoms": [
+        "config.call_indexcov",
+        "config.wes"
+      ],
+      "pair_wildcard": false,
+      "group_sample_fanout": true,
+      "scatter_variable": null,
+      "output_pattern_producer": false,
+      "deferred_output_pattern": false,
+      "live_default": {
+        "classification": "plan-skipped",
+        "reason": "when condition false at plan time",
+        "instances": 2,
+        "run": 0,
+        "skip": 2
+      },
+      "executed_by_tests": {
+        "modules": [
+          "branch_coverage_gated_test.py"
+        ],
+        "runs": 12
+      },
+      "static_only": false
+    },
+    {
+      "name": "goleft_indexcov",
+      "when": "!config.wes && config.call_indexcov",
+      "atoms": [
+        "config.call_indexcov",
+        "config.wes"
+      ],
+      "pair_wildcard": false,
+      "group_sample_fanout": false,
+      "scatter_variable": null,
+      "output_pattern_producer": false,
+      "deferred_output_pattern": false,
+      "live_default": {
+        "classification": "plan-skipped",
+        "reason": "when condition false at plan time",
+        "instances": 1,
+        "run": 0,
+        "skip": 1
+      },
+      "executed_by_tests": {
+        "modules": [
+          "branch_coverage_gated_test.py"
+        ],
+        "runs": 9
+      },
+      "static_only": false
+    },
+    {
+      "name": "gatk_mutect2_paired",
+      "when": "config.call_mutect2 && wildcard.control != '' && config.force_call_alleles == ''",
+      "atoms": [
+        "config.call_mutect2",
+        "config.force_call_alleles",
+        "wildcard.control"
+      ],
+      "pair_wildcard": true,
+      "group_sample_fanout": false,
+      "scatter_variable": null,
+      "output_pattern_producer": false,
+      "deferred_output_pattern": false,
+      "live_default": {
+        "classification": "plan-skipped",
+        "reason": "when condition false (wildcard.control unbound: header-only config/somatic_pairs.tsv leaves the pair rule unexpanded)",
+        "instances": 1,
+        "run": 0,
+        "skip": 1
+      },
+      "executed_by_tests": {
+        "modules": [
+          "audit_p1_test.sh",
+          "somatic_branch_test.sh"
+        ],
+        "runs": 6
+      },
+      "static_only": false
+    },
+    {
+      "name": "gatk_mutect2_tumor_only",
+      "when": "config.call_mutect2 && wildcard.control == '' && config.force_call_alleles == ''",
+      "atoms": [
+        "config.call_mutect2",
+        "config.force_call_alleles",
+        "wildcard.control"
+      ],
+      "pair_wildcard": true,
+      "group_sample_fanout": false,
+      "scatter_variable": null,
+      "output_pattern_producer": false,
+      "deferred_output_pattern": false,
+      "live_default": {
+        "classification": "plan-skipped",
+        "reason": "when condition false (wildcard.control unbound: header-only config/somatic_pairs.tsv leaves the pair rule unexpanded)",
+        "instances": 1,
+        "run": 0,
+        "skip": 1
+      },
+      "executed_by_tests": {
+        "modules": [
+          "audit_g1_branch_test.sh",
+          "audit_g1_mutation_test.sh",
+          "audit_p1_test.sh"
+        ],
+        "runs": 4
+      },
+      "static_only": false
+    },
+    {
+      "name": "gatk_mutect2_paired_alleles",
+      "when": "config.call_mutect2 && wildcard.control != '' && config.force_call_alleles != ''",
+      "atoms": [
+        "config.call_mutect2",
+        "config.force_call_alleles",
+        "wildcard.control"
+      ],
+      "pair_wildcard": true,
+      "group_sample_fanout": false,
+      "scatter_variable": null,
+      "output_pattern_producer": false,
+      "deferred_output_pattern": false,
+      "live_default": {
+        "classification": "plan-skipped",
+        "reason": "when condition false (wildcard.control unbound: header-only config/somatic_pairs.tsv leaves the pair rule unexpanded)",
+        "instances": 1,
+        "run": 0,
+        "skip": 1
+      },
+      "executed_by_tests": {
+        "modules": [
+          "audit_p1_test.sh",
+          "somatic_branch_test.sh"
+        ],
+        "runs": 4
+      },
+      "static_only": false
+    },
+    {
+      "name": "gatk_mutect2_tumor_only_alleles",
+      "when": "config.call_mutect2 && wildcard.control == '' && config.force_call_alleles != ''",
+      "atoms": [
+        "config.call_mutect2",
+        "config.force_call_alleles",
+        "wildcard.control"
+      ],
+      "pair_wildcard": true,
+      "group_sample_fanout": false,
+      "scatter_variable": null,
+      "output_pattern_producer": false,
+      "deferred_output_pattern": false,
+      "live_default": {
+        "classification": "plan-skipped",
+        "reason": "when condition false (wildcard.control unbound: header-only config/somatic_pairs.tsv leaves the pair rule unexpanded)",
+        "instances": 1,
+        "run": 0,
+        "skip": 1
+      },
+      "executed_by_tests": {
+        "modules": [
+          "branch_coverage_gated_test.py"
+        ],
+        "runs": 12
+      },
+      "static_only": false
+    },
+    {
+      "name": "gatk_learnreadorientationmodel_paired",
+      "when": "config.call_mutect2 && wildcard.control != ''",
+      "atoms": [
+        "config.call_mutect2",
+        "wildcard.control"
+      ],
+      "pair_wildcard": true,
+      "group_sample_fanout": false,
+      "scatter_variable": null,
+      "output_pattern_producer": false,
+      "deferred_output_pattern": false,
+      "live_default": {
+        "classification": "plan-skipped",
+        "reason": "when condition false (wildcard.control unbound: header-only config/somatic_pairs.tsv leaves the pair rule unexpanded)",
+        "instances": 1,
+        "run": 0,
+        "skip": 1
+      },
+      "executed_by_tests": {
+        "modules": [
+          "audit_g1_branch_test.sh"
+        ],
+        "runs": 2
+      },
+      "static_only": false
+    },
+    {
+      "name": "gatk_learnreadorientationmodel_tumor_only",
+      "when": "config.call_mutect2 && wildcard.control == ''",
+      "atoms": [
+        "config.call_mutect2",
+        "wildcard.control"
+      ],
+      "pair_wildcard": true,
+      "group_sample_fanout": false,
+      "scatter_variable": null,
+      "output_pattern_producer": false,
+      "deferred_output_pattern": false,
+      "live_default": {
+        "classification": "plan-skipped",
+        "reason": "when condition false (wildcard.control unbound: header-only config/somatic_pairs.tsv leaves the pair rule unexpanded)",
+        "instances": 1,
+        "run": 0,
+        "skip": 1
+      },
+      "executed_by_tests": {
+        "modules": [
+          "audit_g1_branch_test.sh"
+        ],
+        "runs": 2
+      },
+      "static_only": false
+    },
+    {
+      "name": "gatk_getpileupsummaries_paired",
+      "when": "config.call_mutect2 && config.contamination_estimation && wildcard.control != ''",
+      "atoms": [
+        "config.call_mutect2",
+        "config.contamination_estimation",
+        "wildcard.control"
+      ],
+      "pair_wildcard": true,
+      "group_sample_fanout": false,
+      "scatter_variable": null,
+      "output_pattern_producer": false,
+      "deferred_output_pattern": false,
+      "live_default": {
+        "classification": "plan-skipped",
+        "reason": "when condition false (wildcard.control unbound: header-only config/somatic_pairs.tsv leaves the pair rule unexpanded)",
+        "instances": 1,
+        "run": 0,
+        "skip": 1
+      },
+      "executed_by_tests": {
+        "modules": [
+          "audit_g1_branch_test.sh"
+        ],
+        "runs": 3
+      },
+      "static_only": false
+    },
+    {
+      "name": "gatk_calculatecontamination_paired",
+      "when": "config.call_mutect2 && config.contamination_estimation && wildcard.control != ''",
+      "atoms": [
+        "config.call_mutect2",
+        "config.contamination_estimation",
+        "wildcard.control"
+      ],
+      "pair_wildcard": true,
+      "group_sample_fanout": false,
+      "scatter_variable": null,
+      "output_pattern_producer": false,
+      "deferred_output_pattern": false,
+      "live_default": {
+        "classification": "plan-skipped",
+        "reason": "when condition false (wildcard.control unbound: header-only config/somatic_pairs.tsv leaves the pair rule unexpanded)",
+        "instances": 1,
+        "run": 0,
+        "skip": 1
+      },
+      "executed_by_tests": {
+        "modules": [
+          "audit_g1_branch_test.sh"
+        ],
+        "runs": 2
+      },
+      "static_only": false
+    },
+    {
+      "name": "gatk_getpileupsummaries_tumor_only",
+      "when": "config.call_mutect2 && config.contamination_estimation && wildcard.control == ''",
+      "atoms": [
+        "config.call_mutect2",
+        "config.contamination_estimation",
+        "wildcard.control"
+      ],
+      "pair_wildcard": true,
+      "group_sample_fanout": false,
+      "scatter_variable": null,
+      "output_pattern_producer": false,
+      "deferred_output_pattern": false,
+      "live_default": {
+        "classification": "plan-skipped",
+        "reason": "when condition false (wildcard.control unbound: header-only config/somatic_pairs.tsv leaves the pair rule unexpanded)",
+        "instances": 1,
+        "run": 0,
+        "skip": 1
+      },
+      "executed_by_tests": {
+        "modules": [
+          "audit_g1_branch_test.sh",
+          "audit_g1_mutation_test.sh"
+        ],
+        "runs": 2
+      },
+      "static_only": false
+    },
+    {
+      "name": "gatk_calculatecontamination_tumor_only",
+      "when": "config.call_mutect2 && config.contamination_estimation && wildcard.control == ''",
+      "atoms": [
+        "config.call_mutect2",
+        "config.contamination_estimation",
+        "wildcard.control"
+      ],
+      "pair_wildcard": true,
+      "group_sample_fanout": false,
+      "scatter_variable": null,
+      "output_pattern_producer": false,
+      "deferred_output_pattern": false,
+      "live_default": {
+        "classification": "plan-skipped",
+        "reason": "when condition false (wildcard.control unbound: header-only config/somatic_pairs.tsv leaves the pair rule unexpanded)",
+        "instances": 1,
+        "run": 0,
+        "skip": 1
+      },
+      "executed_by_tests": {
+        "modules": [
+          "audit_g1_branch_test.sh"
+        ],
+        "runs": 1
+      },
+      "static_only": false
+    },
+    {
+      "name": "gatk_filtermutectcalls_paired",
+      "when": "config.call_mutect2 && wildcard.control != ''",
+      "atoms": [
+        "config.call_mutect2",
+        "wildcard.control"
+      ],
+      "pair_wildcard": true,
+      "group_sample_fanout": false,
+      "scatter_variable": null,
+      "output_pattern_producer": false,
+      "deferred_output_pattern": false,
+      "live_default": {
+        "classification": "plan-skipped",
+        "reason": "when condition false (wildcard.control unbound: header-only config/somatic_pairs.tsv leaves the pair rule unexpanded)",
+        "instances": 1,
+        "run": 0,
+        "skip": 1
+      },
+      "executed_by_tests": {
+        "modules": [
+          "audit_g1_branch_test.sh"
+        ],
+        "runs": 4
+      },
+      "static_only": false
+    },
+    {
+      "name": "gatk_filtermutectcalls_tumor_only",
+      "when": "config.call_mutect2 && wildcard.control == ''",
+      "atoms": [
+        "config.call_mutect2",
+        "wildcard.control"
+      ],
+      "pair_wildcard": true,
+      "group_sample_fanout": false,
+      "scatter_variable": null,
+      "output_pattern_producer": false,
+      "deferred_output_pattern": false,
+      "live_default": {
+        "classification": "plan-skipped",
+        "reason": "when condition false (wildcard.control unbound: header-only config/somatic_pairs.tsv leaves the pair rule unexpanded)",
+        "instances": 1,
+        "run": 0,
+        "skip": 1
+      },
+      "executed_by_tests": {
+        "modules": [
+          "audit_g1_branch_test.sh",
+          "audit_g1_mutation_test.sh"
+        ],
+        "runs": 6
+      },
+      "static_only": false
+    },
+    {
+      "name": "strelka_somatic",
+      "when": "config.call_strelka_somatic && wildcard.control != ''",
+      "atoms": [
+        "config.call_strelka_somatic",
+        "wildcard.control"
+      ],
+      "pair_wildcard": true,
+      "group_sample_fanout": false,
+      "scatter_variable": null,
+      "output_pattern_producer": false,
+      "deferred_output_pattern": false,
+      "live_default": {
+        "classification": "plan-skipped",
+        "reason": "when condition false (wildcard.control unbound: header-only config/somatic_pairs.tsv leaves the pair rule unexpanded)",
+        "instances": 1,
+        "run": 0,
+        "skip": 1
+      },
+      "executed_by_tests": {
+        "modules": [
+          "audit_g1_branch_test.sh",
+          "audit_p2_test.sh"
+        ],
+        "runs": 8
+      },
+      "static_only": false
+    },
+    {
+      "name": "muse_call",
+      "when": "config.call_muse && wildcard.control != ''",
+      "atoms": [
+        "config.call_muse",
+        "wildcard.control"
+      ],
+      "pair_wildcard": true,
+      "group_sample_fanout": false,
+      "scatter_variable": null,
+      "output_pattern_producer": false,
+      "deferred_output_pattern": false,
+      "live_default": {
+        "classification": "plan-skipped",
+        "reason": "when condition false (wildcard.control unbound: header-only config/somatic_pairs.tsv leaves the pair rule unexpanded)",
+        "instances": 1,
+        "run": 0,
+        "skip": 1
+      },
+      "executed_by_tests": {
+        "modules": [
+          "somatic_branch_test.sh"
+        ],
+        "runs": 6
+      },
+      "static_only": false
+    },
+    {
+      "name": "muse_sump",
+      "when": "config.call_muse && wildcard.control != ''",
+      "atoms": [
+        "config.call_muse",
+        "wildcard.control"
+      ],
+      "pair_wildcard": true,
+      "group_sample_fanout": false,
+      "scatter_variable": null,
+      "output_pattern_producer": false,
+      "deferred_output_pattern": false,
+      "live_default": {
+        "classification": "plan-skipped",
+        "reason": "when condition false (wildcard.control unbound: header-only config/somatic_pairs.tsv leaves the pair rule unexpanded)",
+        "instances": 1,
+        "run": 0,
+        "skip": 1
+      },
+      "executed_by_tests": {
+        "modules": [
+          "somatic_branch_test.sh"
+        ],
+        "runs": 16
+      },
+      "static_only": false
+    },
+    {
+      "name": "lofreq_call",
+      "when": "config.call_lofreq",
+      "atoms": [
+        "config.call_lofreq"
+      ],
+      "pair_wildcard": false,
+      "group_sample_fanout": true,
+      "scatter_variable": null,
+      "output_pattern_producer": false,
+      "deferred_output_pattern": false,
+      "live_default": {
+        "classification": "plan-skipped",
+        "reason": "when condition false at plan time",
+        "instances": 2,
+        "run": 0,
+        "skip": 2
+      },
+      "executed_by_tests": {
+        "modules": [
+          "audit_p2_test.sh"
+        ],
+        "runs": 6
+      },
+      "static_only": false
+    },
+    {
+      "name": "varlociraptor_call_germline",
+      "when": "config.call_varlociraptor",
+      "atoms": [
+        "config.call_varlociraptor"
+      ],
+      "pair_wildcard": false,
+      "group_sample_fanout": true,
+      "scatter_variable": null,
+      "output_pattern_producer": false,
+      "deferred_output_pattern": false,
+      "live_default": {
+        "classification": "plan-skipped",
+        "reason": "when condition false at plan time",
+        "instances": 2,
+        "run": 0,
+        "skip": 2
+      },
+      "executed_by_tests": {
+        "modules": [
+          "audit_p1_test.sh",
+          "audit_p3_test.py",
+          "varlociraptor_gate_test.py"
+        ],
+        "runs": 11
+      },
+      "static_only": false
+    },
+    {
+      "name": "varlociraptor_call_tumor_only",
+      "when": "config.call_varlociraptor && config.call_mutect2 && wildcard.control == ''",
+      "atoms": [
+        "config.call_mutect2",
+        "config.call_varlociraptor",
+        "wildcard.control"
+      ],
+      "pair_wildcard": true,
+      "group_sample_fanout": false,
+      "scatter_variable": null,
+      "output_pattern_producer": false,
+      "deferred_output_pattern": false,
+      "live_default": {
+        "classification": "plan-skipped",
+        "reason": "when condition false (wildcard.control unbound: header-only config/somatic_pairs.tsv leaves the pair rule unexpanded)",
+        "instances": 1,
+        "run": 0,
+        "skip": 1
+      },
+      "executed_by_tests": {
+        "modules": [
+          "audit_p1_test.sh",
+          "audit_p3_test.py",
+          "varlociraptor_gate_test.py"
+        ],
+        "runs": 17
+      },
+      "static_only": false
+    },
+    {
+      "name": "msis_scan_stage",
+      "when": "config.call_msisensorpro && config.msisensorpro_scan_ready",
+      "atoms": [
+        "config.call_msisensorpro",
+        "config.msisensorpro_scan_ready"
+      ],
+      "pair_wildcard": false,
+      "group_sample_fanout": false,
+      "scatter_variable": null,
+      "output_pattern_producer": false,
+      "deferred_output_pattern": false,
+      "live_default": {
+        "classification": "plan-skipped",
+        "reason": "when condition false at plan time",
+        "instances": 1,
+        "run": 0,
+        "skip": 1
+      },
+      "executed_by_tests": {
+        "modules": [
+          "somatic_branch_test.sh"
+        ],
+        "runs": 2
+      },
+      "static_only": false
+    },
+    {
+      "name": "msisensorpro_scan",
+      "when": "config.call_msisensorpro && !config.msisensorpro_scan_ready",
+      "atoms": [
+        "config.call_msisensorpro",
+        "config.msisensorpro_scan_ready"
+      ],
+      "pair_wildcard": false,
+      "group_sample_fanout": false,
+      "scatter_variable": null,
+      "output_pattern_producer": false,
+      "deferred_output_pattern": false,
+      "live_default": {
+        "classification": "plan-skipped",
+        "reason": "when condition false at plan time",
+        "instances": 1,
+        "run": 0,
+        "skip": 1
+      },
+      "executed_by_tests": {
+        "modules": [
+          "somatic_branch_test.sh"
+        ],
+        "runs": 3
+      },
+      "static_only": false
+    },
+    {
+      "name": "msisensorpro_msi",
+      "when": "config.call_msisensorpro && wildcard.control != ''",
+      "atoms": [
+        "config.call_msisensorpro",
+        "wildcard.control"
+      ],
+      "pair_wildcard": true,
+      "group_sample_fanout": false,
+      "scatter_variable": null,
+      "output_pattern_producer": false,
+      "deferred_output_pattern": false,
+      "live_default": {
+        "classification": "plan-skipped",
+        "reason": "when condition false (wildcard.control unbound: header-only config/somatic_pairs.tsv leaves the pair rule unexpanded)",
+        "instances": 1,
+        "run": 0,
+        "skip": 1
+      },
+      "executed_by_tests": {
+        "modules": [
+          "somatic_branch_test.sh"
+        ],
+        "runs": 4
+      },
+      "static_only": false
+    },
+    {
+      "name": "cnvkit_batch",
+      "when": "config.call_cnvkit && wildcard.control != ''",
+      "atoms": [
+        "config.call_cnvkit",
+        "wildcard.control"
+      ],
+      "pair_wildcard": true,
+      "group_sample_fanout": false,
+      "scatter_variable": null,
+      "output_pattern_producer": false,
+      "deferred_output_pattern": false,
+      "live_default": {
+        "classification": "plan-skipped",
+        "reason": "when condition false (wildcard.control unbound: header-only config/somatic_pairs.tsv leaves the pair rule unexpanded)",
+        "instances": 1,
+        "run": 0,
+        "skip": 1
+      },
+      "executed_by_tests": {
+        "modules": [
+          "audit_g1_branch_test.sh",
+          "audit_g1_mutation_test.sh"
+        ],
+        "runs": 8
+      },
+      "static_only": false
+    },
+    {
+      "name": "cnvkit_genemetrics",
+      "when": "config.call_cnvkit && wildcard.control != ''",
+      "atoms": [
+        "config.call_cnvkit",
+        "wildcard.control"
+      ],
+      "pair_wildcard": true,
+      "group_sample_fanout": false,
+      "scatter_variable": null,
+      "output_pattern_producer": false,
+      "deferred_output_pattern": false,
+      "live_default": {
+        "classification": "plan-skipped",
+        "reason": "when condition false (wildcard.control unbound: header-only config/somatic_pairs.tsv leaves the pair rule unexpanded)",
+        "instances": 1,
+        "run": 0,
+        "skip": 1
+      },
+      "executed_by_tests": {
+        "modules": [
+          "audit_g1_branch_test.sh",
+          "audit_p1_test.sh"
+        ],
+        "runs": 3
+      },
+      "static_only": false
+    },
+    {
+      "name": "cnvkit_export",
+      "when": "config.call_cnvkit && wildcard.control != ''",
+      "atoms": [
+        "config.call_cnvkit",
+        "wildcard.control"
+      ],
+      "pair_wildcard": true,
+      "group_sample_fanout": false,
+      "scatter_variable": null,
+      "output_pattern_producer": false,
+      "deferred_output_pattern": false,
+      "live_default": {
+        "classification": "plan-skipped",
+        "reason": "when condition false (wildcard.control unbound: header-only config/somatic_pairs.tsv leaves the pair rule unexpanded)",
+        "instances": 1,
+        "run": 0,
+        "skip": 1
+      },
+      "executed_by_tests": {
+        "modules": [
+          "branch_coverage_gated_test.py"
+        ],
+        "runs": 12
+      },
+      "static_only": false
+    },
+    {
+      "name": "ascat_somatic",
+      "when": "config.call_ascat && wildcard.control != ''",
+      "atoms": [
+        "config.call_ascat",
+        "wildcard.control"
+      ],
+      "pair_wildcard": true,
+      "group_sample_fanout": false,
+      "scatter_variable": null,
+      "output_pattern_producer": false,
+      "deferred_output_pattern": false,
+      "live_default": {
+        "classification": "plan-skipped",
+        "reason": "when condition false (wildcard.control unbound: header-only config/somatic_pairs.tsv leaves the pair rule unexpanded)",
+        "instances": 1,
+        "run": 0,
+        "skip": 1
+      },
+      "executed_by_tests": {
+        "modules": [
+          "controlfreec_ascat_branch_test.sh",
+          "staging_test.sh"
+        ],
+        "runs": 21
+      },
+      "static_only": false
+    },
+    {
+      "name": "controlfreec_mpileup",
+      "when": "config.call_controlfreec && wildcard.control != ''",
+      "atoms": [
+        "config.call_controlfreec",
+        "wildcard.control"
+      ],
+      "pair_wildcard": true,
+      "group_sample_fanout": false,
+      "scatter_variable": null,
+      "output_pattern_producer": false,
+      "deferred_output_pattern": false,
+      "live_default": {
+        "classification": "plan-skipped",
+        "reason": "when condition false (wildcard.control unbound: header-only config/somatic_pairs.tsv leaves the pair rule unexpanded)",
+        "instances": 1,
+        "run": 0,
+        "skip": 1
+      },
+      "executed_by_tests": {
+        "modules": [
+          "audit_p2_test.sh",
+          "controlfreec_ascat_branch_test.sh"
+        ],
+        "runs": 8
+      },
+      "static_only": false
+    },
+    {
+      "name": "controlfreec_freec",
+      "when": "config.call_controlfreec && wildcard.control != ''",
+      "atoms": [
+        "config.call_controlfreec",
+        "wildcard.control"
+      ],
+      "pair_wildcard": true,
+      "group_sample_fanout": false,
+      "scatter_variable": null,
+      "output_pattern_producer": false,
+      "deferred_output_pattern": false,
+      "live_default": {
+        "classification": "plan-skipped",
+        "reason": "when condition false (wildcard.control unbound: header-only config/somatic_pairs.tsv leaves the pair rule unexpanded)",
+        "instances": 1,
+        "run": 0,
+        "skip": 1
+      },
+      "executed_by_tests": {
+        "modules": [
+          "audit_p1_test.sh",
+          "controlfreec_ascat_branch_test.sh"
+        ],
+        "runs": 20
+      },
+      "static_only": false
+    },
+    {
+      "name": "controlfreec_assesssignificance",
+      "when": "config.call_controlfreec && wildcard.control != ''",
+      "atoms": [
+        "config.call_controlfreec",
+        "wildcard.control"
+      ],
+      "pair_wildcard": true,
+      "group_sample_fanout": false,
+      "scatter_variable": null,
+      "output_pattern_producer": false,
+      "deferred_output_pattern": false,
+      "live_default": {
+        "classification": "plan-skipped",
+        "reason": "when condition false (wildcard.control unbound: header-only config/somatic_pairs.tsv leaves the pair rule unexpanded)",
+        "instances": 1,
+        "run": 0,
+        "skip": 1
+      },
+      "executed_by_tests": {
+        "modules": [
+          "controlfreec_ascat_branch_test.sh",
+          "staging_test.sh"
+        ],
+        "runs": 5
+      },
+      "static_only": false
+    },
+    {
+      "name": "controlfreec2bed",
+      "when": "config.call_controlfreec && wildcard.control != ''",
+      "atoms": [
+        "config.call_controlfreec",
+        "wildcard.control"
+      ],
+      "pair_wildcard": true,
+      "group_sample_fanout": false,
+      "scatter_variable": null,
+      "output_pattern_producer": false,
+      "deferred_output_pattern": false,
+      "live_default": {
+        "classification": "plan-skipped",
+        "reason": "when condition false (wildcard.control unbound: header-only config/somatic_pairs.tsv leaves the pair rule unexpanded)",
+        "instances": 1,
+        "run": 0,
+        "skip": 1
+      },
+      "executed_by_tests": {
+        "modules": [
+          "controlfreec_ascat_branch_test.sh"
+        ],
+        "runs": 3
+      },
+      "static_only": false
+    },
+    {
+      "name": "msisensor2_msi",
+      "when": "config.call_msisensor2 && wildcard.control == ''",
+      "atoms": [
+        "config.call_msisensor2",
+        "wildcard.control"
+      ],
+      "pair_wildcard": true,
+      "group_sample_fanout": false,
+      "scatter_variable": null,
+      "output_pattern_producer": false,
+      "deferred_output_pattern": false,
+      "live_default": {
+        "classification": "plan-skipped",
+        "reason": "when condition false (wildcard.control unbound: header-only config/somatic_pairs.tsv leaves the pair rule unexpanded)",
+        "instances": 1,
+        "run": 0,
+        "skip": 1
+      },
+      "executed_by_tests": {
+        "modules": [
+          "branch_coverage_gated_test.py"
+        ],
+        "runs": 13
+      },
+      "static_only": false
+    },
+    {
+      "name": "manta_somatic",
+      "when": "config.call_manta_somatic && wildcard.control != ''",
+      "atoms": [
+        "config.call_manta_somatic",
+        "wildcard.control"
+      ],
+      "pair_wildcard": true,
+      "group_sample_fanout": false,
+      "scatter_variable": null,
+      "output_pattern_producer": false,
+      "deferred_output_pattern": false,
+      "live_default": {
+        "classification": "plan-skipped",
+        "reason": "when condition false (wildcard.control unbound: header-only config/somatic_pairs.tsv leaves the pair rule unexpanded)",
+        "instances": 1,
+        "run": 0,
+        "skip": 1
+      },
+      "executed_by_tests": {
+        "modules": [
+          "audit_p2_test.sh"
+        ],
+        "runs": 3
+      },
+      "static_only": false
+    },
+    {
+      "name": "freebayes_somatic",
+      "when": "config.call_freebayes && wildcard.control != ''",
+      "atoms": [
+        "config.call_freebayes",
+        "wildcard.control"
+      ],
+      "pair_wildcard": true,
+      "group_sample_fanout": false,
+      "scatter_variable": null,
+      "output_pattern_producer": false,
+      "deferred_output_pattern": false,
+      "live_default": {
+        "classification": "plan-skipped",
+        "reason": "when condition false (wildcard.control unbound: header-only config/somatic_pairs.tsv leaves the pair rule unexpanded)",
+        "instances": 1,
+        "run": 0,
+        "skip": 1
+      },
+      "executed_by_tests": {
+        "modules": [
+          "audit_p1_test.sh"
+        ],
+        "runs": 2
+      },
+      "static_only": false
+    },
+    {
+      "name": "freebayes_somatic_tumor_only",
+      "when": "config.call_freebayes && wildcard.control == ''",
+      "atoms": [
+        "config.call_freebayes",
+        "wildcard.control"
+      ],
+      "pair_wildcard": true,
+      "group_sample_fanout": false,
+      "scatter_variable": null,
+      "output_pattern_producer": false,
+      "deferred_output_pattern": false,
+      "live_default": {
+        "classification": "plan-skipped",
+        "reason": "when condition false (wildcard.control unbound: header-only config/somatic_pairs.tsv leaves the pair rule unexpanded)",
+        "instances": 1,
+        "run": 0,
+        "skip": 1
+      },
+      "executed_by_tests": {
+        "modules": [
+          "audit_p1_test.sh"
+        ],
+        "runs": 2
+      },
+      "static_only": false
+    },
+    {
+      "name": "bcftools_sort_freebayes_somatic",
+      "when": "config.call_freebayes && wildcard.control != ''",
+      "atoms": [
+        "config.call_freebayes",
+        "wildcard.control"
+      ],
+      "pair_wildcard": true,
+      "group_sample_fanout": false,
+      "scatter_variable": null,
+      "output_pattern_producer": false,
+      "deferred_output_pattern": false,
+      "live_default": {
+        "classification": "plan-skipped",
+        "reason": "when condition false (wildcard.control unbound: header-only config/somatic_pairs.tsv leaves the pair rule unexpanded)",
+        "instances": 1,
+        "run": 0,
+        "skip": 1
+      },
+      "executed_by_tests": {
+        "modules": [
+          "branch_coverage_gated_test.py"
+        ],
+        "runs": 12
+      },
+      "static_only": false
+    },
+    {
+      "name": "tabix_freebayes_somatic",
+      "when": "config.call_freebayes && wildcard.control != ''",
+      "atoms": [
+        "config.call_freebayes",
+        "wildcard.control"
+      ],
+      "pair_wildcard": true,
+      "group_sample_fanout": false,
+      "scatter_variable": null,
+      "output_pattern_producer": false,
+      "deferred_output_pattern": false,
+      "live_default": {
+        "classification": "plan-skipped",
+        "reason": "when condition false (wildcard.control unbound: header-only config/somatic_pairs.tsv leaves the pair rule unexpanded)",
+        "instances": 1,
+        "run": 0,
+        "skip": 1
+      },
+      "executed_by_tests": {
+        "modules": [
+          "branch_coverage_gated_test.py"
+        ],
+        "runs": 11
+      },
+      "static_only": false
+    },
+    {
+      "name": "vcffilter_freebayes_somatic",
+      "when": "config.call_freebayes && wildcard.control != ''",
+      "atoms": [
+        "config.call_freebayes",
+        "wildcard.control"
+      ],
+      "pair_wildcard": true,
+      "group_sample_fanout": false,
+      "scatter_variable": null,
+      "output_pattern_producer": false,
+      "deferred_output_pattern": false,
+      "live_default": {
+        "classification": "plan-skipped",
+        "reason": "when condition false (wildcard.control unbound: header-only config/somatic_pairs.tsv leaves the pair rule unexpanded)",
+        "instances": 1,
+        "run": 0,
+        "skip": 1
+      },
+      "executed_by_tests": {
+        "modules": [
+          "branch_coverage_gated_test.py"
+        ],
+        "runs": 13
+      },
+      "static_only": false
+    },
+    {
+      "name": "tabix_freebayes_somatic_filt",
+      "when": "config.call_freebayes && wildcard.control != ''",
+      "atoms": [
+        "config.call_freebayes",
+        "wildcard.control"
+      ],
+      "pair_wildcard": true,
+      "group_sample_fanout": false,
+      "scatter_variable": null,
+      "output_pattern_producer": false,
+      "deferred_output_pattern": false,
+      "live_default": {
+        "classification": "plan-skipped",
+        "reason": "when condition false (wildcard.control unbound: header-only config/somatic_pairs.tsv leaves the pair rule unexpanded)",
+        "instances": 1,
+        "run": 0,
+        "skip": 1
+      },
+      "executed_by_tests": {
+        "modules": [
+          "branch_coverage_gated_test.py"
+        ],
+        "runs": 11
+      },
+      "static_only": false
+    },
+    {
+      "name": "deepvariant",
+      "when": "config.call_deepvariant",
+      "atoms": [
+        "config.call_deepvariant"
+      ],
+      "pair_wildcard": false,
+      "group_sample_fanout": true,
+      "scatter_variable": null,
+      "output_pattern_producer": false,
+      "deferred_output_pattern": false,
+      "live_default": {
+        "classification": "plan-skipped",
+        "reason": "when condition false at plan time",
+        "instances": 2,
+        "run": 0,
+        "skip": 2
+      },
+      "executed_by_tests": {
+        "modules": [
+          "audit_g1_branch_test.sh",
+          "audit_p2_test.sh"
+        ],
+        "runs": 7
+      },
+      "static_only": false
+    },
+    {
+      "name": "bcftools_mpileup_ngscheckmate",
+      "when": "config.tools_ngscheckmate",
+      "atoms": [
+        "config.tools_ngscheckmate"
+      ],
+      "pair_wildcard": false,
+      "group_sample_fanout": true,
+      "scatter_variable": null,
+      "output_pattern_producer": false,
+      "deferred_output_pattern": false,
+      "live_default": {
+        "classification": "plan-skipped",
+        "reason": "when condition false at plan time",
+        "instances": 2,
+        "run": 0,
+        "skip": 2
+      },
+      "executed_by_tests": {
+        "modules": [
+          "branch_coverage_gated_test.py"
+        ],
+        "runs": 12
+      },
+      "static_only": false
+    },
+    {
+      "name": "ngscheckmate_ncm",
+      "when": "config.tools_ngscheckmate",
+      "atoms": [
+        "config.tools_ngscheckmate"
+      ],
+      "pair_wildcard": false,
+      "group_sample_fanout": false,
+      "scatter_variable": null,
+      "output_pattern_producer": false,
+      "deferred_output_pattern": false,
+      "live_default": {
+        "classification": "plan-skipped",
+        "reason": "when condition false at plan time",
+        "instances": 1,
+        "run": 0,
+        "skip": 1
+      },
+      "executed_by_tests": {
+        "modules": [
+          "branch_coverage_gated_test.py"
+        ],
+        "runs": 9
+      },
+      "static_only": false
+    },
+    {
+      "name": "bcftools_stats",
+      "when": "config.call_haplotypecaller && !config.joint_germline && !config.skip_bcftools",
+      "atoms": [
+        "config.call_haplotypecaller",
+        "config.joint_germline",
+        "config.skip_bcftools"
+      ],
+      "pair_wildcard": false,
+      "group_sample_fanout": true,
+      "scatter_variable": null,
+      "output_pattern_producer": false,
+      "deferred_output_pattern": false,
+      "live_default": {
+        "classification": "executed",
+        "reason": "run in default dry-run plan (live-default)",
+        "instances": 2,
+        "run": 2,
+        "skip": 0
+      },
+      "executed_by_tests": {
+        "modules": [
+          "branch_coverage_phase1_test.py"
+        ],
+        "runs": 15
+      },
+      "static_only": false
+    },
+    {
+      "name": "vcftools_tstv_count",
+      "when": "config.call_haplotypecaller && !config.joint_germline && !config.skip_vcftools",
+      "atoms": [
+        "config.call_haplotypecaller",
+        "config.joint_germline",
+        "config.skip_vcftools"
+      ],
+      "pair_wildcard": false,
+      "group_sample_fanout": true,
+      "scatter_variable": null,
+      "output_pattern_producer": false,
+      "deferred_output_pattern": false,
+      "live_default": {
+        "classification": "executed",
+        "reason": "run in default dry-run plan (live-default)",
+        "instances": 2,
+        "run": 2,
+        "skip": 0
+      },
+      "executed_by_tests": {
+        "modules": [
+          "branch_coverage_phase1_test.py"
+        ],
+        "runs": 15
+      },
+      "static_only": false
+    },
+    {
+      "name": "vcftools_tstv_qual",
+      "when": "config.call_haplotypecaller && !config.joint_germline && !config.skip_vcftools",
+      "atoms": [
+        "config.call_haplotypecaller",
+        "config.joint_germline",
+        "config.skip_vcftools"
+      ],
+      "pair_wildcard": false,
+      "group_sample_fanout": true,
+      "scatter_variable": null,
+      "output_pattern_producer": false,
+      "deferred_output_pattern": false,
+      "live_default": {
+        "classification": "executed",
+        "reason": "run in default dry-run plan (live-default)",
+        "instances": 2,
+        "run": 2,
+        "skip": 0
+      },
+      "executed_by_tests": {
+        "modules": [
+          "branch_coverage_phase1_test.py"
+        ],
+        "runs": 15
+      },
+      "static_only": false
+    },
+    {
+      "name": "vcftools_filter_summary",
+      "when": "config.call_haplotypecaller && !config.joint_germline && !config.skip_vcftools",
+      "atoms": [
+        "config.call_haplotypecaller",
+        "config.joint_germline",
+        "config.skip_vcftools"
+      ],
+      "pair_wildcard": false,
+      "group_sample_fanout": true,
+      "scatter_variable": null,
+      "output_pattern_producer": false,
+      "deferred_output_pattern": false,
+      "live_default": {
+        "classification": "executed",
+        "reason": "run in default dry-run plan (live-default)",
+        "instances": 2,
+        "run": 2,
+        "skip": 0
+      },
+      "executed_by_tests": {
+        "modules": [
+          "branch_coverage_phase1_test.py"
+        ],
+        "runs": 15
+      },
+      "static_only": false
+    },
+    {
+      "name": "ensemblvep_vep",
+      "when": "config.call_haplotypecaller && !config.joint_germline && config.annotate_vep && config.vep_cache_ready",
+      "atoms": [
+        "config.annotate_vep",
+        "config.call_haplotypecaller",
+        "config.joint_germline",
+        "config.vep_cache_ready"
+      ],
+      "pair_wildcard": false,
+      "group_sample_fanout": true,
+      "scatter_variable": null,
+      "output_pattern_producer": false,
+      "deferred_output_pattern": false,
+      "live_default": {
+        "classification": "plan-skipped",
+        "reason": "when condition false at plan time",
+        "instances": 2,
+        "run": 0,
+        "skip": 2
+      },
+      "executed_by_tests": {
+        "modules": [
+          "audit_science_branch_test.sh"
+        ],
+        "runs": 7
+      },
+      "static_only": false
+    },
+    {
+      "name": "bcftools_stats_freebayes",
+      "when": "config.call_freebayes && !config.skip_bcftools",
+      "atoms": [
+        "config.call_freebayes",
+        "config.skip_bcftools"
+      ],
+      "pair_wildcard": false,
+      "group_sample_fanout": true,
+      "scatter_variable": null,
+      "output_pattern_producer": false,
+      "deferred_output_pattern": false,
+      "live_default": {
+        "classification": "plan-skipped",
+        "reason": "when condition false at plan time",
+        "instances": 2,
+        "run": 0,
+        "skip": 2
+      },
+      "executed_by_tests": {
+        "modules": [
+          "branch_coverage_gated_test.py"
+        ],
+        "runs": 12
+      },
+      "static_only": false
+    },
+    {
+      "name": "vcftools_tstv_count_freebayes",
+      "when": "config.call_freebayes && !config.skip_vcftools",
+      "atoms": [
+        "config.call_freebayes",
+        "config.skip_vcftools"
+      ],
+      "pair_wildcard": false,
+      "group_sample_fanout": true,
+      "scatter_variable": null,
+      "output_pattern_producer": false,
+      "deferred_output_pattern": false,
+      "live_default": {
+        "classification": "plan-skipped",
+        "reason": "when condition false at plan time",
+        "instances": 2,
+        "run": 0,
+        "skip": 2
+      },
+      "executed_by_tests": {
+        "modules": [
+          "branch_coverage_gated_test.py"
+        ],
+        "runs": 12
+      },
+      "static_only": false
+    },
+    {
+      "name": "vcftools_tstv_qual_freebayes",
+      "when": "config.call_freebayes && !config.skip_vcftools",
+      "atoms": [
+        "config.call_freebayes",
+        "config.skip_vcftools"
+      ],
+      "pair_wildcard": false,
+      "group_sample_fanout": true,
+      "scatter_variable": null,
+      "output_pattern_producer": false,
+      "deferred_output_pattern": false,
+      "live_default": {
+        "classification": "plan-skipped",
+        "reason": "when condition false at plan time",
+        "instances": 2,
+        "run": 0,
+        "skip": 2
+      },
+      "executed_by_tests": {
+        "modules": [
+          "branch_coverage_gated_test.py"
+        ],
+        "runs": 12
+      },
+      "static_only": false
+    },
+    {
+      "name": "vcftools_filter_summary_freebayes",
+      "when": "config.call_freebayes && !config.skip_vcftools",
+      "atoms": [
+        "config.call_freebayes",
+        "config.skip_vcftools"
+      ],
+      "pair_wildcard": false,
+      "group_sample_fanout": true,
+      "scatter_variable": null,
+      "output_pattern_producer": false,
+      "deferred_output_pattern": false,
+      "live_default": {
+        "classification": "plan-skipped",
+        "reason": "when condition false at plan time",
+        "instances": 2,
+        "run": 0,
+        "skip": 2
+      },
+      "executed_by_tests": {
+        "modules": [
+          "branch_coverage_gated_test.py"
+        ],
+        "runs": 12
+      },
+      "static_only": false
+    },
+    {
+      "name": "ensemblvep_vep_freebayes",
+      "when": "config.call_freebayes && config.annotate_vep && config.vep_cache_ready",
+      "atoms": [
+        "config.annotate_vep",
+        "config.call_freebayes",
+        "config.vep_cache_ready"
+      ],
+      "pair_wildcard": false,
+      "group_sample_fanout": true,
+      "scatter_variable": null,
+      "output_pattern_producer": false,
+      "deferred_output_pattern": false,
+      "live_default": {
+        "classification": "plan-skipped",
+        "reason": "when condition false at plan time",
+        "instances": 2,
+        "run": 0,
+        "skip": 2
+      },
+      "executed_by_tests": {
+        "modules": [
+          "audit_science_branch_test.sh"
+        ],
+        "runs": 3
+      },
+      "static_only": false
+    },
+    {
+      "name": "bcftools_stats_freebayes_somatic",
+      "when": "config.call_freebayes && wildcard.control != '' && !config.skip_bcftools",
+      "atoms": [
+        "config.call_freebayes",
+        "config.skip_bcftools",
+        "wildcard.control"
+      ],
+      "pair_wildcard": true,
+      "group_sample_fanout": false,
+      "scatter_variable": null,
+      "output_pattern_producer": false,
+      "deferred_output_pattern": false,
+      "live_default": {
+        "classification": "plan-skipped",
+        "reason": "when condition false (wildcard.control unbound: header-only config/somatic_pairs.tsv leaves the pair rule unexpanded)",
+        "instances": 1,
+        "run": 0,
+        "skip": 1
+      },
+      "executed_by_tests": {
+        "modules": [
+          "branch_coverage_gated_test.py"
+        ],
+        "runs": 12
+      },
+      "static_only": false
+    },
+    {
+      "name": "vcftools_tstv_count_freebayes_somatic",
+      "when": "config.call_freebayes && wildcard.control != '' && !config.skip_vcftools",
+      "atoms": [
+        "config.call_freebayes",
+        "config.skip_vcftools",
+        "wildcard.control"
+      ],
+      "pair_wildcard": true,
+      "group_sample_fanout": false,
+      "scatter_variable": null,
+      "output_pattern_producer": false,
+      "deferred_output_pattern": false,
+      "live_default": {
+        "classification": "plan-skipped",
+        "reason": "when condition false (wildcard.control unbound: header-only config/somatic_pairs.tsv leaves the pair rule unexpanded)",
+        "instances": 1,
+        "run": 0,
+        "skip": 1
+      },
+      "executed_by_tests": {
+        "modules": [
+          "branch_coverage_gated_test.py"
+        ],
+        "runs": 12
+      },
+      "static_only": false
+    },
+    {
+      "name": "vcftools_tstv_qual_freebayes_somatic",
+      "when": "config.call_freebayes && wildcard.control != '' && !config.skip_vcftools",
+      "atoms": [
+        "config.call_freebayes",
+        "config.skip_vcftools",
+        "wildcard.control"
+      ],
+      "pair_wildcard": true,
+      "group_sample_fanout": false,
+      "scatter_variable": null,
+      "output_pattern_producer": false,
+      "deferred_output_pattern": false,
+      "live_default": {
+        "classification": "plan-skipped",
+        "reason": "when condition false (wildcard.control unbound: header-only config/somatic_pairs.tsv leaves the pair rule unexpanded)",
+        "instances": 1,
+        "run": 0,
+        "skip": 1
+      },
+      "executed_by_tests": {
+        "modules": [
+          "branch_coverage_gated_test.py"
+        ],
+        "runs": 12
+      },
+      "static_only": false
+    },
+    {
+      "name": "vcftools_filter_summary_freebayes_somatic",
+      "when": "config.call_freebayes && wildcard.control != '' && !config.skip_vcftools",
+      "atoms": [
+        "config.call_freebayes",
+        "config.skip_vcftools",
+        "wildcard.control"
+      ],
+      "pair_wildcard": true,
+      "group_sample_fanout": false,
+      "scatter_variable": null,
+      "output_pattern_producer": false,
+      "deferred_output_pattern": false,
+      "live_default": {
+        "classification": "plan-skipped",
+        "reason": "when condition false (wildcard.control unbound: header-only config/somatic_pairs.tsv leaves the pair rule unexpanded)",
+        "instances": 1,
+        "run": 0,
+        "skip": 1
+      },
+      "executed_by_tests": {
+        "modules": [
+          "branch_coverage_gated_test.py"
+        ],
+        "runs": 12
+      },
+      "static_only": false
+    },
+    {
+      "name": "ensemblvep_vep_freebayes_somatic",
+      "when": "config.call_freebayes && wildcard.control != '' && config.annotate_vep && config.vep_cache_ready",
+      "atoms": [
+        "config.annotate_vep",
+        "config.call_freebayes",
+        "config.vep_cache_ready",
+        "wildcard.control"
+      ],
+      "pair_wildcard": true,
+      "group_sample_fanout": false,
+      "scatter_variable": null,
+      "output_pattern_producer": false,
+      "deferred_output_pattern": false,
+      "live_default": {
+        "classification": "plan-skipped",
+        "reason": "when condition false (wildcard.control unbound: header-only config/somatic_pairs.tsv leaves the pair rule unexpanded)",
+        "instances": 1,
+        "run": 0,
+        "skip": 1
+      },
+      "executed_by_tests": {
+        "modules": [
+          "audit_science_branch_test.sh"
+        ],
+        "runs": 3
+      },
+      "static_only": false
+    },
+    {
+      "name": "bcftools_stats_strelka",
+      "when": "config.call_strelka && !config.skip_bcftools",
+      "atoms": [
+        "config.call_strelka",
+        "config.skip_bcftools"
+      ],
+      "pair_wildcard": false,
+      "group_sample_fanout": true,
+      "scatter_variable": null,
+      "output_pattern_producer": false,
+      "deferred_output_pattern": false,
+      "live_default": {
+        "classification": "plan-skipped",
+        "reason": "when condition false at plan time",
+        "instances": 2,
+        "run": 0,
+        "skip": 2
+      },
+      "executed_by_tests": {
+        "modules": [
+          "branch_coverage_gated_test.py"
+        ],
+        "runs": 12
+      },
+      "static_only": false
+    },
+    {
+      "name": "vcftools_tstv_count_strelka",
+      "when": "config.call_strelka && !config.skip_vcftools",
+      "atoms": [
+        "config.call_strelka",
+        "config.skip_vcftools"
+      ],
+      "pair_wildcard": false,
+      "group_sample_fanout": true,
+      "scatter_variable": null,
+      "output_pattern_producer": false,
+      "deferred_output_pattern": false,
+      "live_default": {
+        "classification": "plan-skipped",
+        "reason": "when condition false at plan time",
+        "instances": 2,
+        "run": 0,
+        "skip": 2
+      },
+      "executed_by_tests": {
+        "modules": [
+          "branch_coverage_gated_test.py"
+        ],
+        "runs": 12
+      },
+      "static_only": false
+    },
+    {
+      "name": "vcftools_tstv_qual_strelka",
+      "when": "config.call_strelka && !config.skip_vcftools",
+      "atoms": [
+        "config.call_strelka",
+        "config.skip_vcftools"
+      ],
+      "pair_wildcard": false,
+      "group_sample_fanout": true,
+      "scatter_variable": null,
+      "output_pattern_producer": false,
+      "deferred_output_pattern": false,
+      "live_default": {
+        "classification": "plan-skipped",
+        "reason": "when condition false at plan time",
+        "instances": 2,
+        "run": 0,
+        "skip": 2
+      },
+      "executed_by_tests": {
+        "modules": [
+          "branch_coverage_gated_test.py"
+        ],
+        "runs": 12
+      },
+      "static_only": false
+    },
+    {
+      "name": "vcftools_filter_summary_strelka",
+      "when": "config.call_strelka && !config.skip_vcftools",
+      "atoms": [
+        "config.call_strelka",
+        "config.skip_vcftools"
+      ],
+      "pair_wildcard": false,
+      "group_sample_fanout": true,
+      "scatter_variable": null,
+      "output_pattern_producer": false,
+      "deferred_output_pattern": false,
+      "live_default": {
+        "classification": "plan-skipped",
+        "reason": "when condition false at plan time",
+        "instances": 2,
+        "run": 0,
+        "skip": 2
+      },
+      "executed_by_tests": {
+        "modules": [
+          "branch_coverage_gated_test.py"
+        ],
+        "runs": 12
+      },
+      "static_only": false
+    },
+    {
+      "name": "ensemblvep_vep_strelka",
+      "when": "config.call_strelka && config.annotate_vep && config.vep_cache_ready",
+      "atoms": [
+        "config.annotate_vep",
+        "config.call_strelka",
+        "config.vep_cache_ready"
+      ],
+      "pair_wildcard": false,
+      "group_sample_fanout": true,
+      "scatter_variable": null,
+      "output_pattern_producer": false,
+      "deferred_output_pattern": false,
+      "live_default": {
+        "classification": "plan-skipped",
+        "reason": "when condition false at plan time",
+        "instances": 2,
+        "run": 0,
+        "skip": 2
+      },
+      "executed_by_tests": {
+        "modules": [
+          "audit_science_branch_test.sh"
+        ],
+        "runs": 3
+      },
+      "static_only": false
+    },
+    {
+      "name": "bcftools_stats_mpileup",
+      "when": "config.call_mpileup && !config.skip_bcftools",
+      "atoms": [
+        "config.call_mpileup",
+        "config.skip_bcftools"
+      ],
+      "pair_wildcard": false,
+      "group_sample_fanout": true,
+      "scatter_variable": null,
+      "output_pattern_producer": false,
+      "deferred_output_pattern": false,
+      "live_default": {
+        "classification": "plan-skipped",
+        "reason": "when condition false at plan time",
+        "instances": 2,
+        "run": 0,
+        "skip": 2
+      },
+      "executed_by_tests": {
+        "modules": [
+          "branch_coverage_gated_test.py"
+        ],
+        "runs": 12
+      },
+      "static_only": false
+    },
+    {
+      "name": "vcftools_tstv_count_mpileup",
+      "when": "config.call_mpileup && !config.skip_vcftools",
+      "atoms": [
+        "config.call_mpileup",
+        "config.skip_vcftools"
+      ],
+      "pair_wildcard": false,
+      "group_sample_fanout": true,
+      "scatter_variable": null,
+      "output_pattern_producer": false,
+      "deferred_output_pattern": false,
+      "live_default": {
+        "classification": "plan-skipped",
+        "reason": "when condition false at plan time",
+        "instances": 2,
+        "run": 0,
+        "skip": 2
+      },
+      "executed_by_tests": {
+        "modules": [
+          "branch_coverage_gated_test.py"
+        ],
+        "runs": 12
+      },
+      "static_only": false
+    },
+    {
+      "name": "vcftools_tstv_qual_mpileup",
+      "when": "config.call_mpileup && !config.skip_vcftools",
+      "atoms": [
+        "config.call_mpileup",
+        "config.skip_vcftools"
+      ],
+      "pair_wildcard": false,
+      "group_sample_fanout": true,
+      "scatter_variable": null,
+      "output_pattern_producer": false,
+      "deferred_output_pattern": false,
+      "live_default": {
+        "classification": "plan-skipped",
+        "reason": "when condition false at plan time",
+        "instances": 2,
+        "run": 0,
+        "skip": 2
+      },
+      "executed_by_tests": {
+        "modules": [
+          "branch_coverage_gated_test.py"
+        ],
+        "runs": 12
+      },
+      "static_only": false
+    },
+    {
+      "name": "vcftools_filter_summary_mpileup",
+      "when": "config.call_mpileup && !config.skip_vcftools",
+      "atoms": [
+        "config.call_mpileup",
+        "config.skip_vcftools"
+      ],
+      "pair_wildcard": false,
+      "group_sample_fanout": true,
+      "scatter_variable": null,
+      "output_pattern_producer": false,
+      "deferred_output_pattern": false,
+      "live_default": {
+        "classification": "plan-skipped",
+        "reason": "when condition false at plan time",
+        "instances": 2,
+        "run": 0,
+        "skip": 2
+      },
+      "executed_by_tests": {
+        "modules": [
+          "branch_coverage_gated_test.py"
+        ],
+        "runs": 12
+      },
+      "static_only": false
+    },
+    {
+      "name": "ensemblvep_vep_mpileup",
+      "when": "config.call_mpileup && config.annotate_vep && config.vep_cache_ready",
+      "atoms": [
+        "config.annotate_vep",
+        "config.call_mpileup",
+        "config.vep_cache_ready"
+      ],
+      "pair_wildcard": false,
+      "group_sample_fanout": true,
+      "scatter_variable": null,
+      "output_pattern_producer": false,
+      "deferred_output_pattern": false,
+      "live_default": {
+        "classification": "plan-skipped",
+        "reason": "when condition false at plan time",
+        "instances": 2,
+        "run": 0,
+        "skip": 2
+      },
+      "executed_by_tests": {
+        "modules": [
+          "audit_science_branch_test.sh"
+        ],
+        "runs": 3
+      },
+      "static_only": false
+    },
+    {
+      "name": "bcftools_stats_deepvariant",
+      "when": "config.call_deepvariant && !config.skip_bcftools",
+      "atoms": [
+        "config.call_deepvariant",
+        "config.skip_bcftools"
+      ],
+      "pair_wildcard": false,
+      "group_sample_fanout": true,
+      "scatter_variable": null,
+      "output_pattern_producer": false,
+      "deferred_output_pattern": false,
+      "live_default": {
+        "classification": "plan-skipped",
+        "reason": "when condition false at plan time",
+        "instances": 2,
+        "run": 0,
+        "skip": 2
+      },
+      "executed_by_tests": {
+        "modules": [
+          "branch_coverage_gated_test.py"
+        ],
+        "runs": 12
+      },
+      "static_only": false
+    },
+    {
+      "name": "vcftools_tstv_count_deepvariant",
+      "when": "config.call_deepvariant && !config.skip_vcftools",
+      "atoms": [
+        "config.call_deepvariant",
+        "config.skip_vcftools"
+      ],
+      "pair_wildcard": false,
+      "group_sample_fanout": true,
+      "scatter_variable": null,
+      "output_pattern_producer": false,
+      "deferred_output_pattern": false,
+      "live_default": {
+        "classification": "plan-skipped",
+        "reason": "when condition false at plan time",
+        "instances": 2,
+        "run": 0,
+        "skip": 2
+      },
+      "executed_by_tests": {
+        "modules": [
+          "branch_coverage_gated_test.py"
+        ],
+        "runs": 12
+      },
+      "static_only": false
+    },
+    {
+      "name": "vcftools_tstv_qual_deepvariant",
+      "when": "config.call_deepvariant && !config.skip_vcftools",
+      "atoms": [
+        "config.call_deepvariant",
+        "config.skip_vcftools"
+      ],
+      "pair_wildcard": false,
+      "group_sample_fanout": true,
+      "scatter_variable": null,
+      "output_pattern_producer": false,
+      "deferred_output_pattern": false,
+      "live_default": {
+        "classification": "plan-skipped",
+        "reason": "when condition false at plan time",
+        "instances": 2,
+        "run": 0,
+        "skip": 2
+      },
+      "executed_by_tests": {
+        "modules": [
+          "branch_coverage_gated_test.py"
+        ],
+        "runs": 12
+      },
+      "static_only": false
+    },
+    {
+      "name": "vcftools_filter_summary_deepvariant",
+      "when": "config.call_deepvariant && !config.skip_vcftools",
+      "atoms": [
+        "config.call_deepvariant",
+        "config.skip_vcftools"
+      ],
+      "pair_wildcard": false,
+      "group_sample_fanout": true,
+      "scatter_variable": null,
+      "output_pattern_producer": false,
+      "deferred_output_pattern": false,
+      "live_default": {
+        "classification": "plan-skipped",
+        "reason": "when condition false at plan time",
+        "instances": 2,
+        "run": 0,
+        "skip": 2
+      },
+      "executed_by_tests": {
+        "modules": [
+          "branch_coverage_gated_test.py"
+        ],
+        "runs": 12
+      },
+      "static_only": false
+    },
+    {
+      "name": "ensemblvep_vep_deepvariant",
+      "when": "config.call_deepvariant && config.annotate_vep && config.vep_cache_ready",
+      "atoms": [
+        "config.annotate_vep",
+        "config.call_deepvariant",
+        "config.vep_cache_ready"
+      ],
+      "pair_wildcard": false,
+      "group_sample_fanout": true,
+      "scatter_variable": null,
+      "output_pattern_producer": false,
+      "deferred_output_pattern": false,
+      "live_default": {
+        "classification": "plan-skipped",
+        "reason": "when condition false at plan time",
+        "instances": 2,
+        "run": 0,
+        "skip": 2
+      },
+      "executed_by_tests": {
+        "modules": [
+          "audit_science_branch_test.sh"
+        ],
+        "runs": 3
+      },
+      "static_only": false
+    },
+    {
+      "name": "bcftools_stats_lofreq",
+      "when": "config.call_lofreq && !config.skip_bcftools",
+      "atoms": [
+        "config.call_lofreq",
+        "config.skip_bcftools"
+      ],
+      "pair_wildcard": false,
+      "group_sample_fanout": true,
+      "scatter_variable": null,
+      "output_pattern_producer": false,
+      "deferred_output_pattern": false,
+      "live_default": {
+        "classification": "plan-skipped",
+        "reason": "when condition false at plan time",
+        "instances": 2,
+        "run": 0,
+        "skip": 2
+      },
+      "executed_by_tests": {
+        "modules": [
+          "branch_coverage_gated_test.py"
+        ],
+        "runs": 12
+      },
+      "static_only": false
+    },
+    {
+      "name": "vcftools_tstv_count_lofreq",
+      "when": "config.call_lofreq && !config.skip_vcftools",
+      "atoms": [
+        "config.call_lofreq",
+        "config.skip_vcftools"
+      ],
+      "pair_wildcard": false,
+      "group_sample_fanout": true,
+      "scatter_variable": null,
+      "output_pattern_producer": false,
+      "deferred_output_pattern": false,
+      "live_default": {
+        "classification": "plan-skipped",
+        "reason": "when condition false at plan time",
+        "instances": 2,
+        "run": 0,
+        "skip": 2
+      },
+      "executed_by_tests": {
+        "modules": [
+          "branch_coverage_gated_test.py"
+        ],
+        "runs": 12
+      },
+      "static_only": false
+    },
+    {
+      "name": "vcftools_tstv_qual_lofreq",
+      "when": "config.call_lofreq && !config.skip_vcftools",
+      "atoms": [
+        "config.call_lofreq",
+        "config.skip_vcftools"
+      ],
+      "pair_wildcard": false,
+      "group_sample_fanout": true,
+      "scatter_variable": null,
+      "output_pattern_producer": false,
+      "deferred_output_pattern": false,
+      "live_default": {
+        "classification": "plan-skipped",
+        "reason": "when condition false at plan time",
+        "instances": 2,
+        "run": 0,
+        "skip": 2
+      },
+      "executed_by_tests": {
+        "modules": [
+          "branch_coverage_gated_test.py"
+        ],
+        "runs": 12
+      },
+      "static_only": false
+    },
+    {
+      "name": "vcftools_filter_summary_lofreq",
+      "when": "config.call_lofreq && !config.skip_vcftools",
+      "atoms": [
+        "config.call_lofreq",
+        "config.skip_vcftools"
+      ],
+      "pair_wildcard": false,
+      "group_sample_fanout": true,
+      "scatter_variable": null,
+      "output_pattern_producer": false,
+      "deferred_output_pattern": false,
+      "live_default": {
+        "classification": "plan-skipped",
+        "reason": "when condition false at plan time",
+        "instances": 2,
+        "run": 0,
+        "skip": 2
+      },
+      "executed_by_tests": {
+        "modules": [
+          "branch_coverage_gated_test.py"
+        ],
+        "runs": 12
+      },
+      "static_only": false
+    },
+    {
+      "name": "ensemblvep_vep_lofreq",
+      "when": "config.call_lofreq && config.annotate_vep && config.vep_cache_ready",
+      "atoms": [
+        "config.annotate_vep",
+        "config.call_lofreq",
+        "config.vep_cache_ready"
+      ],
+      "pair_wildcard": false,
+      "group_sample_fanout": true,
+      "scatter_variable": null,
+      "output_pattern_producer": false,
+      "deferred_output_pattern": false,
+      "live_default": {
+        "classification": "plan-skipped",
+        "reason": "when condition false at plan time",
+        "instances": 2,
+        "run": 0,
+        "skip": 2
+      },
+      "executed_by_tests": {
+        "modules": [
+          "audit_science_branch_test.sh"
+        ],
+        "runs": 3
+      },
+      "static_only": false
+    },
+    {
+      "name": "bcftools_stats_manta",
+      "when": "config.call_manta && !config.skip_bcftools",
+      "atoms": [
+        "config.call_manta",
+        "config.skip_bcftools"
+      ],
+      "pair_wildcard": false,
+      "group_sample_fanout": true,
+      "scatter_variable": null,
+      "output_pattern_producer": false,
+      "deferred_output_pattern": false,
+      "live_default": {
+        "classification": "plan-skipped",
+        "reason": "when condition false at plan time",
+        "instances": 2,
+        "run": 0,
+        "skip": 2
+      },
+      "executed_by_tests": {
+        "modules": [
+          "branch_coverage_gated_test.py"
+        ],
+        "runs": 12
+      },
+      "static_only": false
+    },
+    {
+      "name": "vcftools_tstv_count_manta",
+      "when": "config.call_manta && !config.skip_vcftools",
+      "atoms": [
+        "config.call_manta",
+        "config.skip_vcftools"
+      ],
+      "pair_wildcard": false,
+      "group_sample_fanout": true,
+      "scatter_variable": null,
+      "output_pattern_producer": false,
+      "deferred_output_pattern": false,
+      "live_default": {
+        "classification": "plan-skipped",
+        "reason": "when condition false at plan time",
+        "instances": 2,
+        "run": 0,
+        "skip": 2
+      },
+      "executed_by_tests": {
+        "modules": [
+          "branch_coverage_gated_test.py"
+        ],
+        "runs": 12
+      },
+      "static_only": false
+    },
+    {
+      "name": "vcftools_tstv_qual_manta",
+      "when": "config.call_manta && !config.skip_vcftools",
+      "atoms": [
+        "config.call_manta",
+        "config.skip_vcftools"
+      ],
+      "pair_wildcard": false,
+      "group_sample_fanout": true,
+      "scatter_variable": null,
+      "output_pattern_producer": false,
+      "deferred_output_pattern": false,
+      "live_default": {
+        "classification": "plan-skipped",
+        "reason": "when condition false at plan time",
+        "instances": 2,
+        "run": 0,
+        "skip": 2
+      },
+      "executed_by_tests": {
+        "modules": [
+          "branch_coverage_gated_test.py"
+        ],
+        "runs": 12
+      },
+      "static_only": false
+    },
+    {
+      "name": "vcftools_filter_summary_manta",
+      "when": "config.call_manta && !config.skip_vcftools",
+      "atoms": [
+        "config.call_manta",
+        "config.skip_vcftools"
+      ],
+      "pair_wildcard": false,
+      "group_sample_fanout": true,
+      "scatter_variable": null,
+      "output_pattern_producer": false,
+      "deferred_output_pattern": false,
+      "live_default": {
+        "classification": "plan-skipped",
+        "reason": "when condition false at plan time",
+        "instances": 2,
+        "run": 0,
+        "skip": 2
+      },
+      "executed_by_tests": {
+        "modules": [
+          "branch_coverage_gated_test.py"
+        ],
+        "runs": 12
+      },
+      "static_only": false
+    },
+    {
+      "name": "ensemblvep_vep_manta",
+      "when": "config.call_manta && config.annotate_vep && config.vep_cache_ready",
+      "atoms": [
+        "config.annotate_vep",
+        "config.call_manta",
+        "config.vep_cache_ready"
+      ],
+      "pair_wildcard": false,
+      "group_sample_fanout": true,
+      "scatter_variable": null,
+      "output_pattern_producer": false,
+      "deferred_output_pattern": false,
+      "live_default": {
+        "classification": "plan-skipped",
+        "reason": "when condition false at plan time",
+        "instances": 2,
+        "run": 0,
+        "skip": 2
+      },
+      "executed_by_tests": {
+        "modules": [
+          "audit_science_branch_test.sh"
+        ],
+        "runs": 3
+      },
+      "static_only": false
+    },
+    {
+      "name": "bcftools_stats_tiddit",
+      "when": "config.call_tiddit && !config.skip_bcftools",
+      "atoms": [
+        "config.call_tiddit",
+        "config.skip_bcftools"
+      ],
+      "pair_wildcard": false,
+      "group_sample_fanout": true,
+      "scatter_variable": null,
+      "output_pattern_producer": false,
+      "deferred_output_pattern": false,
+      "live_default": {
+        "classification": "plan-skipped",
+        "reason": "when condition false at plan time",
+        "instances": 2,
+        "run": 0,
+        "skip": 2
+      },
+      "executed_by_tests": {
+        "modules": [
+          "branch_coverage_gated_test.py"
+        ],
+        "runs": 12
+      },
+      "static_only": false
+    },
+    {
+      "name": "vcftools_tstv_count_tiddit",
+      "when": "config.call_tiddit && !config.skip_vcftools",
+      "atoms": [
+        "config.call_tiddit",
+        "config.skip_vcftools"
+      ],
+      "pair_wildcard": false,
+      "group_sample_fanout": true,
+      "scatter_variable": null,
+      "output_pattern_producer": false,
+      "deferred_output_pattern": false,
+      "live_default": {
+        "classification": "plan-skipped",
+        "reason": "when condition false at plan time",
+        "instances": 2,
+        "run": 0,
+        "skip": 2
+      },
+      "executed_by_tests": {
+        "modules": [
+          "branch_coverage_gated_test.py"
+        ],
+        "runs": 12
+      },
+      "static_only": false
+    },
+    {
+      "name": "vcftools_tstv_qual_tiddit",
+      "when": "config.call_tiddit && !config.skip_vcftools",
+      "atoms": [
+        "config.call_tiddit",
+        "config.skip_vcftools"
+      ],
+      "pair_wildcard": false,
+      "group_sample_fanout": true,
+      "scatter_variable": null,
+      "output_pattern_producer": false,
+      "deferred_output_pattern": false,
+      "live_default": {
+        "classification": "plan-skipped",
+        "reason": "when condition false at plan time",
+        "instances": 2,
+        "run": 0,
+        "skip": 2
+      },
+      "executed_by_tests": {
+        "modules": [
+          "branch_coverage_gated_test.py"
+        ],
+        "runs": 12
+      },
+      "static_only": false
+    },
+    {
+      "name": "vcftools_filter_summary_tiddit",
+      "when": "config.call_tiddit && !config.skip_vcftools",
+      "atoms": [
+        "config.call_tiddit",
+        "config.skip_vcftools"
+      ],
+      "pair_wildcard": false,
+      "group_sample_fanout": true,
+      "scatter_variable": null,
+      "output_pattern_producer": false,
+      "deferred_output_pattern": false,
+      "live_default": {
+        "classification": "plan-skipped",
+        "reason": "when condition false at plan time",
+        "instances": 2,
+        "run": 0,
+        "skip": 2
+      },
+      "executed_by_tests": {
+        "modules": [
+          "branch_coverage_gated_test.py"
+        ],
+        "runs": 12
+      },
+      "static_only": false
+    },
+    {
+      "name": "ensemblvep_vep_tiddit",
+      "when": "config.call_tiddit && config.annotate_vep && config.vep_cache_ready",
+      "atoms": [
+        "config.annotate_vep",
+        "config.call_tiddit",
+        "config.vep_cache_ready"
+      ],
+      "pair_wildcard": false,
+      "group_sample_fanout": true,
+      "scatter_variable": null,
+      "output_pattern_producer": false,
+      "deferred_output_pattern": false,
+      "live_default": {
+        "classification": "plan-skipped",
+        "reason": "when condition false at plan time",
+        "instances": 2,
+        "run": 0,
+        "skip": 2
+      },
+      "executed_by_tests": {
+        "modules": [
+          "audit_science_branch_test.sh"
+        ],
+        "runs": 3
+      },
+      "static_only": false
+    },
+    {
+      "name": "gatk_haplotypecaller_gvcf",
+      "when": "config.call_haplotypecaller && config.joint_germline && !config.scatter_gatk",
+      "atoms": [
+        "config.call_haplotypecaller",
+        "config.joint_germline",
+        "config.scatter_gatk"
+      ],
+      "pair_wildcard": false,
+      "group_sample_fanout": true,
+      "scatter_variable": null,
+      "output_pattern_producer": false,
+      "deferred_output_pattern": false,
+      "live_default": {
+        "classification": "plan-skipped",
+        "reason": "when condition false at plan time",
+        "instances": 2,
+        "run": 0,
+        "skip": 2
+      },
+      "executed_by_tests": {
+        "modules": [
+          "branch_coverage_gated_test.py"
+        ],
+        "runs": 12
+      },
+      "static_only": false
+    },
+    {
+      "name": "gatk_genomicsdbimport",
+      "when": "config.call_haplotypecaller && config.joint_germline && !config.scatter_gatk",
+      "atoms": [
+        "config.call_haplotypecaller",
+        "config.joint_germline",
+        "config.scatter_gatk"
+      ],
+      "pair_wildcard": false,
+      "group_sample_fanout": false,
+      "scatter_variable": null,
+      "output_pattern_producer": false,
+      "deferred_output_pattern": false,
+      "live_default": {
+        "classification": "plan-skipped",
+        "reason": "when condition false at plan time",
+        "instances": 1,
+        "run": 0,
+        "skip": 1
+      },
+      "executed_by_tests": {
+        "modules": [
+          "audit_g1_branch_test.sh",
+          "audit_p2_test.sh"
+        ],
+        "runs": 7
+      },
+      "static_only": false
+    },
+    {
+      "name": "gatk_genotypegvcfs",
+      "when": "config.call_haplotypecaller && config.joint_germline && !config.scatter_gatk",
+      "atoms": [
+        "config.call_haplotypecaller",
+        "config.joint_germline",
+        "config.scatter_gatk"
+      ],
+      "pair_wildcard": false,
+      "group_sample_fanout": false,
+      "scatter_variable": null,
+      "output_pattern_producer": false,
+      "deferred_output_pattern": false,
+      "live_default": {
+        "classification": "plan-skipped",
+        "reason": "when condition false at plan time",
+        "instances": 1,
+        "run": 0,
+        "skip": 1
+      },
+      "executed_by_tests": {
+        "modules": [
+          "branch_coverage_gated_test.py"
+        ],
+        "runs": 12
+      },
+      "static_only": false
+    },
+    {
+      "name": "bcftools_sort_joint",
+      "when": "config.call_haplotypecaller && config.joint_germline && !config.scatter_gatk",
+      "atoms": [
+        "config.call_haplotypecaller",
+        "config.joint_germline",
+        "config.scatter_gatk"
+      ],
+      "pair_wildcard": false,
+      "group_sample_fanout": false,
+      "scatter_variable": null,
+      "output_pattern_producer": false,
+      "deferred_output_pattern": false,
+      "live_default": {
+        "classification": "plan-skipped",
+        "reason": "when condition false at plan time",
+        "instances": 1,
+        "run": 0,
+        "skip": 1
+      },
+      "executed_by_tests": {
+        "modules": [
+          "branch_coverage_gated_test.py"
+        ],
+        "runs": 12
+      },
+      "static_only": false
+    },
+    {
+      "name": "gatk_mergevcfs_joint",
+      "when": "config.call_haplotypecaller && config.joint_germline && !config.scatter_gatk",
+      "atoms": [
+        "config.call_haplotypecaller",
+        "config.joint_germline",
+        "config.scatter_gatk"
+      ],
+      "pair_wildcard": false,
+      "group_sample_fanout": false,
+      "scatter_variable": null,
+      "output_pattern_producer": false,
+      "deferred_output_pattern": false,
+      "live_default": {
+        "classification": "plan-skipped",
+        "reason": "when condition false at plan time",
+        "instances": 1,
+        "run": 0,
+        "skip": 1
+      },
+      "executed_by_tests": {
+        "modules": [
+          "audit_p2_test.sh"
+        ],
+        "runs": 3
+      },
+      "static_only": false
+    },
+    {
+      "name": "gatk_variantrecalibrator_snp",
+      "when": "config.call_haplotypecaller && config.joint_germline",
+      "atoms": [
+        "config.call_haplotypecaller",
+        "config.joint_germline"
+      ],
+      "pair_wildcard": false,
+      "group_sample_fanout": false,
+      "scatter_variable": null,
+      "output_pattern_producer": false,
+      "deferred_output_pattern": false,
+      "live_default": {
+        "classification": "plan-skipped",
+        "reason": "when condition false at plan time",
+        "instances": 1,
+        "run": 0,
+        "skip": 1
+      },
+      "executed_by_tests": {
+        "modules": [
+          "branch_coverage_gated_test.py"
+        ],
+        "runs": 12
+      },
+      "static_only": false
+    },
+    {
+      "name": "gatk_variantrecalibrator_indel",
+      "when": "config.call_haplotypecaller && config.joint_germline",
+      "atoms": [
+        "config.call_haplotypecaller",
+        "config.joint_germline"
+      ],
+      "pair_wildcard": false,
+      "group_sample_fanout": false,
+      "scatter_variable": null,
+      "output_pattern_producer": false,
+      "deferred_output_pattern": false,
+      "live_default": {
+        "classification": "plan-skipped",
+        "reason": "when condition false at plan time",
+        "instances": 1,
+        "run": 0,
+        "skip": 1
+      },
+      "executed_by_tests": {
+        "modules": [
+          "branch_coverage_gated_test.py"
+        ],
+        "runs": 12
+      },
+      "static_only": false
+    },
+    {
+      "name": "gatk_applyvqsr_snp",
+      "when": "config.call_haplotypecaller && config.joint_germline",
+      "atoms": [
+        "config.call_haplotypecaller",
+        "config.joint_germline"
+      ],
+      "pair_wildcard": false,
+      "group_sample_fanout": false,
+      "scatter_variable": null,
+      "output_pattern_producer": false,
+      "deferred_output_pattern": false,
+      "live_default": {
+        "classification": "plan-skipped",
+        "reason": "when condition false at plan time",
+        "instances": 1,
+        "run": 0,
+        "skip": 1
+      },
+      "executed_by_tests": {
+        "modules": [
+          "branch_coverage_gated_test.py"
+        ],
+        "runs": 12
+      },
+      "static_only": false
+    },
+    {
+      "name": "gatk_applyvqsr_indel",
+      "when": "config.call_haplotypecaller && config.joint_germline",
+      "atoms": [
+        "config.call_haplotypecaller",
+        "config.joint_germline"
+      ],
+      "pair_wildcard": false,
+      "group_sample_fanout": false,
+      "scatter_variable": null,
+      "output_pattern_producer": false,
+      "deferred_output_pattern": false,
+      "live_default": {
+        "classification": "plan-skipped",
+        "reason": "when condition false at plan time",
+        "instances": 1,
+        "run": 0,
+        "skip": 1
+      },
+      "executed_by_tests": {
+        "modules": [
+          "branch_coverage_gated_test.py"
+        ],
+        "runs": 12
+      },
+      "static_only": false
+    },
+    {
+      "name": "bcftools_stats_joint",
+      "when": "config.call_haplotypecaller && config.joint_germline && !config.skip_bcftools",
+      "atoms": [
+        "config.call_haplotypecaller",
+        "config.joint_germline",
+        "config.skip_bcftools"
+      ],
+      "pair_wildcard": false,
+      "group_sample_fanout": false,
+      "scatter_variable": null,
+      "output_pattern_producer": false,
+      "deferred_output_pattern": false,
+      "live_default": {
+        "classification": "plan-skipped",
+        "reason": "when condition false at plan time",
+        "instances": 1,
+        "run": 0,
+        "skip": 1
+      },
+      "executed_by_tests": {
+        "modules": [
+          "branch_coverage_gated_test.py"
+        ],
+        "runs": 12
+      },
+      "static_only": false
+    },
+    {
+      "name": "vcftools_tstv_count_joint",
+      "when": "config.call_haplotypecaller && config.joint_germline && !config.skip_vcftools",
+      "atoms": [
+        "config.call_haplotypecaller",
+        "config.joint_germline",
+        "config.skip_vcftools"
+      ],
+      "pair_wildcard": false,
+      "group_sample_fanout": false,
+      "scatter_variable": null,
+      "output_pattern_producer": false,
+      "deferred_output_pattern": false,
+      "live_default": {
+        "classification": "plan-skipped",
+        "reason": "when condition false at plan time",
+        "instances": 1,
+        "run": 0,
+        "skip": 1
+      },
+      "executed_by_tests": {
+        "modules": [
+          "branch_coverage_gated_test.py"
+        ],
+        "runs": 12
+      },
+      "static_only": false
+    },
+    {
+      "name": "vcftools_tstv_qual_joint",
+      "when": "config.call_haplotypecaller && config.joint_germline && !config.skip_vcftools",
+      "atoms": [
+        "config.call_haplotypecaller",
+        "config.joint_germline",
+        "config.skip_vcftools"
+      ],
+      "pair_wildcard": false,
+      "group_sample_fanout": false,
+      "scatter_variable": null,
+      "output_pattern_producer": false,
+      "deferred_output_pattern": false,
+      "live_default": {
+        "classification": "plan-skipped",
+        "reason": "when condition false at plan time",
+        "instances": 1,
+        "run": 0,
+        "skip": 1
+      },
+      "executed_by_tests": {
+        "modules": [
+          "branch_coverage_gated_test.py"
+        ],
+        "runs": 12
+      },
+      "static_only": false
+    },
+    {
+      "name": "vcftools_filter_summary_joint",
+      "when": "config.call_haplotypecaller && config.joint_germline && !config.skip_vcftools",
+      "atoms": [
+        "config.call_haplotypecaller",
+        "config.joint_germline",
+        "config.skip_vcftools"
+      ],
+      "pair_wildcard": false,
+      "group_sample_fanout": false,
+      "scatter_variable": null,
+      "output_pattern_producer": false,
+      "deferred_output_pattern": false,
+      "live_default": {
+        "classification": "plan-skipped",
+        "reason": "when condition false at plan time",
+        "instances": 1,
+        "run": 0,
+        "skip": 1
+      },
+      "executed_by_tests": {
+        "modules": [
+          "branch_coverage_gated_test.py"
+        ],
+        "runs": 12
+      },
+      "static_only": false
+    },
+    {
+      "name": "ensemblvep_vep_joint",
+      "when": "config.call_haplotypecaller && config.joint_germline && config.annotate_vep && config.vep_cache_ready",
+      "atoms": [
+        "config.annotate_vep",
+        "config.call_haplotypecaller",
+        "config.joint_germline",
+        "config.vep_cache_ready"
+      ],
+      "pair_wildcard": false,
+      "group_sample_fanout": false,
+      "scatter_variable": null,
+      "output_pattern_producer": false,
+      "deferred_output_pattern": false,
+      "live_default": {
+        "classification": "plan-skipped",
+        "reason": "when condition false at plan time",
+        "instances": 1,
+        "run": 0,
+        "skip": 1
+      },
+      "executed_by_tests": {
+        "modules": [
+          "audit_science_branch_test.sh"
+        ],
+        "runs": 3
+      },
+      "static_only": false
+    },
+    {
+      "name": "snpeff_snpeff",
+      "when": "config.call_haplotypecaller && !config.joint_germline && config.annotate_snpeff && config.snpeff_data_ready",
+      "atoms": [
+        "config.annotate_snpeff",
+        "config.call_haplotypecaller",
+        "config.joint_germline",
+        "config.snpeff_data_ready"
+      ],
+      "pair_wildcard": false,
+      "group_sample_fanout": true,
+      "scatter_variable": null,
+      "output_pattern_producer": false,
+      "deferred_output_pattern": false,
+      "live_default": {
+        "classification": "plan-skipped",
+        "reason": "when condition false at plan time",
+        "instances": 2,
+        "run": 0,
+        "skip": 2
+      },
+      "executed_by_tests": {
+        "modules": [
+          "audit_p1_test.sh",
+          "branch_coverage_phase1_test.py"
+        ],
+        "runs": 19
+      },
+      "static_only": false
+    },
+    {
+      "name": "snpeff_snpeff_freebayes",
+      "when": "config.call_freebayes && config.annotate_snpeff && config.snpeff_data_ready",
+      "atoms": [
+        "config.annotate_snpeff",
+        "config.call_freebayes",
+        "config.snpeff_data_ready"
+      ],
+      "pair_wildcard": false,
+      "group_sample_fanout": true,
+      "scatter_variable": null,
+      "output_pattern_producer": false,
+      "deferred_output_pattern": false,
+      "live_default": {
+        "classification": "plan-skipped",
+        "reason": "when condition false at plan time",
+        "instances": 2,
+        "run": 0,
+        "skip": 2
+      },
+      "executed_by_tests": {
+        "modules": [
+          "branch_coverage_phase1_test.py"
+        ],
+        "runs": 17
+      },
+      "static_only": false
+    },
+    {
+      "name": "snpeff_snpeff_strelka",
+      "when": "config.call_strelka && config.annotate_snpeff && config.snpeff_data_ready",
+      "atoms": [
+        "config.annotate_snpeff",
+        "config.call_strelka",
+        "config.snpeff_data_ready"
+      ],
+      "pair_wildcard": false,
+      "group_sample_fanout": true,
+      "scatter_variable": null,
+      "output_pattern_producer": false,
+      "deferred_output_pattern": false,
+      "live_default": {
+        "classification": "plan-skipped",
+        "reason": "when condition false at plan time",
+        "instances": 2,
+        "run": 0,
+        "skip": 2
+      },
+      "executed_by_tests": {
+        "modules": [
+          "branch_coverage_phase1_test.py"
+        ],
+        "runs": 17
+      },
+      "static_only": false
+    },
+    {
+      "name": "snpeff_snpeff_mpileup",
+      "when": "config.call_mpileup && config.annotate_snpeff && config.snpeff_data_ready",
+      "atoms": [
+        "config.annotate_snpeff",
+        "config.call_mpileup",
+        "config.snpeff_data_ready"
+      ],
+      "pair_wildcard": false,
+      "group_sample_fanout": true,
+      "scatter_variable": null,
+      "output_pattern_producer": false,
+      "deferred_output_pattern": false,
+      "live_default": {
+        "classification": "plan-skipped",
+        "reason": "when condition false at plan time",
+        "instances": 2,
+        "run": 0,
+        "skip": 2
+      },
+      "executed_by_tests": {
+        "modules": [
+          "branch_coverage_phase1_test.py"
+        ],
+        "runs": 17
+      },
+      "static_only": false
+    },
+    {
+      "name": "snpeff_snpeff_deepvariant",
+      "when": "config.call_deepvariant && config.annotate_snpeff && config.snpeff_data_ready",
+      "atoms": [
+        "config.annotate_snpeff",
+        "config.call_deepvariant",
+        "config.snpeff_data_ready"
+      ],
+      "pair_wildcard": false,
+      "group_sample_fanout": true,
+      "scatter_variable": null,
+      "output_pattern_producer": false,
+      "deferred_output_pattern": false,
+      "live_default": {
+        "classification": "plan-skipped",
+        "reason": "when condition false at plan time",
+        "instances": 2,
+        "run": 0,
+        "skip": 2
+      },
+      "executed_by_tests": {
+        "modules": [
+          "branch_coverage_phase1_test.py"
+        ],
+        "runs": 17
+      },
+      "static_only": false
+    },
+    {
+      "name": "snpeff_snpeff_manta",
+      "when": "config.call_manta && config.annotate_snpeff && config.snpeff_data_ready",
+      "atoms": [
+        "config.annotate_snpeff",
+        "config.call_manta",
+        "config.snpeff_data_ready"
+      ],
+      "pair_wildcard": false,
+      "group_sample_fanout": true,
+      "scatter_variable": null,
+      "output_pattern_producer": false,
+      "deferred_output_pattern": false,
+      "live_default": {
+        "classification": "plan-skipped",
+        "reason": "when condition false at plan time",
+        "instances": 2,
+        "run": 0,
+        "skip": 2
+      },
+      "executed_by_tests": {
+        "modules": [
+          "branch_coverage_phase1_test.py"
+        ],
+        "runs": 17
+      },
+      "static_only": false
+    },
+    {
+      "name": "snpeff_snpeff_tiddit",
+      "when": "config.call_tiddit && config.annotate_snpeff && config.snpeff_data_ready",
+      "atoms": [
+        "config.annotate_snpeff",
+        "config.call_tiddit",
+        "config.snpeff_data_ready"
+      ],
+      "pair_wildcard": false,
+      "group_sample_fanout": true,
+      "scatter_variable": null,
+      "output_pattern_producer": false,
+      "deferred_output_pattern": false,
+      "live_default": {
+        "classification": "plan-skipped",
+        "reason": "when condition false at plan time",
+        "instances": 2,
+        "run": 0,
+        "skip": 2
+      },
+      "executed_by_tests": {
+        "modules": [
+          "branch_coverage_phase1_test.py"
+        ],
+        "runs": 17
+      },
+      "static_only": false
+    },
+    {
+      "name": "snpeff_snpeff_joint",
+      "when": "config.call_haplotypecaller && config.joint_germline && config.annotate_snpeff && config.snpeff_data_ready",
+      "atoms": [
+        "config.annotate_snpeff",
+        "config.call_haplotypecaller",
+        "config.joint_germline",
+        "config.snpeff_data_ready"
+      ],
+      "pair_wildcard": false,
+      "group_sample_fanout": false,
+      "scatter_variable": null,
+      "output_pattern_producer": false,
+      "deferred_output_pattern": false,
+      "live_default": {
+        "classification": "plan-skipped",
+        "reason": "when condition false at plan time",
+        "instances": 1,
+        "run": 0,
+        "skip": 1
+      },
+      "executed_by_tests": {
+        "modules": [
+          "branch_coverage_phase1_test.py"
+        ],
+        "runs": 17
+      },
+      "static_only": false
+    },
+    {
+      "name": "snpeff_snpeff_freebayes_somatic",
+      "when": "config.call_freebayes && wildcard.control != '' && config.annotate_snpeff && config.snpeff_data_ready",
+      "atoms": [
+        "config.annotate_snpeff",
+        "config.call_freebayes",
+        "config.snpeff_data_ready",
+        "wildcard.control"
+      ],
+      "pair_wildcard": true,
+      "group_sample_fanout": false,
+      "scatter_variable": null,
+      "output_pattern_producer": false,
+      "deferred_output_pattern": false,
+      "live_default": {
+        "classification": "plan-skipped",
+        "reason": "when condition false (wildcard.control unbound: header-only config/somatic_pairs.tsv leaves the pair rule unexpanded)",
+        "instances": 1,
+        "run": 0,
+        "skip": 1
+      },
+      "executed_by_tests": {
+        "modules": [
+          "branch_coverage_phase1_test.py"
+        ],
+        "runs": 17
+      },
+      "static_only": false
+    },
+    {
+      "name": "snpeff_snpeff_lofreq",
+      "when": "config.call_lofreq && config.annotate_snpeff && config.snpeff_data_ready",
+      "atoms": [
+        "config.annotate_snpeff",
+        "config.call_lofreq",
+        "config.snpeff_data_ready"
+      ],
+      "pair_wildcard": false,
+      "group_sample_fanout": true,
+      "scatter_variable": null,
+      "output_pattern_producer": false,
+      "deferred_output_pattern": false,
+      "live_default": {
+        "classification": "plan-skipped",
+        "reason": "when condition false at plan time",
+        "instances": 2,
+        "run": 0,
+        "skip": 2
+      },
+      "executed_by_tests": {
+        "modules": [
+          "branch_coverage_phase1_test.py"
+        ],
+        "runs": 17
+      },
+      "static_only": false
+    },
+    {
+      "name": "create_intervals_bed",
+      "when": "config.scatter_gatk",
+      "atoms": [
+        "config.scatter_gatk"
+      ],
+      "pair_wildcard": false,
+      "group_sample_fanout": false,
+      "scatter_variable": "chr",
+      "output_pattern_producer": false,
+      "deferred_output_pattern": false,
+      "live_default": {
+        "classification": "plan-skipped",
+        "reason": "when condition false at plan time",
+        "instances": 25,
+        "run": 0,
+        "skip": 25
+      },
+      "executed_by_tests": {
+        "modules": [
+          "branch_coverage_gated_test.py"
+        ],
+        "runs": 12
+      },
+      "static_only": false
+    },
+    {
+      "name": "tabix_interval",
+      "when": "config.scatter_gatk",
+      "atoms": [
+        "config.scatter_gatk"
+      ],
+      "pair_wildcard": false,
+      "group_sample_fanout": false,
+      "scatter_variable": "chr",
+      "output_pattern_producer": false,
+      "deferred_output_pattern": false,
+      "live_default": {
+        "classification": "plan-skipped",
+        "reason": "when condition false at plan time",
+        "instances": 25,
+        "run": 0,
+        "skip": 25
+      },
+      "executed_by_tests": {
+        "modules": [
+          "branch_coverage_gated_test.py"
+        ],
+        "runs": 12
+      },
+      "static_only": false
+    },
+    {
+      "name": "gatk_baserecalibrator_scatter",
+      "when": "config.scatter_gatk",
+      "atoms": [
+        "config.scatter_gatk"
+      ],
+      "pair_wildcard": false,
+      "group_sample_fanout": true,
+      "scatter_variable": "chr",
+      "output_pattern_producer": false,
+      "deferred_output_pattern": false,
+      "live_default": {
+        "classification": "plan-skipped",
+        "reason": "when condition false at plan time",
+        "instances": 50,
+        "run": 0,
+        "skip": 50
+      },
+      "executed_by_tests": {
+        "modules": [
+          "branch_coverage_gated_test.py"
+        ],
+        "runs": 12
+      },
+      "static_only": false
+    },
+    {
+      "name": "gatk_gatherbqsrreports",
+      "when": "config.scatter_gatk",
+      "atoms": [
+        "config.scatter_gatk"
+      ],
+      "pair_wildcard": false,
+      "group_sample_fanout": true,
+      "scatter_variable": null,
+      "output_pattern_producer": false,
+      "deferred_output_pattern": false,
+      "live_default": {
+        "classification": "plan-skipped",
+        "reason": "when condition false at plan time",
+        "instances": 2,
+        "run": 0,
+        "skip": 2
+      },
+      "executed_by_tests": {
+        "modules": [
+          "branch_coverage_gated_test.py"
+        ],
+        "runs": 9
+      },
+      "static_only": false
+    },
+    {
+      "name": "gatk_applybqsr_scatter",
+      "when": "config.scatter_gatk",
+      "atoms": [
+        "config.scatter_gatk"
+      ],
+      "pair_wildcard": false,
+      "group_sample_fanout": true,
+      "scatter_variable": "chr",
+      "output_pattern_producer": false,
+      "deferred_output_pattern": false,
+      "live_default": {
+        "classification": "plan-skipped",
+        "reason": "when condition false at plan time",
+        "instances": 50,
+        "run": 0,
+        "skip": 50
+      },
+      "executed_by_tests": {
+        "modules": [
+          "branch_coverage_gated_test.py"
+        ],
+        "runs": 12
+      },
+      "static_only": false
+    },
+    {
+      "name": "merge_index_samtools",
+      "when": "config.scatter_gatk",
+      "atoms": [
+        "config.scatter_gatk"
+      ],
+      "pair_wildcard": false,
+      "group_sample_fanout": true,
+      "scatter_variable": null,
+      "output_pattern_producer": false,
+      "deferred_output_pattern": false,
+      "live_default": {
+        "classification": "plan-skipped",
+        "reason": "when condition false at plan time",
+        "instances": 2,
+        "run": 0,
+        "skip": 2
+      },
+      "executed_by_tests": {
+        "modules": [
+          "audit_g1_branch_test.sh",
+          "audit_g1_mutation_test.sh"
+        ],
+        "runs": 5
+      },
+      "static_only": false
+    },
+    {
+      "name": "gatk_haplotypecaller_scatter",
+      "when": "config.scatter_gatk && !config.joint_germline",
+      "atoms": [
+        "config.joint_germline",
+        "config.scatter_gatk"
+      ],
+      "pair_wildcard": false,
+      "group_sample_fanout": true,
+      "scatter_variable": "chr",
+      "output_pattern_producer": false,
+      "deferred_output_pattern": false,
+      "live_default": {
+        "classification": "plan-skipped",
+        "reason": "when condition false at plan time",
+        "instances": 50,
+        "run": 0,
+        "skip": 50
+      },
+      "executed_by_tests": {
+        "modules": [
+          "branch_coverage_gated_test.py"
+        ],
+        "runs": 12
+      },
+      "static_only": false
+    },
+    {
+      "name": "gatk_mergevcfs_scatter",
+      "when": "config.scatter_gatk && !config.joint_germline",
+      "atoms": [
+        "config.joint_germline",
+        "config.scatter_gatk"
+      ],
+      "pair_wildcard": false,
+      "group_sample_fanout": true,
+      "scatter_variable": null,
+      "output_pattern_producer": false,
+      "deferred_output_pattern": false,
+      "live_default": {
+        "classification": "plan-skipped",
+        "reason": "when condition false at plan time",
+        "instances": 2,
+        "run": 0,
+        "skip": 2
+      },
+      "executed_by_tests": {
+        "modules": [
+          "audit_p2_test.sh"
+        ],
+        "runs": 2
+      },
+      "static_only": false
+    },
+    {
+      "name": "gatk_haplotypecaller_gvcf_scatter",
+      "when": "config.scatter_gatk && config.joint_germline",
+      "atoms": [
+        "config.joint_germline",
+        "config.scatter_gatk"
+      ],
+      "pair_wildcard": false,
+      "group_sample_fanout": true,
+      "scatter_variable": "chr",
+      "output_pattern_producer": false,
+      "deferred_output_pattern": false,
+      "live_default": {
+        "classification": "plan-skipped",
+        "reason": "when condition false at plan time",
+        "instances": 50,
+        "run": 0,
+        "skip": 50
+      },
+      "executed_by_tests": {
+        "modules": [
+          "branch_coverage_gated_test.py"
+        ],
+        "runs": 12
+      },
+      "static_only": false
+    },
+    {
+      "name": "gatk_genomicsdbimport_scatter",
+      "when": "config.scatter_gatk && config.joint_germline",
+      "atoms": [
+        "config.joint_germline",
+        "config.scatter_gatk"
+      ],
+      "pair_wildcard": false,
+      "group_sample_fanout": false,
+      "scatter_variable": "chr",
+      "output_pattern_producer": false,
+      "deferred_output_pattern": false,
+      "live_default": {
+        "classification": "plan-skipped",
+        "reason": "when condition false at plan time",
+        "instances": 25,
+        "run": 0,
+        "skip": 25
+      },
+      "executed_by_tests": {
+        "modules": [
+          "audit_g1_branch_test.sh",
+          "audit_p2_test.sh"
+        ],
+        "runs": 3
+      },
+      "static_only": false
+    },
+    {
+      "name": "gatk_genotypegvcfs_scatter",
+      "when": "config.scatter_gatk && config.joint_germline",
+      "atoms": [
+        "config.joint_germline",
+        "config.scatter_gatk"
+      ],
+      "pair_wildcard": false,
+      "group_sample_fanout": false,
+      "scatter_variable": "chr",
+      "output_pattern_producer": false,
+      "deferred_output_pattern": false,
+      "live_default": {
+        "classification": "plan-skipped",
+        "reason": "when condition false at plan time",
+        "instances": 25,
+        "run": 0,
+        "skip": 25
+      },
+      "executed_by_tests": {
+        "modules": [
+          "branch_coverage_gated_test.py"
+        ],
+        "runs": 12
+      },
+      "static_only": false
+    },
+    {
+      "name": "bcftools_sort_joint_scatter",
+      "when": "config.scatter_gatk && config.joint_germline",
+      "atoms": [
+        "config.joint_germline",
+        "config.scatter_gatk"
+      ],
+      "pair_wildcard": false,
+      "group_sample_fanout": false,
+      "scatter_variable": "chr",
+      "output_pattern_producer": false,
+      "deferred_output_pattern": false,
+      "live_default": {
+        "classification": "plan-skipped",
+        "reason": "when condition false at plan time",
+        "instances": 25,
+        "run": 0,
+        "skip": 25
+      },
+      "executed_by_tests": {
+        "modules": [
+          "branch_coverage_gated_test.py"
+        ],
+        "runs": 12
+      },
+      "static_only": false
+    },
+    {
+      "name": "gatk_mergevcfs_joint_scatter",
+      "when": "config.scatter_gatk && config.joint_germline",
+      "atoms": [
+        "config.joint_germline",
+        "config.scatter_gatk"
+      ],
+      "pair_wildcard": false,
+      "group_sample_fanout": false,
+      "scatter_variable": null,
+      "output_pattern_producer": false,
+      "deferred_output_pattern": false,
+      "live_default": {
+        "classification": "plan-skipped",
+        "reason": "when condition false at plan time",
+        "instances": 1,
+        "run": 0,
+        "skip": 1
+      },
+      "executed_by_tests": {
+        "modules": [
+          "audit_p2_test.sh"
+        ],
+        "runs": 2
+      },
+      "static_only": false
+    },
+    {
+      "name": "multiqc",
+      "when": "!config.skip_multiqc",
+      "atoms": [
+        "config.skip_multiqc"
+      ],
+      "pair_wildcard": false,
+      "group_sample_fanout": false,
+      "scatter_variable": null,
+      "output_pattern_producer": false,
+      "deferred_output_pattern": false,
+      "live_default": {
+        "classification": "executed",
+        "reason": "run in default dry-run plan (live-default)",
+        "instances": 1,
+        "run": 1,
+        "skip": 0
+      },
+      "executed_by_tests": {
+        "modules": [
+          "audit_g1_branch_test.sh"
+        ],
+        "runs": 2
+      },
+      "static_only": false
+    }
+  ],
+  "execution_evidence": {
+    "source": "SAREK_EXECUTED_MANIFEST (lines appended by each test harness immediately after it actually executes a rendered rule shell)",
+    "no_name_matching": true,
+    "total_runs": 1709,
+    "rules": {
+      "ascat_somatic": {
+        "modules": [
+          "controlfreec_ascat_branch_test.sh",
+          "staging_test.sh"
+        ],
+        "runs": 21
+      },
+      "bam_merge_index_samtools": {
+        "modules": [
+          "audit_g1_branch_test.sh"
+        ],
+        "runs": 4
+      },
+      "bcftools_mpileup_call": {
+        "modules": [
+          "branch_coverage_gated_test.py"
+        ],
+        "runs": 12
+      },
+      "bcftools_mpileup_call_somatic": {
+        "modules": [
+          "branch_coverage_gated_test.py"
+        ],
+        "runs": 12
+      },
+      "bcftools_mpileup_call_somatic_tumor_only": {
+        "modules": [
+          "branch_coverage_gated_test.py"
+        ],
+        "runs": 12
+      },
+      "bcftools_mpileup_ngscheckmate": {
+        "modules": [
+          "branch_coverage_gated_test.py"
+        ],
+        "runs": 12
+      },
+      "bcftools_sort_freebayes": {
+        "modules": [
+          "branch_coverage_gated_test.py"
+        ],
+        "runs": 12
+      },
+      "bcftools_sort_freebayes_somatic": {
+        "modules": [
+          "branch_coverage_gated_test.py"
+        ],
+        "runs": 12
+      },
+      "bcftools_sort_joint": {
+        "modules": [
+          "branch_coverage_gated_test.py"
+        ],
+        "runs": 12
+      },
+      "bcftools_sort_joint_scatter": {
+        "modules": [
+          "branch_coverage_gated_test.py"
+        ],
+        "runs": 12
+      },
+      "bcftools_stats": {
+        "modules": [
+          "branch_coverage_phase1_test.py"
+        ],
+        "runs": 15
+      },
+      "bcftools_stats_deepvariant": {
+        "modules": [
+          "branch_coverage_gated_test.py"
+        ],
+        "runs": 12
+      },
+      "bcftools_stats_freebayes": {
+        "modules": [
+          "branch_coverage_gated_test.py"
+        ],
+        "runs": 12
+      },
+      "bcftools_stats_freebayes_somatic": {
+        "modules": [
+          "branch_coverage_gated_test.py"
+        ],
+        "runs": 12
+      },
+      "bcftools_stats_joint": {
+        "modules": [
+          "branch_coverage_gated_test.py"
+        ],
+        "runs": 12
+      },
+      "bcftools_stats_lofreq": {
+        "modules": [
+          "branch_coverage_gated_test.py"
+        ],
+        "runs": 12
+      },
+      "bcftools_stats_manta": {
+        "modules": [
+          "branch_coverage_gated_test.py"
+        ],
+        "runs": 12
+      },
+      "bcftools_stats_mpileup": {
+        "modules": [
+          "branch_coverage_gated_test.py"
+        ],
+        "runs": 12
+      },
+      "bcftools_stats_strelka": {
+        "modules": [
+          "branch_coverage_gated_test.py"
+        ],
+        "runs": 12
+      },
+      "bcftools_stats_tiddit": {
+        "modules": [
+          "branch_coverage_gated_test.py"
+        ],
+        "runs": 12
+      },
+      "bwa_index": {
+        "modules": [
+          "usability_refprep_test.sh"
+        ],
+        "runs": 3
+      },
+      "bwa_mem": {
+        "modules": [
+          "branch_coverage_phase1_test.py"
+        ],
+        "runs": 19
+      },
+      "bwa_mem2": {
+        "modules": [
+          "branch_coverage_phase1_test.py"
+        ],
+        "runs": 19
+      },
+      "bwa_mem2_split": {
+        "modules": [
+          "branch_coverage_phase1_test.py"
+        ],
+        "runs": 19
+      },
+      "bwa_mem_split": {
+        "modules": [
+          "branch_coverage_phase1_test.py"
+        ],
+        "runs": 19
+      },
+      "bwa_mem_umi": {
+        "modules": [
+          "branch_coverage_phase1_test.py"
+        ],
+        "runs": 18
+      },
+      "bwamem2_index": {
+        "modules": [
+          "usability_refprep_test.sh"
+        ],
+        "runs": 2
+      },
+      "cnvkit_batch": {
+        "modules": [
+          "audit_g1_branch_test.sh",
+          "audit_g1_mutation_test.sh"
+        ],
+        "runs": 8
+      },
+      "cnvkit_export": {
+        "modules": [
+          "branch_coverage_gated_test.py"
+        ],
+        "runs": 12
+      },
+      "cnvkit_genemetrics": {
+        "modules": [
+          "audit_g1_branch_test.sh",
+          "audit_p1_test.sh"
+        ],
+        "runs": 3
+      },
+      "controlfreec2bed": {
+        "modules": [
+          "controlfreec_ascat_branch_test.sh"
+        ],
+        "runs": 3
+      },
+      "controlfreec_assesssignificance": {
+        "modules": [
+          "controlfreec_ascat_branch_test.sh",
+          "staging_test.sh"
+        ],
+        "runs": 5
+      },
+      "controlfreec_freec": {
+        "modules": [
+          "audit_p1_test.sh",
+          "controlfreec_ascat_branch_test.sh"
+        ],
+        "runs": 20
+      },
+      "controlfreec_mpileup": {
+        "modules": [
+          "audit_p2_test.sh",
+          "controlfreec_ascat_branch_test.sh"
+        ],
+        "runs": 8
+      },
+      "create_intervals_bed": {
+        "modules": [
+          "branch_coverage_gated_test.py"
+        ],
+        "runs": 12
+      },
+      "deepvariant": {
+        "modules": [
+          "audit_g1_branch_test.sh",
+          "audit_p2_test.sh"
+        ],
+        "runs": 7
+      },
+      "ensemblvep_vep": {
+        "modules": [
+          "audit_science_branch_test.sh"
+        ],
+        "runs": 7
+      },
+      "ensemblvep_vep_deepvariant": {
+        "modules": [
+          "audit_science_branch_test.sh"
+        ],
+        "runs": 3
+      },
+      "ensemblvep_vep_freebayes": {
+        "modules": [
+          "audit_science_branch_test.sh"
+        ],
+        "runs": 3
+      },
+      "ensemblvep_vep_freebayes_somatic": {
+        "modules": [
+          "audit_science_branch_test.sh"
+        ],
+        "runs": 3
+      },
+      "ensemblvep_vep_joint": {
+        "modules": [
+          "audit_science_branch_test.sh"
+        ],
+        "runs": 3
+      },
+      "ensemblvep_vep_lofreq": {
+        "modules": [
+          "audit_science_branch_test.sh"
+        ],
+        "runs": 3
+      },
+      "ensemblvep_vep_manta": {
+        "modules": [
+          "audit_science_branch_test.sh"
+        ],
+        "runs": 3
+      },
+      "ensemblvep_vep_mpileup": {
+        "modules": [
+          "audit_science_branch_test.sh"
+        ],
+        "runs": 3
+      },
+      "ensemblvep_vep_strelka": {
+        "modules": [
+          "audit_science_branch_test.sh"
+        ],
+        "runs": 3
+      },
+      "ensemblvep_vep_tiddit": {
+        "modules": [
+          "audit_science_branch_test.sh"
+        ],
+        "runs": 3
+      },
+      "fastp": {
+        "modules": [
+          "audit_g1_branch_test.sh",
+          "staging_test.sh"
+        ],
+        "runs": 3
+      },
+      "fastp_split": {
+        "modules": [
+          "audit_g1_branch_test.sh"
+        ],
+        "runs": 2
+      },
+      "fastp_umi": {
+        "modules": [
+          "audit_g1_branch_test.sh"
+        ],
+        "runs": 1
+      },
+      "fastqc": {
+        "modules": [
+          "staging_test.sh"
+        ],
+        "runs": 1
+      },
+      "fgbio_callmolecularconsensusreads": {
+        "modules": [
+          "branch_coverage_phase1_test.py"
+        ],
+        "runs": 15
+      },
+      "fgbio_fastqtobam": {
+        "modules": [
+          "branch_coverage_phase1_test.py"
+        ],
+        "runs": 17
+      },
+      "fgbio_groupreadsbyumi": {
+        "modules": [
+          "branch_coverage_phase1_test.py"
+        ],
+        "runs": 14
+      },
+      "freebayes": {
+        "modules": [
+          "branch_coverage_gated_test.py"
+        ],
+        "runs": 12
+      },
+      "freebayes_somatic": {
+        "modules": [
+          "audit_p1_test.sh"
+        ],
+        "runs": 2
+      },
+      "freebayes_somatic_tumor_only": {
+        "modules": [
+          "audit_p1_test.sh"
+        ],
+        "runs": 2
+      },
+      "gatk_applybqsr": {
+        "modules": [
+          "branch_coverage_phase1_test.py"
+        ],
+        "runs": 16
+      },
+      "gatk_applybqsr_scatter": {
+        "modules": [
+          "branch_coverage_gated_test.py"
+        ],
+        "runs": 12
+      },
+      "gatk_applyvqsr_indel": {
+        "modules": [
+          "branch_coverage_gated_test.py"
+        ],
+        "runs": 12
+      },
+      "gatk_applyvqsr_snp": {
+        "modules": [
+          "branch_coverage_gated_test.py"
+        ],
+        "runs": 12
+      },
+      "gatk_baserecalibrator": {
+        "modules": [
+          "branch_coverage_phase1_test.py"
+        ],
+        "runs": 15
+      },
+      "gatk_baserecalibrator_scatter": {
+        "modules": [
+          "branch_coverage_gated_test.py"
+        ],
+        "runs": 12
+      },
+      "gatk_calculatecontamination_paired": {
+        "modules": [
+          "audit_g1_branch_test.sh"
+        ],
+        "runs": 2
+      },
+      "gatk_calculatecontamination_tumor_only": {
+        "modules": [
+          "audit_g1_branch_test.sh"
+        ],
+        "runs": 1
+      },
+      "gatk_cnnscorevariants": {
+        "modules": [
+          "branch_coverage_phase1_test.py"
+        ],
+        "runs": 15
+      },
+      "gatk_createsequencedictionary": {
+        "modules": [
+          "usability_refprep_test.sh"
+        ],
+        "runs": 2
+      },
+      "gatk_filtermutectcalls_paired": {
+        "modules": [
+          "audit_g1_branch_test.sh"
+        ],
+        "runs": 4
+      },
+      "gatk_filtermutectcalls_tumor_only": {
+        "modules": [
+          "audit_g1_branch_test.sh",
+          "audit_g1_mutation_test.sh"
+        ],
+        "runs": 6
+      },
+      "gatk_filtervarianttranches": {
+        "modules": [
+          "audit_science_branch_test.sh"
+        ],
+        "runs": 3
+      },
+      "gatk_gatherbqsrreports": {
+        "modules": [
+          "branch_coverage_gated_test.py"
+        ],
+        "runs": 9
+      },
+      "gatk_genomicsdbimport": {
+        "modules": [
+          "audit_g1_branch_test.sh",
+          "audit_p2_test.sh"
+        ],
+        "runs": 7
+      },
+      "gatk_genomicsdbimport_scatter": {
+        "modules": [
+          "audit_g1_branch_test.sh",
+          "audit_p2_test.sh"
+        ],
+        "runs": 3
+      },
+      "gatk_genotypegvcfs": {
+        "modules": [
+          "branch_coverage_gated_test.py"
+        ],
+        "runs": 12
+      },
+      "gatk_genotypegvcfs_scatter": {
+        "modules": [
+          "branch_coverage_gated_test.py"
+        ],
+        "runs": 12
+      },
+      "gatk_getpileupsummaries_paired": {
+        "modules": [
+          "audit_g1_branch_test.sh"
+        ],
+        "runs": 3
+      },
+      "gatk_getpileupsummaries_tumor_only": {
+        "modules": [
+          "audit_g1_branch_test.sh",
+          "audit_g1_mutation_test.sh"
+        ],
+        "runs": 2
+      },
+      "gatk_haplotypecaller": {
+        "modules": [
+          "branch_coverage_phase1_test.py"
+        ],
+        "runs": 15
+      },
+      "gatk_haplotypecaller_gvcf": {
+        "modules": [
+          "branch_coverage_gated_test.py"
+        ],
+        "runs": 12
+      },
+      "gatk_haplotypecaller_gvcf_scatter": {
+        "modules": [
+          "branch_coverage_gated_test.py"
+        ],
+        "runs": 12
+      },
+      "gatk_haplotypecaller_scatter": {
+        "modules": [
+          "branch_coverage_gated_test.py"
+        ],
+        "runs": 12
+      },
+      "gatk_learnreadorientationmodel_paired": {
+        "modules": [
+          "audit_g1_branch_test.sh"
+        ],
+        "runs": 2
+      },
+      "gatk_learnreadorientationmodel_tumor_only": {
+        "modules": [
+          "audit_g1_branch_test.sh"
+        ],
+        "runs": 2
+      },
+      "gatk_markduplicates": {
+        "modules": [
+          "branch_coverage_phase1_test.py"
+        ],
+        "runs": 14
+      },
+      "gatk_markduplicates_bam": {
+        "modules": [
+          "branch_coverage_phase1_test.py"
+        ],
+        "runs": 14
+      },
+      "gatk_mergevcfs_joint": {
+        "modules": [
+          "audit_p2_test.sh"
+        ],
+        "runs": 3
+      },
+      "gatk_mergevcfs_joint_scatter": {
+        "modules": [
+          "audit_p2_test.sh"
+        ],
+        "runs": 2
+      },
+      "gatk_mergevcfs_scatter": {
+        "modules": [
+          "audit_p2_test.sh"
+        ],
+        "runs": 2
+      },
+      "gatk_mutect2_paired": {
+        "modules": [
+          "audit_p1_test.sh",
+          "somatic_branch_test.sh"
+        ],
+        "runs": 6
+      },
+      "gatk_mutect2_paired_alleles": {
+        "modules": [
+          "audit_p1_test.sh",
+          "somatic_branch_test.sh"
+        ],
+        "runs": 4
+      },
+      "gatk_mutect2_tumor_only": {
+        "modules": [
+          "audit_g1_branch_test.sh",
+          "audit_g1_mutation_test.sh",
+          "audit_p1_test.sh"
+        ],
+        "runs": 4
+      },
+      "gatk_mutect2_tumor_only_alleles": {
+        "modules": [
+          "branch_coverage_gated_test.py"
+        ],
+        "runs": 12
+      },
+      "gatk_variantrecalibrator_indel": {
+        "modules": [
+          "branch_coverage_gated_test.py"
+        ],
+        "runs": 12
+      },
+      "gatk_variantrecalibrator_snp": {
+        "modules": [
+          "branch_coverage_gated_test.py"
+        ],
+        "runs": 12
+      },
+      "goleft_indexcov": {
+        "modules": [
+          "branch_coverage_gated_test.py"
+        ],
+        "runs": 9
+      },
+      "lofreq_call": {
+        "modules": [
+          "audit_p2_test.sh"
+        ],
+        "runs": 6
+      },
+      "manta_germline": {
+        "modules": [
+          "audit_p2_test.sh"
+        ],
+        "runs": 6
+      },
+      "manta_somatic": {
+        "modules": [
+          "audit_p2_test.sh"
+        ],
+        "runs": 3
+      },
+      "merge_index_samtools": {
+        "modules": [
+          "audit_g1_branch_test.sh",
+          "audit_g1_mutation_test.sh"
+        ],
+        "runs": 5
+      },
+      "mosdepth_md": {
+        "modules": [
+          "audit_g1_branch_test.sh"
+        ],
+        "runs": 1
+      },
+      "mosdepth_md_wes": {
+        "modules": [
+          "audit_g1_branch_test.sh"
+        ],
+        "runs": 2
+      },
+      "mosdepth_recal": {
+        "modules": [
+          "branch_coverage_phase1_test.py"
+        ],
+        "runs": 16
+      },
+      "mosdepth_recal_wes": {
+        "modules": [
+          "audit_g1_branch_test.sh"
+        ],
+        "runs": 1
+      },
+      "msis_scan_stage": {
+        "modules": [
+          "somatic_branch_test.sh"
+        ],
+        "runs": 2
+      },
+      "msisensor2_msi": {
+        "modules": [
+          "branch_coverage_gated_test.py"
+        ],
+        "runs": 13
+      },
+      "msisensorpro_msi": {
+        "modules": [
+          "somatic_branch_test.sh"
+        ],
+        "runs": 4
+      },
+      "msisensorpro_scan": {
+        "modules": [
+          "somatic_branch_test.sh"
+        ],
+        "runs": 3
+      },
+      "multiqc": {
+        "modules": [
+          "audit_g1_branch_test.sh"
+        ],
+        "runs": 2
+      },
+      "muse_call": {
+        "modules": [
+          "somatic_branch_test.sh"
+        ],
+        "runs": 6
+      },
+      "muse_sump": {
+        "modules": [
+          "somatic_branch_test.sh"
+        ],
+        "runs": 16
+      },
+      "ngscheckmate_ncm": {
+        "modules": [
+          "branch_coverage_gated_test.py"
+        ],
+        "runs": 9
+      },
+      "prepare_intervals": {
+        "modules": [
+          "audit_p2_test.sh"
+        ],
+        "runs": 10
+      },
+      "samtools_bam2fq_consensus": {
+        "modules": [
+          "branch_coverage_phase1_test.py"
+        ],
+        "runs": 14
+      },
+      "samtools_bam2fq_umi": {
+        "modules": [
+          "branch_coverage_phase1_test.py"
+        ],
+        "runs": 16
+      },
+      "samtools_faidx": {
+        "modules": [
+          "usability_refprep_test.sh"
+        ],
+        "runs": 2
+      },
+      "samtools_reindex_bam": {
+        "modules": [
+          "branch_coverage_gated_test.py"
+        ],
+        "runs": 12
+      },
+      "samtools_stats_md": {
+        "modules": [
+          "branch_coverage_phase1_test.py"
+        ],
+        "runs": 16
+      },
+      "samtools_stats_recal": {
+        "modules": [
+          "branch_coverage_phase1_test.py"
+        ],
+        "runs": 16
+      },
+      "snpeff_snpeff": {
+        "modules": [
+          "audit_p1_test.sh",
+          "branch_coverage_phase1_test.py"
+        ],
+        "runs": 19
+      },
+      "snpeff_snpeff_deepvariant": {
+        "modules": [
+          "branch_coverage_phase1_test.py"
+        ],
+        "runs": 17
+      },
+      "snpeff_snpeff_freebayes": {
+        "modules": [
+          "branch_coverage_phase1_test.py"
+        ],
+        "runs": 17
+      },
+      "snpeff_snpeff_freebayes_somatic": {
+        "modules": [
+          "branch_coverage_phase1_test.py"
+        ],
+        "runs": 17
+      },
+      "snpeff_snpeff_joint": {
+        "modules": [
+          "branch_coverage_phase1_test.py"
+        ],
+        "runs": 17
+      },
+      "snpeff_snpeff_lofreq": {
+        "modules": [
+          "branch_coverage_phase1_test.py"
+        ],
+        "runs": 17
+      },
+      "snpeff_snpeff_manta": {
+        "modules": [
+          "branch_coverage_phase1_test.py"
+        ],
+        "runs": 17
+      },
+      "snpeff_snpeff_mpileup": {
+        "modules": [
+          "branch_coverage_phase1_test.py"
+        ],
+        "runs": 17
+      },
+      "snpeff_snpeff_strelka": {
+        "modules": [
+          "branch_coverage_phase1_test.py"
+        ],
+        "runs": 17
+      },
+      "snpeff_snpeff_tiddit": {
+        "modules": [
+          "branch_coverage_phase1_test.py"
+        ],
+        "runs": 17
+      },
+      "strelka_germline": {
+        "modules": [
+          "audit_g1_branch_test.sh",
+          "audit_p2_test.sh"
+        ],
+        "runs": 8
+      },
+      "strelka_somatic": {
+        "modules": [
+          "audit_g1_branch_test.sh",
+          "audit_p2_test.sh"
+        ],
+        "runs": 8
+      },
+      "svdb_merge_tiddit": {
+        "modules": [
+          "audit_g1_branch_test.sh"
+        ],
+        "runs": 1
+      },
+      "tabix_freebayes": {
+        "modules": [
+          "branch_coverage_gated_test.py"
+        ],
+        "runs": 11
+      },
+      "tabix_freebayes_filt": {
+        "modules": [
+          "branch_coverage_gated_test.py"
+        ],
+        "runs": 11
+      },
+      "tabix_freebayes_somatic": {
+        "modules": [
+          "branch_coverage_gated_test.py"
+        ],
+        "runs": 11
+      },
+      "tabix_freebayes_somatic_filt": {
+        "modules": [
+          "branch_coverage_gated_test.py"
+        ],
+        "runs": 11
+      },
+      "tabix_interval": {
+        "modules": [
+          "branch_coverage_gated_test.py"
+        ],
+        "runs": 12
+      },
+      "tabix_tiddit": {
+        "modules": [
+          "branch_coverage_gated_test.py"
+        ],
+        "runs": 12
+      },
+      "tiddit_sv": {
+        "modules": [
+          "branch_coverage_gated_test.py"
+        ],
+        "runs": 12
+      },
+      "tiddit_sv_somatic": {
+        "modules": [
+          "audit_g1_branch_test.sh",
+          "audit_p1_test.sh"
+        ],
+        "runs": 3
+      },
+      "varlociraptor_call_germline": {
+        "modules": [
+          "audit_p1_test.sh",
+          "audit_p3_test.py",
+          "varlociraptor_gate_test.py"
+        ],
+        "runs": 11
+      },
+      "varlociraptor_call_tumor_only": {
+        "modules": [
+          "audit_p1_test.sh",
+          "audit_p3_test.py",
+          "varlociraptor_gate_test.py"
+        ],
+        "runs": 17
+      },
+      "vcffilter_freebayes": {
+        "modules": [
+          "branch_coverage_gated_test.py"
+        ],
+        "runs": 13
+      },
+      "vcffilter_freebayes_somatic": {
+        "modules": [
+          "branch_coverage_gated_test.py"
+        ],
+        "runs": 13
+      },
+      "vcftools_filter_summary": {
+        "modules": [
+          "branch_coverage_phase1_test.py"
+        ],
+        "runs": 15
+      },
+      "vcftools_filter_summary_deepvariant": {
+        "modules": [
+          "branch_coverage_gated_test.py"
+        ],
+        "runs": 12
+      },
+      "vcftools_filter_summary_freebayes": {
+        "modules": [
+          "branch_coverage_gated_test.py"
+        ],
+        "runs": 12
+      },
+      "vcftools_filter_summary_freebayes_somatic": {
+        "modules": [
+          "branch_coverage_gated_test.py"
+        ],
+        "runs": 12
+      },
+      "vcftools_filter_summary_joint": {
+        "modules": [
+          "branch_coverage_gated_test.py"
+        ],
+        "runs": 12
+      },
+      "vcftools_filter_summary_lofreq": {
+        "modules": [
+          "branch_coverage_gated_test.py"
+        ],
+        "runs": 12
+      },
+      "vcftools_filter_summary_manta": {
+        "modules": [
+          "branch_coverage_gated_test.py"
+        ],
+        "runs": 12
+      },
+      "vcftools_filter_summary_mpileup": {
+        "modules": [
+          "branch_coverage_gated_test.py"
+        ],
+        "runs": 12
+      },
+      "vcftools_filter_summary_strelka": {
+        "modules": [
+          "branch_coverage_gated_test.py"
+        ],
+        "runs": 12
+      },
+      "vcftools_filter_summary_tiddit": {
+        "modules": [
+          "branch_coverage_gated_test.py"
+        ],
+        "runs": 12
+      },
+      "vcftools_tstv_count": {
+        "modules": [
+          "branch_coverage_phase1_test.py"
+        ],
+        "runs": 15
+      },
+      "vcftools_tstv_count_deepvariant": {
+        "modules": [
+          "branch_coverage_gated_test.py"
+        ],
+        "runs": 12
+      },
+      "vcftools_tstv_count_freebayes": {
+        "modules": [
+          "branch_coverage_gated_test.py"
+        ],
+        "runs": 12
+      },
+      "vcftools_tstv_count_freebayes_somatic": {
+        "modules": [
+          "branch_coverage_gated_test.py"
+        ],
+        "runs": 12
+      },
+      "vcftools_tstv_count_joint": {
+        "modules": [
+          "branch_coverage_gated_test.py"
+        ],
+        "runs": 12
+      },
+      "vcftools_tstv_count_lofreq": {
+        "modules": [
+          "branch_coverage_gated_test.py"
+        ],
+        "runs": 12
+      },
+      "vcftools_tstv_count_manta": {
+        "modules": [
+          "branch_coverage_gated_test.py"
+        ],
+        "runs": 12
+      },
+      "vcftools_tstv_count_mpileup": {
+        "modules": [
+          "branch_coverage_gated_test.py"
+        ],
+        "runs": 12
+      },
+      "vcftools_tstv_count_strelka": {
+        "modules": [
+          "branch_coverage_gated_test.py"
+        ],
+        "runs": 12
+      },
+      "vcftools_tstv_count_tiddit": {
+        "modules": [
+          "branch_coverage_gated_test.py"
+        ],
+        "runs": 12
+      },
+      "vcftools_tstv_qual": {
+        "modules": [
+          "branch_coverage_phase1_test.py"
+        ],
+        "runs": 15
+      },
+      "vcftools_tstv_qual_deepvariant": {
+        "modules": [
+          "branch_coverage_gated_test.py"
+        ],
+        "runs": 12
+      },
+      "vcftools_tstv_qual_freebayes": {
+        "modules": [
+          "branch_coverage_gated_test.py"
+        ],
+        "runs": 12
+      },
+      "vcftools_tstv_qual_freebayes_somatic": {
+        "modules": [
+          "branch_coverage_gated_test.py"
+        ],
+        "runs": 12
+      },
+      "vcftools_tstv_qual_joint": {
+        "modules": [
+          "branch_coverage_gated_test.py"
+        ],
+        "runs": 12
+      },
+      "vcftools_tstv_qual_lofreq": {
+        "modules": [
+          "branch_coverage_gated_test.py"
+        ],
+        "runs": 12
+      },
+      "vcftools_tstv_qual_manta": {
+        "modules": [
+          "branch_coverage_gated_test.py"
+        ],
+        "runs": 12
+      },
+      "vcftools_tstv_qual_mpileup": {
+        "modules": [
+          "branch_coverage_gated_test.py"
+        ],
+        "runs": 12
+      },
+      "vcftools_tstv_qual_strelka": {
+        "modules": [
+          "branch_coverage_gated_test.py"
+        ],
+        "runs": 12
+      },
+      "vcftools_tstv_qual_tiddit": {
+        "modules": [
+          "branch_coverage_gated_test.py"
+        ],
+        "runs": 12
+      }
+    }
+  },
+  "hardening": {
+    "pattern_counts": {
+      "set_euo_pipefail": 172,
+      "clear_declared": 106,
+      "private_mktemp_scratch": 168,
+      "cleanup_trap": 102,
+      "fail_closed_output_check": 128
+    },
+    "scope": "73 gated-branch rules hardened with strict mode, input/output guards, guarded stale clearing, private mktemp -d scratch + cleanup trap, pre/post-move fail-closed validation; all 172 rule shells start with set -euo pipefail; phase-1 suite covers 33 hardened rules; gated suite covers 73 rules.",
+    "latent_fixes": [
+      "msisensor2_msi declared output prefix fixed (-o \"$SCRATCH/res/{experiment}.msi\" -> .msi/.msi_dis/.msi_somatic)",
+      "cnvkit_export stale output clearing/mkdir moved before cnvkit.py export (no stale declared output on tool failure)",
+      "ngscheckmate_ncm cwd restored before relative publish mv (latent mv-into-file bug when enabled)",
+      "gatk_applyvqsr_snp/_indel now declare and guard upstream-required joint_germline.vcf.gz(.tbi) / SNP-recal VCF index inputs (dependencies 326 -> 328)",
+      "engine recursive-deletion operand warnings addressed in hardened shells via find \"$SCRATCH\" -depth -delete and literal cleanup functions; 43 pair-wildcard \"unexpanded without pairs\" warnings remain the expected header-only pair-sheet gating state"
+    ],
+    "mutation_self_tests": {
+      "phase1": {
+        "rules": 33,
+        "runs": 538,
+        "mutation_self_tests": 193
+      },
+      "gated": {
+        "rules": 73,
+        "runs": 866,
+        "mutation_self_tests": 355
+      }
+    }
+  },
+  "fixed_review_lows_pr43": [
+    {
+      "low": "ASCAT mock narration 6 success + 10 failure = 16 vs 15 executed",
+      "fix": "Added the 10th failure scenario invalid_chrom_names to test/ascat_mock_test.R and kept the narrated count at 16.",
+      "evidence": "Rscript test/ascat_mock_test.R: 6 success + 10 failure = 16 PASS scenarios; test/controlfreec_ascat_branch_test.sh invokes it when Rscript is available (CI installs r-base-core)."
+    },
+    {
+      "low": "upstream cited rule-shell line ranges off by one",
+      "fix": "Verified every upstream file:line citation in README.md and PORTING.md against pinned nf-core/sarek 3.12.0 commit 786a11bb4f989751d1c4bb87908ffc6096635ff3; corrected samplesheet_to_channel/main.nf 379-381->380-382 and 454-459->458-459, workflows/sarek.nf 655-674->656-675, conf/modules/mutect2.config 18-24->19-23; updated audit_p3 contract assertions.",
+      "evidence": "Citation range audit: every cited upstream file exists and cited ranges line up with the quoted upstream text (aligner.config:68, umi.config:38, mutect2.config:19-23, tiddit.config:18-20, freebayes.config:76-84, annotate.config:20, deepvariant.config:20, vep/main.nf:48-57, workflows/sarek.nf:476-485,656-675, samplesheet_to_channel/main.nf:380-382,458-459, assets/schema_input.json:106-110)."
+    },
+    {
+      "low": "BWA -B 3 described as longer insert-size penalty",
+      "fix": "README.md and PORTING.md now state upstream conf/modules/aligner.config:68 -B 3 lowers the BWA-MEM mismatch penalty from its default 4 to 3 for tumor samples (meta.status == 1), not an insert-size penalty; the port does not port -B 3.",
+      "evidence": "Upstream aligner.config:66-69 comment \"Using -B 3 for tumor samples\"; README/PORTING wording updated; no remaining insert-size claim."
+    },
+    {
+      "low": "other doc/narration inaccuracies in touched areas",
+      "fix": "Re-checked touched README/PORTING/narration claims against pinned upstream and executed tests; updated coverage/executed-vs-static matrix and noted remaining gaps honestly.",
+      "evidence": "README Test/Verification scope sections, PORTING.md, and test contracts (audit_p3_test.py, usability_claims_test.py) pass."
+    }
+  ],
+  "deviations_and_gaps": [
+    "Live-default execution covers only the 36 runnable instances / 19 rule templates of the default dry-run plan; the other 151 templates are plan-skipped by default when gates, 43 of them pair-wildcard rules gated off by the header-only config/somatic_pairs.tsv, and 2 output_pattern consumers (bwa_mem_split/bwa_mem2_split) are deferred to runtime part discovery.",
+    "All 172 rule shells have executed-test evidence from deterministic stub/fixture tests (actual manifest provenance), but these are not live tool/data runs; gated callers, joint/VQSR, annotation, CNV/SV, MultiQC/report branches and UMI/scatter branches still need live validation with real reference data, VEP cache/snpEff database and conda/pixi environments.",
+    "Pairs: no pair file is shipped; populating config/somatic_pairs.tsv with pair rows is required to enable the 43 pair-wildcard rules; engine lint emits expected unexpanded-pair warnings with the header-only sheet.",
+    "The port retains documented upstream deviations (single combined interval BED without bedtools duration chunking; static 25-chromosome scatter replaced upstream duration-binned windows; bwa 0.7.17 vs upstream image 0.7.19; GATK 4.5.0.0 vs upstream gatk4-lite 4.7.0.0; ensembl-vep 112.0/cache 112 vs upstream 116.3; no -B 3 tumor mismatch flag; global varlociraptor contamination default; no SnpSift annmem/bcfann).",
+    "DeepVariant requires glibc >= 2.34 on the host; not verified on older hosts.",
+    "Last host live run on base commit 66eb795c reported Cluster: 36 succeeded, 0 skipped, 0 failed exit=0; this PR changes the workflow, so no live evidence is bound to the new head until the next host run."
+  ]
+}

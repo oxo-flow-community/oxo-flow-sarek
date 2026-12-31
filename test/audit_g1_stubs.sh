@@ -282,7 +282,8 @@ while [ "$i" -lt "${#args[@]}" ]; do
     i=$((i + 1))
 done
 [ -n "$out" ] || exit 2
-cat >/dev/null
+# Input is passed as an explicit file argument by every rule using bcftools
+# sort; never wait on inherited stdin (a non-EOF socket can block a harness).
 [ "${BCFTOOLS_OMIT:-}" = output ] || { printf 'merged-vcf\n' | gzip -c > "$out"; [ "$want_tbi" = 1 ] && printf 'tbi\n' > "${out}.tbi"; }
 exit 0
 MOCK

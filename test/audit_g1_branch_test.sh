@@ -201,6 +201,7 @@ assert_eq "$(grep -c '^ARG:--skip_assembly$' "$W/tiddit.log")" "2" "tiddit_sv_so
 assert_eq "$(grep -c '^TOOL:tiddit$' "$W/tiddit.log")" "2" "tiddit_sv_somatic: two TIDDIT calls"
 assert_contains "ARG:fixtures/normal.cram" "$W/tiddit.log"
 assert_contains "ARG:fixtures/tumor.cram" "$W/tiddit.log"
+record_execution tiddit_sv_somatic
 render_rule svdb_merge_tiddit \
     "input[0]=results/variant_calling/tiddit/test_vs_test2/test_vs_test2.tiddit.normal.vcf" \
     "input[1]=results/variant_calling/tiddit/test_vs_test2/test_vs_test2.tiddit.tumor.vcf" > "$W/svdb.sh"
@@ -220,6 +221,7 @@ assert_nonempty "$T/test_vs_test2.tiddit_sv_merge.vcf.gz"
 assert_nonempty "$T/test_vs_test2.tiddit_sv_merge.vcf.gz.tbi"
 assert_contains "ARG:results/variant_calling/tiddit/test_vs_test2/test_vs_test2.tiddit.normal.vcf" "$W/svdb.log"
 assert_scratch_clean
+record_execution svdb_merge_tiddit
 echo "  TIDDIT producer + SVDB consumer pair-prefixed contract PASS"
 
 echo "==> Strelka 2.9.10 germline/somatic output normalization"
@@ -333,6 +335,7 @@ fi
 assert_contains "did not produce required output" "$W/gm2.err"
 assert_not_exists "$T/test_vs_test2.targetcoverage.genemetrics.tsv"
 assert_scratch_clean
+record_execution cnvkit_genemetrics
 
 new_work cnvkit_wes
 printf 'fa\n' > "$W/fixtures/ref.fa"

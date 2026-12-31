@@ -472,5 +472,9 @@ expect_failure(
     extra$rt_arg <- rt; extra
   }
 )
+expect_failure(
+  "invalid_chrom_names", "invalid chrom_names token: bad chrom",
+  chrom_spec = "c(1:22, 'bad chrom')"
+)
 cat(sprintf("  ascat_run.R mock branch tests PASS (%d scenarios)\n",
             6 + 10))
