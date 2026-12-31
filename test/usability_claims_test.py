@@ -354,8 +354,8 @@ def dry_run_matrix():
         base = dry_run(case, [], label="default")
         require_complete(base, "default")
         base_total = base.get("total_rules")
-        check(base_total == 385,
-              "default single-sample plan total_rules=%r, expected 385"
+        check(base_total == 386,
+              "default single-sample plan total_rules=%r, expected 386"
               % base_total)
         require_names(base, "default", (
             "fastp_split_cohort_test",
@@ -599,6 +599,24 @@ def dry_run_matrix():
             "strelka_germline_cohort_test",
             "strelka_somatic_pair1",
         ))
+        # Strelka somatic without Manta somatic: the soft depends_on
+        # (manta_somatic skipped) must not block the run and no
+        # --indelCandidates is passed.
+        pair_nomanta = dry_run(case, [
+            "--arg", "call_strelka_somatic=true",
+        ] + REF_ARGS, samples=(), pairs=[("pair1", "test", "test2")],
+            label="somatic-strelka-no-manta")
+        check(pair_nomanta.get("runnable") is True,
+              "somatic-strelka-no-manta: plan not runnable: %r"
+              % pair_nomanta.get("blocked"))
+        require_names(pair_nomanta, "somatic-strelka-no-manta", (
+            "strelka_somatic_pair1",
+        ))
+        for absent in ("manta_somatic_pair1", "manta_germline_cohort_test",
+                       "strelka_germline_cohort_test"):
+            check(absent not in names(pair_nomanta),
+                  "somatic-strelka-no-manta: %s must not be scheduled"
+                  % absent)
         require_skipped(base, "default", (
             "manta_somatic", "strelka_somatic",
             "manta_germline_cohort_test", "goleft_indexcov",

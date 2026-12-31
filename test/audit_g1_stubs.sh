@@ -42,12 +42,15 @@ log=${STUB_LOG:-/dev/null}
 [ "${SAMTOOLS_EXIT:-0}" = 0 ] || exit "${SAMTOOLS_EXIT}"
 sub=${1:-}; shift || true
 omit=${SAMTOOLS_OMIT:-}
-out=""; fmt=""; is_cram=0; prev=""; pos=()
+out=""; fmt=""; is_cram=0; mpileup_l=""; prev=""; pos=()
 args=("$@"); i=0
 while [ "$i" -lt "${#args[@]}" ]; do
     a=${args[$i]}
     case "$a" in
         -o|--output|-O|--output-fmt) i=$((i + 1)); [ "$i" -lt "${#args[@]}" ] || exit 2; v=${args[$i]}; [ "$a" = "-o" ] || [ "$a" = "--output" ] && out=$v; [ "$a" = "-O" ] || [ "$a" = "--output-fmt" ] && fmt=$v; i=$((i + 1)); ;;
+        -l)
+            i=$((i + 1)); [ "$i" -lt "${#args[@]}" ] || { echo "samtools stub: dangling -l" >&2; exit 2; }
+            mpileup_l=${args[$i]}; i=$((i + 1)) ;;
         -C)
             if [ "$sub" = merge ]; then
                 echo "samtools merge stub: invalid option -- 'C'" >&2
@@ -95,6 +98,9 @@ case "$sub" in
         ;;
     mpileup)
         [ -n "$out" ] || exit 2
+        if [ "${SAMTOOLS_REQUIRE_MPILEUP_L:-0}" = 1 ]; then
+            [ -n "$mpileup_l" ] && [ -s "$mpileup_l" ] || { echo "samtools mpileup stub: -l target intervals missing or empty: $mpileup_l" >&2; exit 3; }
+        fi
         [ "$omit" = mpileup ] || [ "$omit" = output ] || printf 'mpileup\n' > "$out"
         ;;
     sort)
@@ -288,12 +294,26 @@ set -euo pipefail
 log=${STUB_LOG:-/dev/null}
 { echo "TOOL:configureStrelkaGermlineWorkflow.py"; for a in "$@"; do printf 'ARG:%s\n' "$a"; done; } >> "$log"
 [ "${STRELKA_EXIT:-0}" = 0 ] || exit "${STRELKA_EXIT}"
-run=""; args=("$@"); i=0
+run=""; call_regions=""; exome=0; args=("$@"); i=0
 while [ "$i" -lt "${#args[@]}" ]; do
-    if [ "${args[$i]}" = "--runDir" ]; then i=$((i + 1)); run=${args[$i]}; fi
+    case "${args[$i]}" in
+        --runDir) i=$((i + 1)); run=${args[$i]:-} ;;
+        --callRegions) i=$((i + 1)); call_regions=${args[$i]:-} ;;
+        --exome) exome=1 ;;
+    esac
     i=$((i + 1))
 done
 [ -n "$run" ] || exit 2
+if [ "${STRELKA_REQUIRE_CALLREGIONS:-0}" = 1 ]; then
+    [ -n "$call_regions" ] && [ -s "$call_regions" ] || { echo "configureStrelkaGermlineWorkflow.py stub: --callRegions missing/empty: $call_regions" >&2; exit 3; }
+    [ -s "${call_regions}.tbi" ] || { echo "configureStrelkaGermlineWorkflow.py stub: --callRegions index missing: ${call_regions}.tbi" >&2; exit 3; }
+fi
+if [ "${STRELKA_REQUIRE_EXOME:-0}" = 1 ] && [ "$exome" != 1 ]; then
+    echo "configureStrelkaGermlineWorkflow.py stub: --exome required for WES" >&2; exit 3
+fi
+if [ "${STRELKA_FORBID_EXOME:-0}" = 1 ] && [ "$exome" = 1 ]; then
+    echo "configureStrelkaGermlineWorkflow.py stub: unexpected --exome for WGS" >&2; exit 3
+fi
 mkdir -p "$run/results/variants"
 printf 'isEmail = isLocalSmtp()\n' > "$run/runWorkflow.py"
 [ "${STRELKA_OMIT:-}" = genome ] || {
@@ -313,12 +333,34 @@ set -euo pipefail
 log=${STUB_LOG:-/dev/null}
 { echo "TOOL:configureStrelkaSomaticWorkflow.py"; for a in "$@"; do printf 'ARG:%s\n' "$a"; done; } >> "$log"
 [ "${STRELKA_EXIT:-0}" = 0 ] || exit "${STRELKA_EXIT}"
-run=""; args=("$@"); i=0
+run=""; call_regions=""; indel_cand=""; exome=0; args=("$@"); i=0
 while [ "$i" -lt "${#args[@]}" ]; do
-    if [ "${args[$i]}" = "--runDir" ]; then i=$((i + 1)); run=${args[$i]}; fi
+    case "${args[$i]}" in
+        --runDir) i=$((i + 1)); run=${args[$i]:-} ;;
+        --callRegions) i=$((i + 1)); call_regions=${args[$i]:-} ;;
+        --indelCandidates) i=$((i + 1)); indel_cand=${args[$i]:-} ;;
+        --exome) exome=1 ;;
+    esac
     i=$((i + 1))
 done
 [ -n "$run" ] || exit 2
+if [ "${STRELKA_REQUIRE_CALLREGIONS:-0}" = 1 ]; then
+    [ -n "$call_regions" ] && [ -s "$call_regions" ] || { echo "configureStrelkaSomaticWorkflow.py stub: --callRegions missing/empty: $call_regions" >&2; exit 3; }
+    [ -s "${call_regions}.tbi" ] || { echo "configureStrelkaSomaticWorkflow.py stub: --callRegions index missing: ${call_regions}.tbi" >&2; exit 3; }
+fi
+if [ "${STRELKA_REQUIRE_EXOME:-0}" = 1 ] && [ "$exome" != 1 ]; then
+    echo "configureStrelkaSomaticWorkflow.py stub: --exome required for WES" >&2; exit 3
+fi
+if [ "${STRELKA_FORBID_EXOME:-0}" = 1 ] && [ "$exome" = 1 ]; then
+    echo "configureStrelkaSomaticWorkflow.py stub: unexpected --exome for WGS" >&2; exit 3
+fi
+if [ "${STRELKA_REQUIRE_INDELCAND:-0}" = 1 ]; then
+    [ -n "$indel_cand" ] && [ -s "$indel_cand" ] || { echo "configureStrelkaSomaticWorkflow.py stub: --indelCandidates missing/empty: $indel_cand" >&2; exit 3; }
+    [ -s "${indel_cand}.tbi" ] || { echo "configureStrelkaSomaticWorkflow.py stub: --indelCandidates index missing: ${indel_cand}.tbi" >&2; exit 3; }
+fi
+if [ "${STRELKA_FORBID_INDELCAND:-0}" = 1 ] && [ -n "$indel_cand" ]; then
+    echo "configureStrelkaSomaticWorkflow.py stub: unexpected --indelCandidates: $indel_cand" >&2; exit 3
+fi
 mkdir -p "$run/results/variants"
 printf 'isEmail = isLocalSmtp()\n' > "$run/runWorkflow.py"
 [ "${STRELKA_OMIT:-}" = snvs ] || {
@@ -332,6 +374,75 @@ printf 'isEmail = isLocalSmtp()\n' > "$run/runWorkflow.py"
 MOCK
     chmod +x "$BIN/configureStrelkaSomaticWorkflow.py"
 
+    cat > "$BIN/configManta.py" <<'MOCK'
+#!/usr/bin/env bash
+set -euo pipefail
+log=${STUB_LOG:-/dev/null}
+{ echo "TOOL:configManta.py"; for a in "$@"; do printf 'ARG:%s\n' "$a"; done; } >> "$log"
+[ "${MANTA_EXIT:-0}" = 0 ] || exit "${MANTA_EXIT}"
+run=""; call_regions=""; exome=0; args=("$@"); i=0
+while [ "$i" -lt "${#args[@]}" ]; do
+    case "${args[$i]}" in
+        --runDir) i=$((i + 1)); run=${args[$i]:-} ;;
+        --callRegions) i=$((i + 1)); call_regions=${args[$i]:-} ;;
+        --exome) exome=1 ;;
+    esac
+    i=$((i + 1))
+done
+[ -n "$run" ] || { echo "configManta.py stub: --runDir missing" >&2; exit 2; }
+if [ -n "$call_regions" ]; then
+    [ -s "$call_regions" ] || { echo "configManta.py stub: --callRegions missing/empty: $call_regions" >&2; exit 3; }
+    [ -s "${call_regions}.tbi" ] || { echo "configManta.py stub: --callRegions index missing: ${call_regions}.tbi" >&2; exit 3; }
+fi
+if [ "${MANTA_REQUIRE_CALLREGIONS:-0}" = 1 ] && [ -z "$call_regions" ]; then
+    echo "configManta.py stub: --callRegions required" >&2; exit 3
+fi
+if [ "${MANTA_REQUIRE_EXOME:-0}" = 1 ] && [ "$exome" != 1 ]; then
+    echo "configManta.py stub: --exome required for WES" >&2; exit 3
+fi
+if [ "${MANTA_FORBID_EXOME:-0}" = 1 ] && [ "$exome" = 1 ]; then
+    echo "configManta.py stub: unexpected --exome for WGS" >&2; exit 3
+fi
+mkdir -p "$run/results/variants"
+printf 'isEmail = isLocalSmtp()\n' > "$run/runWorkflow.py"
+omit=${MANTA_OMIT:-}
+for name in candidateSmallIndels candidateSV diploidSV somaticSV; do
+    [ "$omit" = "$name" ] || {
+        printf '%s\n' "$name" | gzip -c > "$run/results/variants/${name}.vcf.gz"
+        printf 'tbi\n' > "$run/results/variants/${name}.vcf.gz.tbi"
+    }
+done
+MOCK
+    chmod +x "$BIN/configManta.py"
+
+    cat > "$BIN/lofreq" <<'MOCK'
+#!/usr/bin/env bash
+set -euo pipefail
+log=${STUB_LOG:-/dev/null}
+{ echo "TOOL:lofreq"; for a in "$@"; do printf 'ARG:%s\n' "$a"; done; } >> "$log"
+[ "${LOFREQ_EXIT:-0}" = 0 ] || exit "${LOFREQ_EXIT}"
+sub=${1:-}; shift || true
+[ "$sub" = "call-parallel" ] || { echo "lofreq stub: unsupported subcommand $sub" >&2; exit 2; }
+out=""; fasta=""; intervals=""; call_indels=0
+args=("$@"); i=0
+while [ "$i" -lt "${#args[@]}" ]; do
+    case "${args[$i]}" in
+        -l) i=$((i + 1)); intervals=${args[$i]:-} ;;
+        -f) i=$((i + 1)); fasta=${args[$i]:-} ;;
+        -o) i=$((i + 1)); out=${args[$i]:-} ;;
+        --pp-threads) i=$((i + 1)) ;;
+        --call-indels) call_indels=1 ;;
+    esac
+    i=$((i + 1))
+done
+[ -n "$out" ] || { echo "lofreq stub: -o missing" >&2; exit 2; }
+[ -n "$fasta" ] && [ -s "$fasta" ] || { echo "lofreq stub: -f reference missing: $fasta" >&2; exit 2; }
+[ -n "$intervals" ] && [ -s "$intervals" ] || { echo "lofreq stub: -l target intervals missing or empty: $intervals" >&2; exit 3; }
+[ "$call_indels" = 1 ] || { echo "lofreq stub: --call-indels missing" >&2; exit 3; }
+[ "${LOFREQ_OMIT:-0}" = 1 ] || printf 'lofreq-vcf\n' | gzip -c > "$out"
+MOCK
+    chmod +x "$BIN/lofreq"
+
     cat > "$BIN/python" <<'MOCK'
 #!/usr/bin/env bash
 set -euo pipefail
@@ -339,7 +450,11 @@ log=${STUB_LOG:-/dev/null}
 { echo "TOOL:python"; for a in "$@"; do printf 'ARG:%s\n' "$a"; done; } >> "$log"
 [ "${PYTHON_EXIT:-0}" = 0 ] || exit "${PYTHON_EXIT}"
 if [ "${1:-}" = *runWorkflow.py ] && [ -f "$1" ]; then
-    grep -q 'isEmail = False' "$1" || { echo "strelka runWorkflow.py was not email-patched" >&2; exit 3; }
+    case "$1" in
+        *strelka*)
+            grep -q 'isEmail = False' "$1" || { echo "strelka runWorkflow.py was not email-patched" >&2; exit 3; }
+            ;;
+    esac
 fi
 exit 0
 MOCK
@@ -351,17 +466,33 @@ set -euo pipefail
 log=${STUB_LOG:-/dev/null}
 { echo "TOOL:run_deepvariant"; for a in "$@"; do printf 'ARG:%s\n' "$a"; done; } >> "$log"
 [ "${DEEPVARIANT_EXIT:-0}" = 0 ] || exit "${DEEPVARIANT_EXIT}"
-vcf=""; gvcf=""; args=("$@"); i=0
+vcf=""; gvcf=""; regions=""; args=("$@"); i=0
 while [ "$i" -lt "${#args[@]}" ]; do
     case "${args[$i]}" in
         --output_vcf) i=$((i + 1)); vcf=${args[$i]} ;;
         --output_vcf=*) vcf=${args[$i]#--output_vcf=} ;;
         --output_gvcf) i=$((i + 1)); gvcf=${args[$i]} ;;
         --output_gvcf=*) gvcf=${args[$i]#--output_gvcf=} ;;
+        --regions) i=$((i + 1)); regions=${args[$i]} ;;
+        --regions=*) regions=${args[$i]#--regions=} ;;
     esac
     i=$((i + 1))
 done
 [ -n "$vcf" ] && [ -n "$gvcf" ] || exit 2
+if [ "${DEEPVARIANT_REQUIRE_REGIONS:-0}" = 1 ]; then
+    [ -n "$regions" ] && [ -s "$regions" ] || { echo "run_deepvariant stub: --regions missing or empty: $regions" >&2; exit 3; }
+fi
+if [ -n "${DEEPVARIANT_DUMP_REGIONS:-}" ] && [ -n "$regions" ] && [ -f "$regions" ]; then
+    cat "$regions" > "$DEEPVARIANT_DUMP_REGIONS"
+fi
+for a in "$@"; do
+    case "$a" in
+        --par_regions_bed|--par_regions_bed=*)
+            if [ "${DEEPVARIANT_FORBID_PAR:-0}" = 1 ]; then
+                echo "run_deepvariant stub: unexpected --par_regions_bed" >&2; exit 3
+            fi ;;
+    esac
+done
 omit=${DEEPVARIANT_OMIT:-}
 [ "$omit" = vcf ] || { printf 'dv-vcf\n' | gzip -c > "$vcf"; printf 'tbi\n' > "${vcf}.tbi"; }
 [ "$omit" = gvcf ] || { printf 'dv-gvcf\n' | gzip -c > "$gvcf"; printf 'tbi\n' > "${gvcf}.tbi"; }

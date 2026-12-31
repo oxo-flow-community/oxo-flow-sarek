@@ -21,17 +21,28 @@ set -euo pipefail
 log=${STUB_LOG:-/dev/null}
 { echo "TOOL:vep"; for a in "$@"; do printf 'ARG:%s\n' "$a"; done; printf 'CMD:vep '; printf '%s ' "$@"; echo; } >> "$log"
 [ "${VEP_EXIT:-0}" = 0 ] || exit "${VEP_EXIT}"
-inp=""; out=""; stats=""; prev=""
+inp=""; out=""; stats=""; fasta=""; call_fasta=0; prev=""
 for a in "$@"; do
     case "$prev" in
         -i) inp=$a ;;
         -o) out=$a ;;
         --stats_file) stats=$a ;;
+        --fasta) fasta=$a; call_fasta=1 ;;
     esac
     prev=$a
 done
 [ -n "$inp" ] && [ -s "$inp" ] || { echo "vep stub: missing input $inp" >&2; exit 2; }
 [ -n "$out" ] || { echo "vep stub: missing -o" >&2; exit 2; }
+if [ "${VEP_REQUIRE_FASTA:-0}" = 1 ] && [ "$call_fasta" != 1 ]; then
+    echo "vep stub: --fasta required when vep_include_fasta=true" >&2; exit 3
+fi
+if [ "${VEP_FORBID_FASTA:-0}" = 1 ] && [ "$call_fasta" = 1 ]; then
+    echo "vep stub: unexpected --fasta when vep_include_fasta=false" >&2; exit 3
+fi
+if [ "$call_fasta" = 1 ]; then
+    [ -n "$fasta" ] && [ -f "$fasta" ] || { echo "vep stub: --fasta file missing: $fasta" >&2; exit 3; }
+    [ -f "${fasta}.fai" ] || { echo "vep stub: --fasta index missing: ${fasta}.fai" >&2; exit 3; }
+fi
 [ "${VEP_OMIT:-}" = vcf ] || printf '##fileformat=VCFv4.2\n#CHROM\tPOS\tID\tREF\tALT\tQUAL\tFILTER\tINFO\n' | gzip -c > "$out"
 if [ -n "$stats" ]; then
     [ "${VEP_OMIT:-}" = stats ] || printf '<html>vep summary</html>\n' > "$stats"
@@ -67,8 +78,14 @@ for i, st in enumerate(starts):
         lines = [l for l in shell.splitlines() if l.startswith('vep ')]
         if len(lines) != 1:
             sys.exit('FAIL: %s expected one vep command, got %d' % (name, len(lines)))
-        if '{config.vep_custom_args}' not in lines[0]:
+        if 'VEP_ARGS=(-i {input[0]}' not in shell:
+            sys.exit('FAIL: %s vep command missing VEP_ARGS array' % name)
+        if '{config.vep_custom_args}' not in shell:
             sys.exit('FAIL: %s vep command missing {config.vep_custom_args}' % name)
+        if 'if [ "{config.vep_include_fasta}" = "true" ]; then' not in shell:
+            sys.exit('FAIL: %s vep_include_fasta gate missing' % name)
+        if 'VEP_ARGS+=(--fasta "$REF")' not in shell:
+            sys.exit('FAIL: %s vep_include_fasta --fasta wiring missing' % name)
 if len(vep_rules) != 10:
     sys.exit('FAIL: expected 10 ensemblvep_vep* rules, found %d: %r' % (len(vep_rules), vep_rules))
 m = re.search(r'(?m)^name = "gatk_filtervarianttranches"\n(.*?)^shell = """\n(.*?)\n"""', text, re.S)
@@ -169,11 +186,12 @@ for rule in $vep_rules; do
     mkdir -p "$W/fixtures/vep_cache"
     printf 'vcf\n' | gzip -c > "$W/fixtures/vep_input.vcf.gz"
     render_rule "$rule" "input[0]=fixtures/vep_input.vcf.gz" > "$W/rule.sh"
-    run_shell "$W" STUB_LOG="$W/stub.log" \
+    run_shell "$W" STUB_LOG="$W/stub.log" VEP_FORBID_FASTA=1 \
         || { cat "$W/run.stderr" >&2; fail "$rule default vep run failed"; }
     assert_contains "TOOL:vep" "$W/stub.log"
     assert_contains "CMD:vep" "$W/stub.log"
     assert_contains "--everything --filter_common --per_gene --total_length --offline --format vcf" "$W/stub.log"
+    assert_not_contains "ARG:--fasta" "$W/stub.log"
     if ! find "$W/results/annotation" -name '*_VEP.ann.vcf.gz' -size +0 2>/dev/null | grep -q .; then
         fail "$rule did not publish a non-empty annotated VCF"
     fi
@@ -213,6 +231,77 @@ run_shell "$W" STUB_LOG="$W/stub.log" \
     || { cat "$W/run.stderr" >&2; fail "VEP old-logic mutation run failed"; }
 if grep -qF -- "--everything --filter_common --per_gene --total_length --offline --format vcf" "$W/stub.log"; then
     fail "VEP mutation check did not detect omitted vep_custom_args"
+fi
+assert_scratch_clean
+
+echo "==> VEP vep_include_fasta=true gated --fasta branch (all 10 rules)"
+for rule in $vep_rules; do
+    new_work "vep_fasta_${rule}"
+    mkdir -p "$W/fixtures/vep_cache"
+    printf 'vcf\n' | gzip -c > "$W/fixtures/vep_input.vcf.gz"
+    render_rule "$rule" "input[0]=fixtures/vep_input.vcf.gz" \
+        "config.vep_include_fasta=true" > "$W/rule.sh"
+    run_shell "$W" STUB_LOG="$W/stub.log" VEP_REQUIRE_FASTA=1 \
+        || { cat "$W/run.stderr" >&2; fail "$rule vep_include_fasta=true run failed"; }
+    assert_contains "ARG:--fasta" "$W/stub.log"
+    case "$(next_arg "$W/stub.log" --fasta)" in
+        */reference.fasta) ;;
+        *) fail "$rule: --fasta does not point at staged reference FASTA" ;;
+    esac
+    assert_scratch_clean
+done
+
+echo "==> VEP vep_include_fasta=true missing FASTA fails closed"
+new_work vep_fasta_missing_ref
+mkdir -p "$W/fixtures/vep_cache"
+printf 'vcf\n' | gzip -c > "$W/fixtures/vep_input.vcf.gz"
+render_rule ensemblvep_vep "input[0]=fixtures/vep_input.vcf.gz" \
+    "config.vep_include_fasta=true" \
+    "config.fasta=fixtures/missing.fa" \
+    "config.fasta_fai=fixtures/missing.fa.fai" > "$W/rule.sh"
+if run_shell "$W" STUB_LOG="$W/stub.log"; then
+    fail "VEP vep_include_fasta=true: missing FASTA was masked"
+fi
+assert_contains "vep_include_fasta=true but reference FASTA not found" "$W/run.stderr"
+assert_not_exists "$W/stub.log"
+assert_scratch_clean
+
+echo "==> VEP vep_include_fasta=true missing FASTA index fails closed"
+new_work vep_fasta_missing_fai
+mkdir -p "$W/fixtures/vep_cache"
+printf 'vcf\n' | gzip -c > "$W/fixtures/vep_input.vcf.gz"
+render_rule ensemblvep_vep "input[0]=fixtures/vep_input.vcf.gz" \
+    "config.vep_include_fasta=true" \
+    "config.fasta_fai=fixtures/missing.fa.fai" > "$W/rule.sh"
+if run_shell "$W" STUB_LOG="$W/stub.log"; then
+    fail "VEP vep_include_fasta=true: missing FASTA index was masked"
+fi
+assert_contains "vep_include_fasta=true but reference FASTA index not found" "$W/run.stderr"
+assert_not_exists "$W/stub.log"
+assert_scratch_clean
+
+echo "==> VEP vep_include_fasta mutation: omitted --fasta is observable"
+new_work vep_fasta_mutation
+mkdir -p "$W/fixtures/vep_cache"
+printf 'vcf\n' | gzip -c > "$W/fixtures/vep_input.vcf.gz"
+render_rule ensemblvep_vep "input[0]=fixtures/vep_input.vcf.gz" \
+    "config.vep_include_fasta=true" > "$W/rule.sh"
+python3 - "$W/rule.sh" <<'PY'
+import sys
+p = sys.argv[1]
+s = open(p, encoding='utf-8').read()
+old = '  VEP_ARGS+=(--fasta "$REF")\n'
+if old not in s:
+    raise SystemExit('VEP_FASTA mutation pattern not found')
+open(p, 'w', encoding='utf-8').write(s.replace(old, '', 1))
+PY
+if run_shell "$W" STUB_LOG="$W/stub.log" VEP_REQUIRE_FASTA=1; then
+    fail "VEP vep_include_fasta mutation: omitted --fasta was accepted"
+fi
+assert_contains "vep stub: --fasta required when vep_include_fasta=true" "$W/run.stderr"
+assert_not_contains "ARG:--fasta" "$W/stub.log"
+if find "$W/results/annotation" -name '*_VEP.ann.vcf.gz' 2>/dev/null | grep -q .; then
+    fail "VEP vep_include_fasta mutation: published output despite missing --fasta"
 fi
 assert_scratch_clean
 

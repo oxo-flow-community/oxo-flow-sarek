@@ -227,7 +227,8 @@ new_work strelka_germline
 printf 'fa\n' > "$W/fixtures/ref.fa"
 printf 'fa\n' > "$W/fixtures/ref.fa.fai"
 printf 'dict\n' > "$W/fixtures/ref.dict"
-render_rule strelka_germline "input[0]=fixtures/tumor.cram" > "$W/rule.sh"
+render_rule strelka_germline "input[0]=fixtures/tumor.cram" \
+    "input[1]=fixtures/target.bed.gz" "input[2]=fixtures/target.bed.gz.tbi" > "$W/rule.sh"
 run_shell "$W" STUB_LOG="$W/stub.log" \
     || { cat "$W/run.stderr" >&2; fail "strelka_germline failed"; }
 T="$W/results/variant_calling/strelka/test"
@@ -238,13 +239,16 @@ done
 assert_not_exists "$T/test.strelka.genome.SNP.vcf.gz"
 assert_contains "TOOL:configureStrelkaGermlineWorkflow.py" "$W/stub.log"
 assert_contains "TOOL:python" "$W/stub.log"
+assert_contains "ARG:--callRegions" "$W/stub.log"
+assert_not_contains "ARG:--exome" "$W/stub.log"
 assert_scratch_clean
 
 new_work strelka_germline_missing
 printf 'fa\n' > "$W/fixtures/ref.fa"
 printf 'fa\n' > "$W/fixtures/ref.fa.fai"
 printf 'dict\n' > "$W/fixtures/ref.dict"
-render_rule strelka_germline "input[0]=fixtures/tumor.cram" > "$W/rule.sh"
+render_rule strelka_germline "input[0]=fixtures/tumor.cram" \
+    "input[1]=fixtures/target.bed.gz" "input[2]=fixtures/target.bed.gz.tbi" > "$W/rule.sh"
 if run_shell "$W" STRELKA_OMIT=genome; then fail "strelka_germline: missing genome VCF was masked"; fi
 assert_contains "expected exactly one Strelka germline genome.*.vcf.gz" "$W/run.stderr"
 assert_not_exists "$W/results/variant_calling/strelka/test/test.strelka.genome.vcf.gz"
@@ -254,7 +258,8 @@ new_work strelka_somatic
 printf 'fa\n' > "$W/fixtures/ref.fa"
 printf 'fa\n' > "$W/fixtures/ref.fa.fai"
 printf 'dict\n' > "$W/fixtures/ref.dict"
-render_rule strelka_somatic "input[0]=fixtures/tumor.cram" "input[1]=fixtures/normal.cram" > "$W/rule.sh"
+render_rule strelka_somatic "input[0]=fixtures/tumor.cram" "input[1]=fixtures/normal.cram" \
+    "input[2]=fixtures/target.bed.gz" "input[3]=fixtures/target.bed.gz.tbi" > "$W/rule.sh"
 run_shell "$W" STUB_LOG="$W/stub.log" \
     || { cat "$W/run.stderr" >&2; fail "strelka_somatic failed"; }
 T="$W/results/variant_calling/strelkasomatic/test_vs_test2"
@@ -269,7 +274,8 @@ new_work strelka_somatic_missing
 printf 'fa\n' > "$W/fixtures/ref.fa"
 printf 'fa\n' > "$W/fixtures/ref.fa.fai"
 printf 'dict\n' > "$W/fixtures/ref.dict"
-render_rule strelka_somatic "input[0]=fixtures/tumor.cram" "input[1]=fixtures/normal.cram" > "$W/rule.sh"
+render_rule strelka_somatic "input[0]=fixtures/tumor.cram" "input[1]=fixtures/normal.cram" \
+    "input[2]=fixtures/target.bed.gz" "input[3]=fixtures/target.bed.gz.tbi" > "$W/rule.sh"
 if run_shell "$W" STRELKA_OMIT=snvs; then fail "strelka_somatic: missing snvs output was masked"; fi
 assert_contains "Strelka somatic output missing or empty" "$W/run.stderr"
 assert_scratch_clean
@@ -757,15 +763,16 @@ echo "  orientation model / FilterMutectCalls stats+priors / GetPileupSummaries 
 
 echo "==> GenomicsDB joint + scatter declared GVCF inputs and workspace cleanup"
 new_work genomicsdb_joint
-printf 'chr1\t1000\t60\t70\t71\n' > "$W/fixtures/ref.fa.fai"
-mkdir -p "$W/results/variant_calling/haplotypecaller/test" \
+mkdir -p "$W/results/intervals" \
+         "$W/results/variant_calling/haplotypecaller/test" \
          "$W/results/variant_calling/haplotypecaller/test2" \
          "$W/results/variant_calling/haplotypecaller/joint_variant_calling/whole_genome.joint"
+printf 'chr1\t0\t1000\n' > "$W/results/intervals/target.bed"
 printf 'gvcf\n' > "$W/results/variant_calling/haplotypecaller/test/test.haplotypecaller.g.vcf.gz"
 printf 'gvcf\n' > "$W/results/variant_calling/haplotypecaller/test2/test2.haplotypecaller.g.vcf.gz"
 printf 'stale\n' > "$W/results/variant_calling/haplotypecaller/joint_variant_calling/whole_genome.joint/stale.txt"
 render_rule gatk_genomicsdbimport \
-    "input[0]=fixtures/ref.fa.fai" \
+    "input[0]=results/intervals/target.bed" \
     "input[1]=results/variant_calling/haplotypecaller/test/test.haplotypecaller.g.vcf.gz" \
     "input[2]=results/variant_calling/haplotypecaller/test2/test2.haplotypecaller.g.vcf.gz" > "$W/rule.sh"
 run_shell "$W" STUB_LOG="$W/stub.log" \
@@ -776,20 +783,25 @@ assert_not_exists "$J/stale.txt"
 assert_eq "$(grep -c '^ARG:--variant$' "$W/stub.log")" "2" "joint GenomicsDB variant count"
 assert_contains "ARG:GenomicsDBImport" "$W/stub.log"
 assert_contains "ARG:--intervals" "$W/stub.log"
+assert_eq "$(next_arg "$W/stub.log" --intervals)" "results/intervals/target.bed" "joint GenomicsDB target intervals"
+assert_contains "ARG:--bypass-feature-reader" "$W/stub.log"
+assert_not_contains "ARG:--merge-input-intervals" "$W/stub.log"
 assert_scratch_clean
 
 new_work genomicsdb_zero
-printf 'chr1\t1000\t60\t70\t71\n' > "$W/fixtures/ref.fa.fai"
-render_rule gatk_genomicsdbimport "input[0]=fixtures/ref.fa.fai" > "$W/rule.sh"
+mkdir -p "$W/results/intervals"
+printf 'chr1\t0\t1000\n' > "$W/results/intervals/target.bed"
+render_rule gatk_genomicsdbimport "input[0]=results/intervals/target.bed" > "$W/rule.sh"
 if run_shell "$W"; then fail "GenomicsDBImport: zero GVCF inputs were accepted"; fi
 assert_contains "no HaplotypeCaller GVCF inputs were expanded" "$W/run.stderr"
 assert_not_exists "$W/results/variant_calling/haplotypecaller/joint_variant_calling/whole_genome.joint/callset.json"
 assert_scratch_clean
 
 new_work genomicsdb_missing
-printf 'chr1\t1000\t60\t70\t71\n' > "$W/fixtures/ref.fa.fai"
+mkdir -p "$W/results/intervals"
+printf 'chr1\t0\t1000\n' > "$W/results/intervals/target.bed"
 render_rule gatk_genomicsdbimport \
-    "input[0]=fixtures/ref.fa.fai" \
+    "input[0]=results/intervals/target.bed" \
     "input[1]=results/variant_calling/haplotypecaller/test/missing.g.vcf.gz" > "$W/rule.sh"
 if run_shell "$W"; then fail "GenomicsDBImport: missing GVCF input was masked"; fi
 assert_contains "GVCF input missing or empty" "$W/run.stderr"
@@ -898,7 +910,7 @@ for wes in true false; do
     printf 'fa\n' > "$W/fixtures/ref.fa"
     printf 'fa\n' > "$W/fixtures/ref.fa.fai"
     printf 'dict\n' > "$W/fixtures/ref.dict"
-    render_rule deepvariant "input[0]=fixtures/tumor.cram" "config.wes=$wes" > "$W/rule.sh"
+    render_rule deepvariant "input[0]=fixtures/tumor.cram" "input[1]=fixtures/target.bed" "config.wes=$wes" > "$W/rule.sh"
     run_shell "$W" STUB_LOG="$W/stub.log" \
         || { cat "$W/run.stderr" >&2; fail "deepvariant wes=$wes failed"; }
     T="$W/results/variant_calling/deepvariant/test"
@@ -906,6 +918,11 @@ for wes in true false; do
              test.deepvariant.g.vcf.gz test.deepvariant.g.vcf.gz.tbi; do
         assert_nonempty "$T/$f"
     done
+    assert_contains "ARG:--regions=" "$W/stub.log"
+    case "$(grep '^ARG:--regions=' "$W/stub.log")" in
+        *target.bed) ;;
+        *) fail "deepvariant wes=$wes: --regions does not point at the target BED" ;;
+    esac
     if [ "$wes" = true ]; then
         assert_contains "ARG:--model_type=WES" "$W/stub.log"
         assert_not_contains "ARG:--model_type=WGS" "$W/stub.log"
@@ -913,13 +930,14 @@ for wes in true false; do
         assert_contains "ARG:--model_type=WGS" "$W/stub.log"
         assert_not_contains "ARG:--model_type=WES" "$W/stub.log"
     fi
+    assert_not_contains "ARG:--par_regions_bed" "$W/stub.log"
     assert_scratch_clean
 done
 new_work deepvariant_missing
 printf 'fa\n' > "$W/fixtures/ref.fa"
 printf 'fa\n' > "$W/fixtures/ref.fa.fai"
 printf 'dict\n' > "$W/fixtures/ref.dict"
-render_rule deepvariant "input[0]=fixtures/tumor.cram" > "$W/rule.sh"
+render_rule deepvariant "input[0]=fixtures/tumor.cram" "input[1]=fixtures/target.bed" > "$W/rule.sh"
 if run_shell "$W" DEEPVARIANT_OMIT=vcf; then fail "deepvariant: missing VCF output was masked"; fi
 assert_contains "run_deepvariant did not produce required output" "$W/run.stderr"
 assert_not_exists "$W/results/variant_calling/deepvariant/test/test.deepvariant.vcf.gz"

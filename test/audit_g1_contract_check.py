@@ -336,9 +336,11 @@ def check_workflow(wf_text):
         bad("workflow: stale false comment about tumor-only orientation modeling remains")
 
     # ---- 9. GenomicsDB fixed inputs + GVCF expansion -----------------------
-    for name, fixed_input in (
-            ("gatk_genomicsdbimport", "{config.fasta_fai}"),
-            ("gatk_genomicsdbimport_scatter", "{config.out_dir}/intervals/{chr}.bed.gz")):
+    for name, fixed_input, skip_needle in (
+            ("gatk_genomicsdbimport", "{config.out_dir}/intervals/target.bed",
+             'if [ "$v" = "$FIXED_INPUT" ]; then continue; fi'),
+            ("gatk_genomicsdbimport_scatter", "{config.out_dir}/intervals/{chr}.bed.gz",
+             'if [ "$v" = "{config.out_dir}/intervals/{chr}.bed.gz" ]; then continue; fi')):
         if not need_rule(name):
             continue
         if fixed_input not in inputs(name):
@@ -352,7 +354,7 @@ def check_workflow(wf_text):
         sh = shell(name)
         for needle in (
                 "for v in {input}; do",
-                'if [ "$v" = "' + fixed_input + '" ]; then continue; fi',
+                skip_needle,
                 'GVCF_ARGS+=(--variant "$v")',
                 "GVCF_COUNT",
                 'rm -rf "$JOINT_DIR"',
@@ -364,6 +366,9 @@ def check_workflow(wf_text):
             bad(name + ": still globs GVCFs in shell instead of declared inputs")
         if not any("callset.json" in o for o in outputs(name)):
             bad(name + ": output must be the workspace callset.json")
+        for flag in ("--bypass-feature-reader", "--merge-input-intervals"):
+            if flag + ")" not in sh and flag not in sh:
+                bad(name + ": missing upstream GenomicsDBImport flag " + flag)
 
     # ---- 10. Scatter CRAM/BAM merge + restored non-joint scatter rules -----
     msh = shell("merge_index_samtools")

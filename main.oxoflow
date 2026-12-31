@@ -69,6 +69,10 @@ vep_species = "homo_sapiens"
 # appended by conf/modules/annotate.config), so annotation semantics match
 # upstream; override in [config] or via --arg to change it.
 vep_custom_args = "--everything --filter_common --per_gene --total_length --offline --format vcf"
+# Upstream params.vep_include_fasta (default false): true stages config.fasta
+# (+ .fai) and passes --fasta <fasta> to every vep invocation; false (default)
+# omits --fasta, matching upstream module/nf-core/ensemblvep/vep/main.nf.
+vep_include_fasta = false
 # The VEP cache version must match the VEP binary in envs/vep.yaml
 # (upstream's image pins 116; this env ships ensembl-vep 112, whose
 # cache format is version-locked — a 116 cache is unreadable).
@@ -119,6 +123,13 @@ skip_multiqc = false
 # clearly marked placeholders (not bundled data) — point them at your local
 # bundle in [config] or override them via --arg; rule shells fail fast with
 # a clear message when a configured reference file is missing.
+# Target intervals BED (upstream params.intervals). Empty (default) matches
+# upstream BUILD_INTERVALS: prepare_intervals derives a whole-genome BED from
+# config.fasta_fai (one 0-based [0, contig_length) interval per contig). A
+# user BED must be uncompressed, tab-separated, coordinate-sorted and grouped
+# by contig; it is passed to region-scoped callers as a single combined BED
+# (upstream also bedtools-sorts and splits it into duration-binned chunks).
+intervals = ""
 fasta = "REPLACE_WITH_GRCh38_BUNDLE/Sequence/WholeGenomeFasta/Homo_sapiens_assembly38.fasta"
 fasta_fai = "REPLACE_WITH_GRCh38_BUNDLE/Sequence/WholeGenomeFasta/Homo_sapiens_assembly38.fasta.fai"
 dict = "REPLACE_WITH_GRCh38_BUNDLE/Sequence/WholeGenomeFasta/Homo_sapiens_assembly38.dict"
@@ -181,12 +192,16 @@ call_msisensorpro = false
 msisensorpro_scan_ready = false
 msisensorpro_scan = "REPLACE_WITH_GRCh38_BUNDLE/Annotation/MSIsensorPro/Homo_sapiens_assembly38.msisensor_scan.list"
 # CNVkit CNV calling (upstream BAM_VARIANT_CALLING_CNVKIT: CNVKIT_BATCH ->
-# CNVKIT_CALL -> CNVKIT_EXPORT + CNVKIT_GENEMETRICS). Uses the wes flag for
-# the hybrid/wgs batch method switch. cnvkit_targets is the upstream
-# intervals_bed_combined target BED: required for WES hybrid when building a
-# new reference (cnvkit.py batch --method hybrid requires --targets), optional
-# for WGS (without it cnvkit derives whole-genome access from the FASTA and
-# writes an empty antitarget BED by design).
+# CNVKIT_CALL -> CNVKIT_EXPORT + CNVKIT_GENEMETRICS). The port implements the
+# paired tumor-normal branch only: cnvkit_batch (hybrid/wgs by wes, always
+# --output-reference my_reference.cnn), cnvkit_genemetrics, and cnvkit_export;
+# upstream also runs germline (normal-only) and tumor-only modes and a
+# separate CNVKIT_CALL process (germline --filter ci; mode-specific
+# .germline/.somatic/.tumor_only.call prefixes). cnvkit_targets supplies
+# --targets when non-empty (required for WES hybrid, optional for WGS);
+# upstream passes intervals_bed_combined there. Without targets cnvkit
+# derives whole-genome access from the FASTA and writes an empty antitarget
+# BED by design.
 call_cnvkit = false
 cnvkit_targets = ""
 # LoFreq SNV/indel (upstream BAM_VARIANT_CALLING_TUMOR_ONLY_LOFREQ:
@@ -282,8 +297,11 @@ recal_index_ext = "cram.crai"
 umi_read_structure = ""
 group_by_umi_strategy = "Adjacency"   # upstream params.group_by_umi_strategy
 
-# Joint germline: the port runs without interval scatter; a single whole-genome
-# interval is built from the fasta .fai (upstream: per-contig BED_PREPARE_INTERVALS)
+# Joint germline: prepare_intervals always builds the combined target BED
+# (config.intervals or whole-genome contigs from the fasta .fai; upstream
+# PREPARE_INTERVALS/BUILD_INTERVALS). The joint GenomicsDBImport rule consumes
+# that single combined BED; per-chromosome scatter is the separate
+# scatter_gatk branch (one interval per chromosome from config.chromosomes).
 joint_interval_name = "whole_genome"
 
 # Optional per-chromosome scatter/gather branch (default off). When
@@ -305,6 +323,69 @@ chromosomes = [
 [[sample_groups]]
 name = "cohort"
 samples = ["test", "test2"]
+
+# ---------------------------------------------------------------------------
+# Target intervals — upstream PREPARE_INTERVALS (BUILD_INTERVALS over the
+# fasta .fai -> CREATE_INTERVALS_BED -> TABIX_BGZIPTABIX_INTERVAL_COMBINED).
+# Produces one combined BED plus its bgzip/tabix copy in results/intervals/:
+#   target.bed      uncompressed (DeepVariant --regions, LoFreq -l, samtools
+#                   mpileup -l, GenomicsDBImport --intervals)
+#   target.bed.gz   bgzip+tabix (Strelka --callRegions, Manta --callRegions)
+# Source: config.intervals when set, otherwise every contig of config.fasta_fai
+# (upstream default no_intervals=false). Upstream splits the BED into
+# duration-binned chunks and scatters over them; the port passes the single
+# combined BED (same region set; see README deviations). depends_on
+# samtools_faidx orders the prepare_reference faidx job before this rule when
+# prepare_reference=true; the dependency is ignored when that rule is skipped.
+# ---------------------------------------------------------------------------
+[[rules]]
+name = "prepare_intervals"
+input = []
+depends_on = ["samtools_faidx"]
+output = [
+  "{config.out_dir}/intervals/target.bed",
+  "{config.out_dir}/intervals/target.bed.gz",
+  "{config.out_dir}/intervals/target.bed.gz.tbi",
+]
+description = "Build the target intervals BED (upstream PREPARE_INTERVALS/BUILD_INTERVALS: config.intervals or whole-genome contigs from config.fasta_fai) plus bgzip/tabix copy"
+when = "true"
+log = "logs/prepare_intervals.log"
+shell = """
+set -euo pipefail
+SCRATCH=$(mktemp -d "${TMPDIR:-/tmp}/sarek.prepare_intervals.cohort.XXXXXX") || exit 1
+trap 'rm -rf "$SCRATCH"' EXIT
+export TMPDIR="$SCRATCH/tmp"
+mkdir -p "$SCRATCH/tmp" "$SCRATCH/ref" "$SCRATCH/res" || exit 1
+die() { echo "ERROR: $*" >&2; exit 1; }
+abspath() { if [ -z "$1" ]; then echo "ERROR: empty path passed to abspath" >&2; return 1; fi; case "$1" in /*) printf '%s' "$1" ;; *) printf '%s/%s' "$PWD" "$1" ;; esac; }
+TARGET={config.out_dir}/intervals
+mkdir -p "$TARGET"
+rm -f "$TARGET/target.bed" "$TARGET/target.bed.gz" "$TARGET/target.bed.gz.tbi"
+INTERVALS="{config.intervals}"
+if [ -n "$INTERVALS" ]; then
+  [ -f "$INTERVALS" ] || die "target intervals BED not found: $INTERVALS (set [config] intervals or pass --arg intervals=...)"
+  [ -s "$INTERVALS" ] || die "target intervals BED is empty: $INTERVALS"
+  cp -L "$(abspath "$INTERVALS")" "$SCRATCH/res/target.bed"
+else
+  [ -f "{config.fasta_fai}" ] || die "reference FASTA index not found: {config.fasta_fai} (set [config] fasta_fai or pass --arg fasta_fai=...)"
+  ln -sf "$(abspath "{config.fasta_fai}")" "$SCRATCH/ref/reference.fasta.fai"
+  awk 'BEGIN{{FS="\t"; OFS="\t"}} {{print $1, "0", $2}}' "$SCRATCH/ref/reference.fasta.fai" > "$SCRATCH/res/target.bed"
+fi
+[ -s "$SCRATCH/res/target.bed" ] || die "target intervals BED is empty after preparation"
+awk 'BEGIN{{FS="\t"; n=0}} {{if (NF < 3 || $2 !~ /^[0-9]+$/ || $3 !~ /^[0-9]+$/ || $3 <= $2) exit 1; if ($1 == prev && $2 < prev_start) exit 1; prev=$1; prev_start=$2; n++}} END{{if (n == 0) exit 1}}' "$SCRATCH/res/target.bed" || die "target intervals must be a non-empty tab-separated coordinate-sorted BED (grouped by contig, ascending starts): {config.intervals}"
+bgzip -c "$SCRATCH/res/target.bed" > "$SCRATCH/res/target.bed.gz"
+[ -s "$SCRATCH/res/target.bed.gz" ] || die "bgzip did not produce target.bed.gz"
+tabix -p bed "$SCRATCH/res/target.bed.gz"
+[ -s "$SCRATCH/res/target.bed.gz.tbi" ] || die "tabix did not produce target.bed.gz.tbi"
+mv "$SCRATCH/res/target.bed" "$SCRATCH/res/target.bed.gz" "$SCRATCH/res/target.bed.gz.tbi" "$TARGET/"
+"""
+
+[rules.resources]
+threads = 1
+memory = "2G"
+
+[rules.environment]
+conda = "envs/samtools.yaml"
 
 # ---------------------------------------------------------------------------
 # Reference preparation — upstream subworkflows/local/prepare_genome (runs
@@ -2467,17 +2548,24 @@ memory = "1G"
 [rules.environment]
 conda = "envs/samtools.yaml"
 
-# Strelka2 germline (upstream BAM_VARIANT_CALLING_SINGLE_STRELKA)
+# Strelka2 germline (upstream BAM_VARIANT_CALLING_SINGLE_STRELKA) passes
+# upstream's --callRegions <bgzip+tabix target BED> and --exome when
+# wes=true (upstream ext.args params.wes ? '--exome' : ''); target.bed.gz/.tbi
+# come from prepare_intervals and are staged/validated in scratch.
 [[rules]]
 name = "strelka_germline"
-input = ["{config.out_dir}/recalibrated/{sample}/{sample}.recal.{config.alignment_ext}"]
+input = [
+  "{config.out_dir}/recalibrated/{sample}/{sample}.recal.{config.alignment_ext}",
+  "{config.out_dir}/intervals/target.bed.gz",
+  "{config.out_dir}/intervals/target.bed.gz.tbi",
+]
 output = [
   "{config.out_dir}/variant_calling/strelka/{sample}/{sample}.strelka.genome.vcf.gz",
   "{config.out_dir}/variant_calling/strelka/{sample}/{sample}.strelka.genome.vcf.gz.tbi",
   "{config.out_dir}/variant_calling/strelka/{sample}/{sample}.strelka.variants.vcf.gz",
   "{config.out_dir}/variant_calling/strelka/{sample}/{sample}.strelka.variants.vcf.gz.tbi",
 ]
-description = "Strelka2 germline variant calling (nf-core STRELKA_GERMLINE; ext.prefix '{meta.id}.strelka'; email-check disabled via sed)"
+description = "Strelka2 germline variant calling (nf-core STRELKA_GERMLINE; --callRegions target BED, --exome when wes=true; ext.prefix '{meta.id}.strelka'; email-check disabled via sed)"
 when = "config.call_strelka"
 log = "logs/strelka_germline.log"
 shell = """
@@ -2497,8 +2585,17 @@ ln -sf "$(abspath "{config.fasta_fai}")" "$SCRATCH/ref/reference.fasta.fai"
 REF_FAI="$SCRATCH/ref/reference.fasta.fai"
 [ -f "{config.dict}" ] || die "reference sequence dictionary not found: {config.dict} (set [config] dict or pass --arg dict=...)"
 ln -sf "$(abspath "{config.dict}")" "$SCRATCH/ref/reference.dict"
+[ -s "{input[1]}" ] || die "target interval BED not found or empty: {input[1]} (run prepare_intervals)"
+ln -sf "$(abspath "{input[1]}")" "$SCRATCH/ref/target.bed.gz"
+TARGET_BED="$SCRATCH/ref/target.bed.gz"
+[ -s "{input[2]}" ] || die "target interval BED index not found or empty: {input[2]} (run prepare_intervals)"
+ln -sf "$(abspath "{input[2]}")" "$SCRATCH/ref/target.bed.gz.tbi"
+STRELKA_ARGS=(--bam {input[0]} --referenceFasta "$REF" --callRegions "$TARGET_BED")
+if [ "{config.wes}" = "true" ]; then STRELKA_ARGS+=(--exome); fi
+STRELKA_ARGS+=(--runDir "$SCRATCH/strelka")
 mkdir -p {config.out_dir}/variant_calling/strelka/{sample}
-configureStrelkaGermlineWorkflow.py --bam {input[0]} --referenceFasta "$REF" --runDir "$SCRATCH/strelka"
+rm -f {config.out_dir}/variant_calling/strelka/{sample}/{sample}.strelka.genome.vcf.gz {config.out_dir}/variant_calling/strelka/{sample}/{sample}.strelka.genome.vcf.gz.tbi {config.out_dir}/variant_calling/strelka/{sample}/{sample}.strelka.variants.vcf.gz {config.out_dir}/variant_calling/strelka/{sample}/{sample}.strelka.variants.vcf.gz.tbi
+configureStrelkaGermlineWorkflow.py "${STRELKA_ARGS[@]}"
 sed -i.bak s/"isEmail = isLocalSmtp()"/"isEmail = False"/g "$SCRATCH/strelka/runWorkflow.py"
 rm -f "$SCRATCH/strelka/runWorkflow.py.bak"
 python "$SCRATCH/strelka/runWorkflow.py" -m local -j {effective_threads}
@@ -2527,16 +2624,22 @@ memory = "24G"
 [rules.environment]
 conda = "envs/strelka.yaml"
 
-# Manta germline (upstream BAM_VARIANT_CALLING_GERMLINE_MANTA; only the
-# diploid SV calls are published upstream — candidates stay in the workdir)
+# Manta germline (upstream BAM_VARIANT_CALLING_GERMLINE_MANTA; --callRegions
+# combined target BED, --exome when wes=true per conf/modules/manta.config;
+# only the diploid SV calls are published upstream — candidates stay in the
+# workdir)
 [[rules]]
 name = "manta_germline"
-input = ["{config.out_dir}/recalibrated/{sample}/{sample}.recal.{config.alignment_ext}"]
+input = [
+  "{config.out_dir}/recalibrated/{sample}/{sample}.recal.{config.alignment_ext}",
+  "{config.out_dir}/intervals/target.bed.gz",
+  "{config.out_dir}/intervals/target.bed.gz.tbi",
+]
 output = [
   "{config.out_dir}/variant_calling/manta/{sample}/{sample}.manta.diploid_sv.vcf.gz",
   "{config.out_dir}/variant_calling/manta/{sample}/{sample}.manta.diploid_sv.vcf.gz.tbi",
 ]
-description = "Manta germline structural variant calling (nf-core MANTA_GERMLINE; ext.prefix '{meta.id}.manta'; only diploid_sv published upstream)"
+description = "Manta germline structural variant calling (nf-core MANTA_GERMLINE; --callRegions target BED, --exome when wes=true; ext.prefix '{meta.id}.manta'; only diploid_sv published upstream)"
 when = "config.call_manta"
 log = "logs/manta_germline.log"
 shell = """
@@ -2556,11 +2659,23 @@ ln -sf "$(abspath "{config.fasta_fai}")" "$SCRATCH/ref/reference.fasta.fai"
 REF_FAI="$SCRATCH/ref/reference.fasta.fai"
 [ -f "{config.dict}" ] || die "reference sequence dictionary not found: {config.dict} (set [config] dict or pass --arg dict=...)"
 ln -sf "$(abspath "{config.dict}")" "$SCRATCH/ref/reference.dict"
+[ -s "{input[1]}" ] || die "target interval BED not found or empty: {input[1]} (run prepare_intervals)"
+ln -sf "$(abspath "{input[1]}")" "$SCRATCH/ref/target.bed.gz"
+TARGET_BED="$SCRATCH/ref/target.bed.gz"
+[ -s "{input[2]}" ] || die "target interval BED index not found or empty: {input[2]} (run prepare_intervals)"
+ln -sf "$(abspath "{input[2]}")" "$SCRATCH/ref/target.bed.gz.tbi"
+MANTA_ARGS=(--bam {input[0]} --reference "$REF" --callRegions "$TARGET_BED")
+if [ "{config.wes}" = "true" ]; then MANTA_ARGS+=(--exome); fi
+MANTA_ARGS+=(--runDir "$SCRATCH/manta")
 mkdir -p {config.out_dir}/variant_calling/manta/{sample}
-configManta.py --bam {input[0]} --reference "$REF" --runDir "$SCRATCH/manta"
+rm -f {config.out_dir}/variant_calling/manta/{sample}/{sample}.manta.diploid_sv.vcf.gz {config.out_dir}/variant_calling/manta/{sample}/{sample}.manta.diploid_sv.vcf.gz.tbi
+configManta.py "${MANTA_ARGS[@]}"
 python "$SCRATCH/manta/runWorkflow.py" -m local -j {effective_threads}
-mv "$SCRATCH/manta/results/variants/diploidSV.vcf.gz" "$SCRATCH/res/{sample}.manta.diploid_sv.vcf.gz"
-mv "$SCRATCH/manta/results/variants/diploidSV.vcf.gz.tbi" "$SCRATCH/res/{sample}.manta.diploid_sv.vcf.gz.tbi"
+src="$SCRATCH/manta/results/variants/diploidSV.vcf.gz"
+[ -s "$src" ] || die "Manta germline output missing or empty: $src"
+[ -s "${src}.tbi" ] || die "Manta germline output index missing or empty: ${src}.tbi"
+mv "$src" "$SCRATCH/res/{sample}.manta.diploid_sv.vcf.gz"
+mv "${src}.tbi" "$SCRATCH/res/{sample}.manta.diploid_sv.vcf.gz.tbi"
 mv "$SCRATCH/res"/{sample}.manta.diploid_sv.vcf.gz* {config.out_dir}/variant_calling/manta/{sample}/
 """
 
@@ -3578,12 +3693,18 @@ conda = "envs/gatk4.yaml"
 
 # STRELKA2 somatic (upstream BAM_VARIANT_CALLING_STRELKA; paired only —
 # configureStrelkaSomaticWorkflow.py requires a normal BAM, matching
-# upstream where tumor-only skips Strelka)
+# upstream where tumor-only skips Strelka). Upstream STRELKA_SOMATIC passes
+# --callRegions <bgzip+tabix target BED>, --exome when wes=true, and
+# --indelCandidates <MANTA_SOMATIC candidate_small_indels VCF> whenever Manta
+# is part of the run (tools includes manta); the candidate is consumed from
+# manta_somatic's declared intermediates output and depends_on orders it.
 [[rules]]
 name = "strelka_somatic"
 input = [
   "{config.out_dir}/recalibrated/{experiment}/{experiment}.recal.{config.alignment_ext}",
   "{config.out_dir}/recalibrated/{control}/{control}.recal.{config.alignment_ext}",
+  "{config.out_dir}/intervals/target.bed.gz",
+  "{config.out_dir}/intervals/target.bed.gz.tbi",
 ]
 output = [
   "{config.out_dir}/variant_calling/strelkasomatic/{experiment}_vs_{control}/{experiment}_vs_{control}.strelka.somatic_snvs.vcf.gz",
@@ -3591,8 +3712,9 @@ output = [
   "{config.out_dir}/variant_calling/strelkasomatic/{experiment}_vs_{control}/{experiment}_vs_{control}.strelka.somatic_indels.vcf.gz",
   "{config.out_dir}/variant_calling/strelkasomatic/{experiment}_vs_{control}/{experiment}_vs_{control}.strelka.somatic_indels.vcf.gz.tbi",
 ]
-description = "Somatic SNV/indel calling with Strelka2 (nf-core STRELKA_SOMATIC; email-check disabled via sed)"
+description = "Somatic SNV/indel calling with Strelka2 (nf-core STRELKA_SOMATIC; --callRegions target BED, --exome when wes=true, --indelCandidates from manta_somatic when call_manta_somatic=true; email-check disabled via sed)"
 when = "config.call_strelka_somatic && wildcard.control != ''"
+depends_on = ["manta_somatic"]
 log = "logs/strelka_somatic_{experiment}_vs_{control}.log"
 shell = """
 set -euo pipefail
@@ -3611,8 +3733,25 @@ ln -sf "$(abspath "{config.fasta_fai}")" "$SCRATCH/ref/reference.fasta.fai"
 REF_FAI="$SCRATCH/ref/reference.fasta.fai"
 [ -f "{config.dict}" ] || die "reference sequence dictionary not found: {config.dict} (set [config] dict or pass --arg dict=...)"
 ln -sf "$(abspath "{config.dict}")" "$SCRATCH/ref/reference.dict"
+[ -s "{input[2]}" ] || die "target interval BED not found or empty: {input[2]} (run prepare_intervals)"
+ln -sf "$(abspath "{input[2]}")" "$SCRATCH/ref/target.bed.gz"
+TARGET_BED="$SCRATCH/ref/target.bed.gz"
+[ -s "{input[3]}" ] || die "target interval BED index not found or empty: {input[3]} (run prepare_intervals)"
+ln -sf "$(abspath "{input[3]}")" "$SCRATCH/ref/target.bed.gz.tbi"
+STRELKA_ARGS=(--normalBam {input[1]} --tumorBam {input[0]} --referenceFasta "$REF" --callRegions "$TARGET_BED")
+if [ "{config.wes}" = "true" ]; then STRELKA_ARGS+=(--exome); fi
+if [ "{config.call_manta_somatic}" = "true" ]; then
+  INDEL_CAND="{config.out_dir}/intermediates/variant_calling/mantasomatic/{experiment}_vs_{control}/{experiment}_vs_{control}.manta.candidate_small_indels.vcf.gz"
+  [ -s "$INDEL_CAND" ] || die "call_manta_somatic=true but Manta candidate small indels VCF is missing: $INDEL_CAND (manta_somatic must run first)"
+  [ -s "${INDEL_CAND}.tbi" ] || die "call_manta_somatic=true but Manta candidate small indels VCF index is missing: ${INDEL_CAND}.tbi"
+  ln -sf "$(abspath "$INDEL_CAND")" "$SCRATCH/ref/manta.candidate_small_indels.vcf.gz"
+  ln -sf "$(abspath "${INDEL_CAND}.tbi")" "$SCRATCH/ref/manta.candidate_small_indels.vcf.gz.tbi"
+  STRELKA_ARGS+=(--indelCandidates "$SCRATCH/ref/manta.candidate_small_indels.vcf.gz")
+fi
+STRELKA_ARGS+=(--runDir "$SCRATCH/strelka_somatic")
 mkdir -p {config.out_dir}/variant_calling/strelkasomatic/{experiment}_vs_{control}
-configureStrelkaSomaticWorkflow.py --normalBam {input[1]} --tumorBam {input[0]} --referenceFasta "$REF" --runDir "$SCRATCH/strelka_somatic"
+rm -f {config.out_dir}/variant_calling/strelkasomatic/{experiment}_vs_{control}/{experiment}_vs_{control}.strelka.somatic_snvs.vcf.gz {config.out_dir}/variant_calling/strelkasomatic/{experiment}_vs_{control}/{experiment}_vs_{control}.strelka.somatic_snvs.vcf.gz.tbi {config.out_dir}/variant_calling/strelkasomatic/{experiment}_vs_{control}/{experiment}_vs_{control}.strelka.somatic_indels.vcf.gz {config.out_dir}/variant_calling/strelkasomatic/{experiment}_vs_{control}/{experiment}_vs_{control}.strelka.somatic_indels.vcf.gz.tbi
+configureStrelkaSomaticWorkflow.py "${STRELKA_ARGS[@]}"
 sed -i.bak s/"isEmail = isLocalSmtp()"/"isEmail = False"/g "$SCRATCH/strelka_somatic/runWorkflow.py"
 rm -f "$SCRATCH/strelka_somatic/runWorkflow.py.bak"
 python "$SCRATCH/strelka_somatic/runWorkflow.py" -m local -j {effective_threads}
@@ -3763,8 +3902,10 @@ conda = "envs/muse.yaml"
 # is no paired lofreq leg in bam_variant_calling_somatic_all). LOFREQ_
 # CALLPARALLEL is process_high (12 cpus / 72GB). The module converts CRAM
 # inputs to BAM with samtools view first (lofreq cannot read CRAM natively)
-# and deletes the converted BAM afterwards; interval scatter/MergeVcfs is not
-# ported (the port runs without interval scatter, like the germline chain).
+# and deletes the converted BAM afterwards. LOFREQ_CALLPARALLEL passes
+# `-l <intervals BED>` per interval chunk; the port passes the combined
+# prepare_intervals target.bed instead of scattering and running MergeVcfs
+# per interval (interval scatter/MergeVcfs is not ported).
 # The port fans out over every cohort sample — pair members are already
 # covered (upstream runs the same single-sample call on each pair member via
 # the germline path), and tumor-only samples are in the cohort too.
@@ -3774,12 +3915,13 @@ input = [
   "{config.out_dir}/recalibrated/{sample}/{sample}.recal.{config.alignment_ext}",
   "{config.fasta}",
   "{config.fasta_fai}",
+  "{config.out_dir}/intervals/target.bed",
 ]
 output = [
   "{config.out_dir}/variant_calling/lofreq/{sample}/{sample}.lofreq.vcf.gz",
   "{config.out_dir}/variant_calling/lofreq/{sample}/{sample}.lofreq.vcf.gz.tbi",
 ]
-description = "LoFreq variant calling with call-parallel (nf-core LOFREQ_CALLPARALLEL; ext.args --call-indels, CRAM converted to BAM first)"
+description = "LoFreq variant calling with call-parallel (nf-core LOFREQ_CALLPARALLEL; ext.args --call-indels, -l target intervals BED, CRAM converted to BAM first)"
 when = "config.call_lofreq"
 log = "logs/lofreq_call_{sample}.log"
 shell = """
@@ -3799,10 +3941,15 @@ ln -sf "$(abspath "{config.fasta_fai}")" "$SCRATCH/ref/reference.fasta.fai"
 REF_FAI="$SCRATCH/ref/reference.fasta.fai"
 [ -f "{config.dict}" ] || die "reference sequence dictionary not found: {config.dict} (set [config] dict or pass --arg dict=...)"
 ln -sf "$(abspath "{config.dict}")" "$SCRATCH/ref/reference.dict"
+[ -s "{input[3]}" ] || die "target interval BED not found or empty: {input[3]} (run prepare_intervals)"
+ln -sf "$(abspath "{input[3]}")" "$SCRATCH/ref/target.bed"
+TARGET_BED="$SCRATCH/ref/target.bed"
 mkdir -p {config.out_dir}/variant_calling/lofreq/{sample}
+rm -f {config.out_dir}/variant_calling/lofreq/{sample}/{sample}.lofreq.vcf.gz {config.out_dir}/variant_calling/lofreq/{sample}/{sample}.lofreq.vcf.gz.tbi
 samtools view -T "$REF" --fai-reference "$REF_FAI" {input[0]} -@ {effective_threads} -o "$SCRATCH/converted.bam"
 samtools index "$SCRATCH/converted.bam"
-lofreq call-parallel --pp-threads {effective_threads} --call-indels -f "$REF" -o "$SCRATCH/res/{sample}.lofreq.vcf.gz" "$SCRATCH/converted.bam"
+LOFREQ_ARGS=(call-parallel --pp-threads {effective_threads} --call-indels -l "$TARGET_BED" -f "$REF" -o "$SCRATCH/res/{sample}.lofreq.vcf.gz" "$SCRATCH/converted.bam")
+lofreq "${LOFREQ_ARGS[@]}"
 rm "$SCRATCH/converted.bam" "$SCRATCH/converted.bam.bai"
 tabix -p vcf "$SCRATCH/res/{sample}.lofreq.vcf.gz"
 mv "$SCRATCH/res/{sample}.lofreq.vcf.gz" "$SCRATCH/res/{sample}.lofreq.vcf.gz.tbi" {config.out_dir}/variant_calling/lofreq/{sample}/
@@ -4081,20 +4228,34 @@ memory = "72G"
 [rules.environment]
 conda = "envs/msisensorpro.yaml"
 
-# CNVkit CNV calling (upstream BAM_VARIANT_CALLING_CNVKIT: CNVKIT_BATCH with
-# generate_pon=false -> CNVKIT_CALL -> CNVKIT_EXPORT (args "vcf", prefix
-# {pair}.cnvcall) + CNVKIT_GENEMETRICS). CNVKIT_BATCH runs per pair (meta.id
-# = {pair} upstream — the cram channel is pair-shaped, tumor first then
-# normal; indexes are unused, the module re-indexes internally after samtools
-# CRAM->BAM conversion). ext.args = wes ? "--method hybrid --diagram --scatter"
-# : "--method wgs --diagram --scatter" via bash-level substitution (no ternary
-# in oxoflow). CRAM inputs are converted with samtools view first (the module
-# runs samtools only when inputs are CRAM — cnvkit runs natively on CRAM but
-# is prohibitively slow). All outputs publish upstream to
-# variant_calling/cnvkit/{pair}/: batch (*.bed,*.cnn,*.cnr,*.cns,*.pdf,*.png),
-# call (*{pair}.call.cns), export ({pair}.cnvcall.vcf), genemetrics
-# ({pair}.targetcoverage.genemetrics.tsv — upstream prefix is
-# {cnr.baseName}.genemetrics; the port's cnr baseName is the pair prefix).
+# CNVkit CNV calling — PAIRED TUMOR-NORMAL PORT ONLY.
+# Upstream BAM_VARIANT_CALLING_CNVKIT runs CNVKIT_BATCH for germline
+# (normal-only, empty tumor, `--normal ` flag), somatic (tumor+normal) and
+# tumor-only (`--normal` flat reference; no targets), then a separate
+# CNVKIT_CALL process on the batch .cns with ext.prefix
+# "${cns.baseName}.germline.call" / ".somatic.call" / ".tumor_only.call" and
+# germline `--filter ci`, then CNVKIT_EXPORT (args "vcf", prefix
+# {meta.id}.cnvcall) + CNVKIT_GENEMETRICS (prefix {cnr.baseName}.genemetrics).
+# The port implements only the somatic pair branch (when
+# wildcard.control != ''): cnvkit_batch takes the pair's tumor+normal and
+# emits the batch-produced call.cns directly (no separate CNVKIT_CALL process,
+# no --filter ci), renamed to {pair}.call.cns; cnvkit_export and
+# cnvkit_genemetrics consume that file. CRAM inputs are converted with
+# samtools view/index to scratch tumor.bam/normal.bam and outputs are renamed
+# to the {pair} prefix (upstream CRAM->BAM uses ${BaseName}.bam and publishes
+# per pair via publishDir; cnvkit runs natively on CRAM but is prohibitively
+# slow). ext.args = wes ? "--method hybrid --diagram --scatter" : "--method
+# wgs --diagram --scatter" (bash if/else, no ternary). WES hybrid requires
+# config.cnvkit_targets (upstream intervals_bed_combined); --targets is also
+# passed when set in WGS. The port always passes
+# --output-reference my_reference.cnn and has no cnvkit_reference input
+# (upstream has an optional precomputed reference and passes no
+# --output-reference; upstream's generate_pon is hardcoded false in this
+# subworkflow). No SNV-VCF B-allele feed (upstream passes [] too).
+# Outputs under variant_calling/cnvkit/{pair}/: batch (*.bed,*.cnn,*.cnr,
+# *.cns,*.call.cns,*.pdf,*.png), export ({pair}.cnvcall.vcf), genemetrics
+# ({pair}.targetcoverage.genemetrics.tsv). cnvkit_genemetrics uses
+# `--segment` the call.cns (upstream consumes CNVKIT_CALL.out.cns).
 # MultiQC has no cnvkit module in sarek's multiqc_config (nothing feeds
 # multiqc).
 [[rules]]
@@ -4353,25 +4514,28 @@ conda = "envs/ascat.yaml"
 # BAM_VARIANT_CALLING_SOMATIC_CONTROLFREEC: MPILEUP_NORMAL + MPILEUP_TUMOR
 # samtools mpileup legs bgzip'ed, then FREEC_SOMATIC with a
 # [sample]/[control]/[BAF]/[target] config; CNVs + ratio + BAF published via
-# FREEC_.*). Module-supplied reference keys mirror the upstream FREEC module
-# (modules/nf-core/controlfreec/freec/main.nf:40-153): [general] chrLenFile =
-# FASTA .fai, [BAF] fastaFile = FASTA and SNPfile = dbSNP VCF, [target]
-# captureRegions = target BED for WES (upstream intervals_bed_combined, wired
-# from config.cnvkit_targets; empty/absent for WGS exactly as upstream passes
-# []). Unset optional channels (chrFiles / mappability / GC profile /
-# makePileup) stay unset/blank. sex comes from config.sex (upstream meta.sex);
-# WES/WGS switches derive from the wes flag.
+# FREEC_.*). The two mpileup legs pass `-l <prepare_intervals target.bed>`
+# (combined BED; upstream SAMTOOLS_MPILEUP gets per-chunk intervals and
+# concatenates them). Module-supplied reference keys mirror the upstream FREEC
+# module (modules/nf-core/controlfreec/freec/main.nf:40-153): [general]
+# chrLenFile = FASTA .fai, [BAF] fastaFile = FASTA and SNPfile = dbSNP VCF,
+# [target] captureRegions = target BED for WES (upstream uses
+# intervals_bed_combined; the port wires config.cnvkit_targets, a documented
+# deviation; empty/absent for WGS). Unset optional channels (chrFiles /
+# mappability / GC profile / makePileup) stay unset/blank. sex comes from
+# config.sex (upstream meta.sex); WES/WGS switches derive from the wes flag.
 [[rules]]
 name = "controlfreec_mpileup"
 input = [
   "{config.out_dir}/recalibrated/{experiment}/{experiment}.recal.{config.alignment_ext}",
   "{config.out_dir}/recalibrated/{control}/{control}.recal.{config.alignment_ext}",
+  "{config.out_dir}/intervals/target.bed",
 ]
 output = [
   "{config.out_dir}/work/controlfreec/{experiment}_vs_{control}/normal.mpileup.gz",
   "{config.out_dir}/work/controlfreec/{experiment}_vs_{control}/tumor.mpileup.gz",
 ]
-description = "samtools mpileup on the tumor-normal pair for Control-FREEC (nf-core MPILEUP_NORMAL/MPILEUP_TUMOR; bgzip'ed)"
+description = "samtools mpileup on the tumor-normal pair for Control-FREEC (nf-core MPILEUP_NORMAL/MPILEUP_TUMOR; -l target intervals BED; bgzip'ed)"
 when = "config.call_controlfreec && wildcard.control != ''"
 log = "logs/controlfreec_mpileup_{experiment}_vs_{control}.log"
 shell = """
@@ -4393,11 +4557,14 @@ ln -sf "$(abspath "{config.fasta_fai}")" "$SCRATCH/ref/reference.fasta.fai"
 REF_FAI="$SCRATCH/ref/reference.fasta.fai"
 [ -f "{config.dict}" ] || die "reference sequence dictionary not found: {config.dict} (set [config] dict or pass --arg dict=...)"
 ln -sf "$(abspath "{config.dict}")" "$SCRATCH/ref/reference.dict"
-samtools mpileup --fasta-ref "$REF" --output "$SCRATCH/normal.mpileup" {input[1]}
+[ -s "{input[2]}" ] || die "target interval BED not found or empty: {input[2]} (run prepare_intervals)"
+ln -sf "$(abspath "{input[2]}")" "$SCRATCH/ref/target.bed"
+TARGET_BED="$SCRATCH/ref/target.bed"
+samtools mpileup --fasta-ref "$REF" --output "$SCRATCH/normal.mpileup" -l "$TARGET_BED" {input[1]}
 [ -s "$SCRATCH/normal.mpileup" ] || die "samtools mpileup did not produce normal mpileup"
 bgzip -f "$SCRATCH/normal.mpileup"
 [ -s "$SCRATCH/normal.mpileup.gz" ] || die "bgzip did not produce normal.mpileup.gz"
-samtools mpileup --fasta-ref "$REF" --output "$SCRATCH/tumor.mpileup" {input[0]}
+samtools mpileup --fasta-ref "$REF" --output "$SCRATCH/tumor.mpileup" -l "$TARGET_BED" {input[0]}
 [ -s "$SCRATCH/tumor.mpileup" ] || die "samtools mpileup did not produce tumor mpileup"
 bgzip -f "$SCRATCH/tumor.mpileup"
 [ -s "$SCRATCH/tumor.mpileup.gz" ] || die "bgzip did not produce tumor.mpileup.gz"
@@ -4655,18 +4822,26 @@ conda = "envs/msisensor2.yaml"
 
 # Manta somatic SV (upstream BAM_VARIANT_CALLING_MANTA with a normal BAM →
 # the somatic workflow; paired only — tumor-only SV runs the germline
-# manta_germline rule per sample instead)
+# manta_germline rule per sample instead). Upstream MANTA_SOMATIC passes
+# --callRegions <combined bgzip+tabix target BED> and --exome when wes=true,
+# emits somaticSV (published) and candidateSmallIndels (module output, workdir
+# only upstream; the port publishes it under intermediates/ so strelka_somatic
+# can consume it with --indelCandidates).
 [[rules]]
 name = "manta_somatic"
 input = [
   "{config.out_dir}/recalibrated/{experiment}/{experiment}.recal.{config.alignment_ext}",
   "{config.out_dir}/recalibrated/{control}/{control}.recal.{config.alignment_ext}",
+  "{config.out_dir}/intervals/target.bed.gz",
+  "{config.out_dir}/intervals/target.bed.gz.tbi",
 ]
 output = [
   "{config.out_dir}/variant_calling/mantasomatic/{experiment}_vs_{control}/{experiment}_vs_{control}.manta.somatic_sv.vcf.gz",
   "{config.out_dir}/variant_calling/mantasomatic/{experiment}_vs_{control}/{experiment}_vs_{control}.manta.somatic_sv.vcf.gz.tbi",
+  "{config.out_dir}/intermediates/variant_calling/mantasomatic/{experiment}_vs_{control}/{experiment}_vs_{control}.manta.candidate_small_indels.vcf.gz",
+  "{config.out_dir}/intermediates/variant_calling/mantasomatic/{experiment}_vs_{control}/{experiment}_vs_{control}.manta.candidate_small_indels.vcf.gz.tbi",
 ]
-description = "Somatic SV calling with Manta (nf-core BAM_VARIANT_CALLING_MANTA somatic mode; only somatic SV is published — candidates stay in the workdir)"
+description = "Somatic SV calling with Manta (nf-core BAM_VARIANT_CALLING_MANTA somatic mode; --callRegions target BED, --exome when wes=true; somatic SV published, candidate_small_indels kept for Strelka --indelCandidates)"
 when = "config.call_manta_somatic && wildcard.control != ''"
 log = "logs/manta_somatic_{experiment}_vs_{control}.log"
 shell = """
@@ -4686,12 +4861,32 @@ ln -sf "$(abspath "{config.fasta_fai}")" "$SCRATCH/ref/reference.fasta.fai"
 REF_FAI="$SCRATCH/ref/reference.fasta.fai"
 [ -f "{config.dict}" ] || die "reference sequence dictionary not found: {config.dict} (set [config] dict or pass --arg dict=...)"
 ln -sf "$(abspath "{config.dict}")" "$SCRATCH/ref/reference.dict"
-mkdir -p {config.out_dir}/variant_calling/mantasomatic/{experiment}_vs_{control}
-configManta.py --normalBam {input[1]} --tumorBam {input[0]} --referenceFasta "$REF" --runDir "$SCRATCH/manta_somatic"
+[ -s "{input[2]}" ] || die "target interval BED not found or empty: {input[2]} (run prepare_intervals)"
+ln -sf "$(abspath "{input[2]}")" "$SCRATCH/ref/target.bed.gz"
+TARGET_BED="$SCRATCH/ref/target.bed.gz"
+[ -s "{input[3]}" ] || die "target interval BED index not found or empty: {input[3]} (run prepare_intervals)"
+ln -sf "$(abspath "{input[3]}")" "$SCRATCH/ref/target.bed.gz.tbi"
+MANTA_ARGS=(--normalBam {input[1]} --tumorBam {input[0]} --reference "$REF" --callRegions "$TARGET_BED")
+if [ "{config.wes}" = "true" ]; then MANTA_ARGS+=(--exome); fi
+MANTA_ARGS+=(--runDir "$SCRATCH/manta_somatic")
+SV_TARGET="{config.out_dir}/variant_calling/mantasomatic/{experiment}_vs_{control}"
+CAND_TARGET="{config.out_dir}/intermediates/variant_calling/mantasomatic/{experiment}_vs_{control}"
+mkdir -p "$SV_TARGET" "$CAND_TARGET"
+rm -f "$SV_TARGET/{experiment}_vs_{control}.manta.somatic_sv.vcf.gz" "$SV_TARGET/{experiment}_vs_{control}.manta.somatic_sv.vcf.gz.tbi" "$CAND_TARGET/{experiment}_vs_{control}.manta.candidate_small_indels.vcf.gz" "$CAND_TARGET/{experiment}_vs_{control}.manta.candidate_small_indels.vcf.gz.tbi"
+configManta.py "${MANTA_ARGS[@]}"
 python "$SCRATCH/manta_somatic/runWorkflow.py" -m local -j {effective_threads}
-mv "$SCRATCH/manta_somatic/results/variants/somaticSV.vcf.gz" "$SCRATCH/res/{experiment}_vs_{control}.manta.somatic_sv.vcf.gz"
-mv "$SCRATCH/manta_somatic/results/variants/somaticSV.vcf.gz.tbi" "$SCRATCH/res/{experiment}_vs_{control}.manta.somatic_sv.vcf.gz.tbi"
-mv "$SCRATCH/res/{experiment}_vs_{control}.manta.somatic_sv.vcf.gz" "$SCRATCH/res/{experiment}_vs_{control}.manta.somatic_sv.vcf.gz.tbi" {config.out_dir}/variant_calling/mantasomatic/{experiment}_vs_{control}/
+for suffix in somatic_sv candidate_small_indels; do
+  case "$suffix" in
+    somatic_sv) src="$SCRATCH/manta_somatic/results/variants/somaticSV.vcf.gz" ;;
+    candidate_small_indels) src="$SCRATCH/manta_somatic/results/variants/candidateSmallIndels.vcf.gz" ;;
+  esac
+  [ -s "$src" ] || die "Manta somatic output missing or empty: $src"
+  [ -s "${src}.tbi" ] || die "Manta somatic output index missing or empty: ${src}.tbi"
+  mv "$src" "$SCRATCH/res/{experiment}_vs_{control}.manta.${suffix}.vcf.gz"
+  mv "${src}.tbi" "$SCRATCH/res/{experiment}_vs_{control}.manta.${suffix}.vcf.gz.tbi"
+done
+mv "$SCRATCH/res/{experiment}_vs_{control}.manta.somatic_sv.vcf.gz" "$SCRATCH/res/{experiment}_vs_{control}.manta.somatic_sv.vcf.gz.tbi" "$SV_TARGET/"
+mv "$SCRATCH/res/{experiment}_vs_{control}.manta.candidate_small_indels.vcf.gz" "$SCRATCH/res/{experiment}_vs_{control}.manta.candidate_small_indels.vcf.gz.tbi" "$CAND_TARGET/"
 """
 
 [rules.resources]
@@ -4887,17 +5082,26 @@ memory = "1G"
 [rules.environment]
 conda = "envs/samtools.yaml"
 
-# DeepVariant (upstream BAM_VARIANT_CALLING_DEEPVARIANT; WGS model)
+# DeepVariant (upstream BAM_VARIANT_CALLING_DEEPVARIANT; model_type=WES
+# when wes=true else WGS; --regions=<combined target BED> per
+# modules/nf-core/deepvariant/rundeepvariant/main.nf. Upstream 3.12.0 passes
+# par_bed = [[id:'null'],[]] at its only call site
+# (subworkflows/local/bam_variant_calling_deepvariant/main.nf:27), so
+# --par_regions_bed is never supplied on the upstream path and the port does
+# not pass it either.)
 [[rules]]
 name = "deepvariant"
-input = ["{config.out_dir}/recalibrated/{sample}/{sample}.recal.{config.alignment_ext}"]
+input = [
+  "{config.out_dir}/recalibrated/{sample}/{sample}.recal.{config.alignment_ext}",
+  "{config.out_dir}/intervals/target.bed",
+]
 output = [
   "{config.out_dir}/variant_calling/deepvariant/{sample}/{sample}.deepvariant.vcf.gz",
   "{config.out_dir}/variant_calling/deepvariant/{sample}/{sample}.deepvariant.vcf.gz.tbi",
   "{config.out_dir}/variant_calling/deepvariant/{sample}/{sample}.deepvariant.g.vcf.gz",
   "{config.out_dir}/variant_calling/deepvariant/{sample}/{sample}.deepvariant.g.vcf.gz.tbi",
 ]
-description = "DeepVariant germline variant calling (nf-core RUNDEEPVARIANT; --model_type=WES when config.wes=true else WGS per upstream conf/modules/deepvariant.config:20; ext.prefix '{meta.id}.deepvariant')"
+description = "DeepVariant germline variant calling (nf-core RUNDEEPVARIANT; --model_type=WES when config.wes=true else WGS per upstream conf/modules/deepvariant.config:20; --regions target intervals BED; ext.prefix '{meta.id}.deepvariant')"
 when = "config.call_deepvariant"
 log = "logs/deepvariant.log"
 shell = """
@@ -4917,13 +5121,17 @@ ln -sf "$(abspath "{config.fasta_fai}")" "$SCRATCH/ref/reference.fasta.fai"
 REF_FAI="$SCRATCH/ref/reference.fasta.fai"
 [ -f "{config.dict}" ] || die "reference sequence dictionary not found: {config.dict} (set [config] dict or pass --arg dict=...)"
 ln -sf "$(abspath "{config.dict}")" "$SCRATCH/ref/reference.dict"
+[ -s "{input[1]}" ] || die "target interval BED not found or empty: {input[1]} (run prepare_intervals)"
+ln -sf "$(abspath "{input[1]}")" "$SCRATCH/ref/target.bed"
+TARGET_BED="$SCRATCH/ref/target.bed"
 TARGET={config.out_dir}/variant_calling/deepvariant/{sample}
 mkdir -p "$TARGET"
 rm -f "$TARGET/{sample}.deepvariant.vcf.gz" "$TARGET/{sample}.deepvariant.vcf.gz.tbi" "$TARGET/{sample}.deepvariant.g.vcf.gz" "$TARGET/{sample}.deepvariant.g.vcf.gz.tbi"
 export MPLCONFIGDIR="$SCRATCH/matplotlib"
 mkdir -p "$MPLCONFIGDIR" || exit 1
 if [ "{config.wes}" = "true" ]; then MODEL_TYPE=WES; else MODEL_TYPE=WGS; fi
-run_deepvariant --ref="$REF" --reads={input[0]} --output_vcf="$SCRATCH/res/{sample}.deepvariant.vcf.gz" --output_gvcf="$SCRATCH/res/{sample}.deepvariant.g.vcf.gz" --model_type="$MODEL_TYPE" --sample_name {sample} --intermediate_results_dir="$SCRATCH/dv_tmp" --num_shards={effective_threads}
+DV_ARGS=(--ref="$REF" --reads={input[0]} --output_vcf="$SCRATCH/res/{sample}.deepvariant.vcf.gz" --output_gvcf="$SCRATCH/res/{sample}.deepvariant.g.vcf.gz" --model_type="$MODEL_TYPE" --sample_name {sample} --regions="$TARGET_BED" --intermediate_results_dir="$SCRATCH/dv_tmp" --num_shards={effective_threads})
+run_deepvariant "${DV_ARGS[@]}"
 for f in "$SCRATCH/res/{sample}.deepvariant.vcf.gz" "$SCRATCH/res/{sample}.deepvariant.vcf.gz.tbi" "$SCRATCH/res/{sample}.deepvariant.g.vcf.gz" "$SCRATCH/res/{sample}.deepvariant.g.vcf.gz.tbi"; do
   [ -s "$f" ] || die "run_deepvariant did not produce required output: $f"
 done
@@ -5251,7 +5459,11 @@ conda = "envs/vcftools.yaml"
 # --dir_cache /.vep; ext.args '--stats_file <id>_VEP.ann.summary.html --vcf';
 # ext.prefix = vcf basename minus '.vcf' + '_VEP.ann'; tabix index after;
 # upstream annotate.config also appends config.vep_custom_args, default
-# '--everything --filter_common --per_gene --total_length --offline --format vcf')
+# '--everything --filter_common --per_gene --total_length --offline --format vcf').
+# vep_include_fasta (default false, upstream params.vep_include_fasta) gates
+# --fasta <staged config.fasta> across all 10 VEP rules; envs/vep.yaml pins
+# ensembl-vep 112.0 + htslib 1.21 but not upstream module's perl-math-cdf,
+# gzip and tar pins (documented residual in README deviations).
 # ---------------------------------------------------------------------------
 [[rules]]
 name = "ensemblvep_vep"
@@ -5274,7 +5486,17 @@ abspath() { if [ -z "$1" ]; then echo "ERROR: empty path passed to abspath" >&2;
 [ -d "{config.vep_dir_cache}" ] || die "VEP cache directory not found: {config.vep_dir_cache} (set [config] vep_dir_cache or pass --arg vep_dir_cache=...)"
 rm -f "$SCRATCH/res/{sample}.haplotypecaller.filtered_VEP.ann.vcf.gz" "$SCRATCH/res/{sample}.haplotypecaller.filtered_VEP.ann.vcf.gz.tbi" "$SCRATCH/res/{sample}.haplotypecaller.filtered_VEP.ann.summary.html"
 mkdir -p {config.out_dir}/annotation/haplotypecaller/{sample} {config.out_dir}/reports/EnsemblVEP/haplotypecaller/{sample}
-vep -i {input[0]} -o "$SCRATCH/res/{sample}.haplotypecaller.filtered_VEP.ann.vcf.gz" --stats_file "$SCRATCH/res/{sample}.haplotypecaller.filtered_VEP.ann.summary.html" --vcf --compress_output bgzip --assembly {config.vep_genome} --species {config.vep_species} --cache --cache_version {config.vep_cache_version} --dir_cache {config.vep_dir_cache} --fork 6 {config.vep_custom_args}
+VEP_ARGS=(-i {input[0]} -o "$SCRATCH/res/{sample}.haplotypecaller.filtered_VEP.ann.vcf.gz" --stats_file "$SCRATCH/res/{sample}.haplotypecaller.filtered_VEP.ann.summary.html" --vcf --compress_output bgzip)
+if [ "{config.vep_include_fasta}" = "true" ]; then
+  [ -f "{config.fasta}" ] || die "vep_include_fasta=true but reference FASTA not found: {config.fasta} (set [config] fasta or pass --arg fasta=...)"
+  ln -sf "$(abspath "{config.fasta}")" "$SCRATCH/ref/reference.fasta"
+  REF="$SCRATCH/ref/reference.fasta"
+  [ -f "{config.fasta_fai}" ] || die "vep_include_fasta=true but reference FASTA index not found: {config.fasta_fai} (set [config] fasta_fai or pass --arg fasta_fai=...)"
+  ln -sf "$(abspath "{config.fasta_fai}")" "$SCRATCH/ref/reference.fasta.fai"
+  VEP_ARGS+=(--fasta "$REF")
+fi
+VEP_ARGS+=(--assembly {config.vep_genome} --species {config.vep_species} --cache --cache_version {config.vep_cache_version} --dir_cache {config.vep_dir_cache} --fork 6 {config.vep_custom_args})
+vep "${VEP_ARGS[@]}"
 tabix "$SCRATCH/res/{sample}.haplotypecaller.filtered_VEP.ann.vcf.gz"
 mv "$SCRATCH/res/{sample}.haplotypecaller.filtered_VEP.ann.vcf.gz" "$SCRATCH/res/{sample}.haplotypecaller.filtered_VEP.ann.vcf.gz.tbi" {config.out_dir}/annotation/haplotypecaller/{sample}/
 mv "$SCRATCH/res/{sample}.haplotypecaller.filtered_VEP.ann.summary.html" {config.out_dir}/reports/EnsemblVEP/haplotypecaller/{sample}/
@@ -5412,13 +5634,25 @@ set -euo pipefail
 SCRATCH=$(mktemp -d "${TMPDIR:-/tmp}/sarek.ensemblvep_vep_freebayes.{sample}.XXXXXX") || exit 1
 trap 'rm -rf "$SCRATCH"' EXIT
 export TMPDIR="$SCRATCH/tmp"
-mkdir -p "$SCRATCH/tmp" "$SCRATCH/res" || exit 1
+mkdir -p "$SCRATCH/tmp" "$SCRATCH/ref" "$SCRATCH/res" || exit 1
+die() { echo "ERROR: $*" >&2; exit 1; }
+abspath() { if [ -z "$1" ]; then echo "ERROR: empty path passed to abspath" >&2; return 1; fi; case "$1" in /*) printf '%s' "$1" ;; *) printf '%s/%s' "$PWD" "$1" ;; esac; }
 if [ ! -d "{config.vep_dir_cache}" ]; then
   echo "ERROR: VEP cache directory not found: {config.vep_dir_cache} (set [config] vep_dir_cache or pass --arg vep_dir_cache=...)" >&2
   exit 1
 fi
 mkdir -p {config.out_dir}/annotation/freebayes/{sample} {config.out_dir}/reports/EnsemblVEP/freebayes/{sample}
-vep -i {input[0]} -o "$SCRATCH/res/{sample}.freebayes.filtered_VEP.ann.vcf.gz" --stats_file "$SCRATCH/res/{sample}.freebayes.filtered_VEP.ann.summary.html" --vcf --compress_output bgzip --assembly {config.vep_genome} --species {config.vep_species} --cache --cache_version {config.vep_cache_version} --dir_cache {config.vep_dir_cache} --fork 6 {config.vep_custom_args}
+VEP_ARGS=(-i {input[0]} -o "$SCRATCH/res/{sample}.freebayes.filtered_VEP.ann.vcf.gz" --stats_file "$SCRATCH/res/{sample}.freebayes.filtered_VEP.ann.summary.html" --vcf --compress_output bgzip)
+if [ "{config.vep_include_fasta}" = "true" ]; then
+  [ -f "{config.fasta}" ] || die "vep_include_fasta=true but reference FASTA not found: {config.fasta} (set [config] fasta or pass --arg fasta=...)"
+  ln -sf "$(abspath "{config.fasta}")" "$SCRATCH/ref/reference.fasta"
+  REF="$SCRATCH/ref/reference.fasta"
+  [ -f "{config.fasta_fai}" ] || die "vep_include_fasta=true but reference FASTA index not found: {config.fasta_fai} (set [config] fasta_fai or pass --arg fasta_fai=...)"
+  ln -sf "$(abspath "{config.fasta_fai}")" "$SCRATCH/ref/reference.fasta.fai"
+  VEP_ARGS+=(--fasta "$REF")
+fi
+VEP_ARGS+=(--assembly {config.vep_genome} --species {config.vep_species} --cache --cache_version {config.vep_cache_version} --dir_cache {config.vep_dir_cache} --fork 6 {config.vep_custom_args})
+vep "${VEP_ARGS[@]}"
 tabix "$SCRATCH/res/{sample}.freebayes.filtered_VEP.ann.vcf.gz"
 mv "$SCRATCH/res/{sample}.freebayes.filtered_VEP.ann.vcf.gz" "$SCRATCH/res/{sample}.freebayes.filtered_VEP.ann.vcf.gz.tbi" {config.out_dir}/annotation/freebayes/{sample}/
 mv "$SCRATCH/res/{sample}.freebayes.filtered_VEP.ann.summary.html" {config.out_dir}/reports/EnsemblVEP/freebayes/{sample}/
@@ -5552,13 +5786,25 @@ set -euo pipefail
 SCRATCH=$(mktemp -d "${TMPDIR:-/tmp}/sarek.ensemblvep_vep_freebayes_somatic.{experiment}_vs_{control}.XXXXXX") || exit 1
 trap 'rm -rf "$SCRATCH"' EXIT
 export TMPDIR="$SCRATCH/tmp"
-mkdir -p "$SCRATCH/tmp" "$SCRATCH/res" || exit 1
+mkdir -p "$SCRATCH/tmp" "$SCRATCH/ref" "$SCRATCH/res" || exit 1
+die() { echo "ERROR: $*" >&2; exit 1; }
+abspath() { if [ -z "$1" ]; then echo "ERROR: empty path passed to abspath" >&2; return 1; fi; case "$1" in /*) printf '%s' "$1" ;; *) printf '%s/%s' "$PWD" "$1" ;; esac; }
 if [ ! -d "{config.vep_dir_cache}" ]; then
   echo "ERROR: VEP cache directory not found: {config.vep_dir_cache} (set [config] vep_dir_cache or pass --arg vep_dir_cache=...)" >&2
   exit 1
 fi
 mkdir -p {config.out_dir}/annotation/freebayessomatic/{experiment}_vs_{control} {config.out_dir}/reports/EnsemblVEP/freebayessomatic/{experiment}_vs_{control}
-vep -i {input[0]} -o "$SCRATCH/res/{experiment}_vs_{control}.freebayes.filtered_VEP.ann.vcf.gz" --stats_file "$SCRATCH/res/{experiment}_vs_{control}.freebayes.filtered_VEP.ann.summary.html" --vcf --compress_output bgzip --assembly {config.vep_genome} --species {config.vep_species} --cache --cache_version {config.vep_cache_version} --dir_cache {config.vep_dir_cache} --fork 6 {config.vep_custom_args}
+VEP_ARGS=(-i {input[0]} -o "$SCRATCH/res/{experiment}_vs_{control}.freebayes.filtered_VEP.ann.vcf.gz" --stats_file "$SCRATCH/res/{experiment}_vs_{control}.freebayes.filtered_VEP.ann.summary.html" --vcf --compress_output bgzip)
+if [ "{config.vep_include_fasta}" = "true" ]; then
+  [ -f "{config.fasta}" ] || die "vep_include_fasta=true but reference FASTA not found: {config.fasta} (set [config] fasta or pass --arg fasta=...)"
+  ln -sf "$(abspath "{config.fasta}")" "$SCRATCH/ref/reference.fasta"
+  REF="$SCRATCH/ref/reference.fasta"
+  [ -f "{config.fasta_fai}" ] || die "vep_include_fasta=true but reference FASTA index not found: {config.fasta_fai} (set [config] fasta_fai or pass --arg fasta_fai=...)"
+  ln -sf "$(abspath "{config.fasta_fai}")" "$SCRATCH/ref/reference.fasta.fai"
+  VEP_ARGS+=(--fasta "$REF")
+fi
+VEP_ARGS+=(--assembly {config.vep_genome} --species {config.vep_species} --cache --cache_version {config.vep_cache_version} --dir_cache {config.vep_dir_cache} --fork 6 {config.vep_custom_args})
+vep "${VEP_ARGS[@]}"
 tabix "$SCRATCH/res/{experiment}_vs_{control}.freebayes.filtered_VEP.ann.vcf.gz"
 mv "$SCRATCH/res/{experiment}_vs_{control}.freebayes.filtered_VEP.ann.vcf.gz" "$SCRATCH/res/{experiment}_vs_{control}.freebayes.filtered_VEP.ann.vcf.gz.tbi" {config.out_dir}/annotation/freebayessomatic/{experiment}_vs_{control}/
 mv "$SCRATCH/res/{experiment}_vs_{control}.freebayes.filtered_VEP.ann.summary.html" {config.out_dir}/reports/EnsemblVEP/freebayessomatic/{experiment}_vs_{control}/
@@ -5687,13 +5933,25 @@ set -euo pipefail
 SCRATCH=$(mktemp -d "${TMPDIR:-/tmp}/sarek.ensemblvep_vep_strelka.{sample}.XXXXXX") || exit 1
 trap 'rm -rf "$SCRATCH"' EXIT
 export TMPDIR="$SCRATCH/tmp"
-mkdir -p "$SCRATCH/tmp" "$SCRATCH/res" || exit 1
+mkdir -p "$SCRATCH/tmp" "$SCRATCH/ref" "$SCRATCH/res" || exit 1
+die() { echo "ERROR: $*" >&2; exit 1; }
+abspath() { if [ -z "$1" ]; then echo "ERROR: empty path passed to abspath" >&2; return 1; fi; case "$1" in /*) printf '%s' "$1" ;; *) printf '%s/%s' "$PWD" "$1" ;; esac; }
 if [ ! -d "{config.vep_dir_cache}" ]; then
   echo "ERROR: VEP cache directory not found: {config.vep_dir_cache} (set [config] vep_dir_cache or pass --arg vep_dir_cache=...)" >&2
   exit 1
 fi
 mkdir -p {config.out_dir}/annotation/strelka/{sample} {config.out_dir}/reports/EnsemblVEP/strelka/{sample}
-vep -i {input[0]} -o "$SCRATCH/res/{sample}.strelka.variants_VEP.ann.vcf.gz" --stats_file "$SCRATCH/res/{sample}.strelka.variants_VEP.ann.summary.html" --vcf --compress_output bgzip --assembly {config.vep_genome} --species {config.vep_species} --cache --cache_version {config.vep_cache_version} --dir_cache {config.vep_dir_cache} --fork 6 {config.vep_custom_args}
+VEP_ARGS=(-i {input[0]} -o "$SCRATCH/res/{sample}.strelka.variants_VEP.ann.vcf.gz" --stats_file "$SCRATCH/res/{sample}.strelka.variants_VEP.ann.summary.html" --vcf --compress_output bgzip)
+if [ "{config.vep_include_fasta}" = "true" ]; then
+  [ -f "{config.fasta}" ] || die "vep_include_fasta=true but reference FASTA not found: {config.fasta} (set [config] fasta or pass --arg fasta=...)"
+  ln -sf "$(abspath "{config.fasta}")" "$SCRATCH/ref/reference.fasta"
+  REF="$SCRATCH/ref/reference.fasta"
+  [ -f "{config.fasta_fai}" ] || die "vep_include_fasta=true but reference FASTA index not found: {config.fasta_fai} (set [config] fasta_fai or pass --arg fasta_fai=...)"
+  ln -sf "$(abspath "{config.fasta_fai}")" "$SCRATCH/ref/reference.fasta.fai"
+  VEP_ARGS+=(--fasta "$REF")
+fi
+VEP_ARGS+=(--assembly {config.vep_genome} --species {config.vep_species} --cache --cache_version {config.vep_cache_version} --dir_cache {config.vep_dir_cache} --fork 6 {config.vep_custom_args})
+vep "${VEP_ARGS[@]}"
 tabix "$SCRATCH/res/{sample}.strelka.variants_VEP.ann.vcf.gz"
 mv "$SCRATCH/res/{sample}.strelka.variants_VEP.ann.vcf.gz" "$SCRATCH/res/{sample}.strelka.variants_VEP.ann.vcf.gz.tbi" {config.out_dir}/annotation/strelka/{sample}/
 mv "$SCRATCH/res/{sample}.strelka.variants_VEP.ann.summary.html" {config.out_dir}/reports/EnsemblVEP/strelka/{sample}/
@@ -5822,13 +6080,25 @@ set -euo pipefail
 SCRATCH=$(mktemp -d "${TMPDIR:-/tmp}/sarek.ensemblvep_vep_mpileup.{sample}.XXXXXX") || exit 1
 trap 'rm -rf "$SCRATCH"' EXIT
 export TMPDIR="$SCRATCH/tmp"
-mkdir -p "$SCRATCH/tmp" "$SCRATCH/res" || exit 1
+mkdir -p "$SCRATCH/tmp" "$SCRATCH/ref" "$SCRATCH/res" || exit 1
+die() { echo "ERROR: $*" >&2; exit 1; }
+abspath() { if [ -z "$1" ]; then echo "ERROR: empty path passed to abspath" >&2; return 1; fi; case "$1" in /*) printf '%s' "$1" ;; *) printf '%s/%s' "$PWD" "$1" ;; esac; }
 if [ ! -d "{config.vep_dir_cache}" ]; then
   echo "ERROR: VEP cache directory not found: {config.vep_dir_cache} (set [config] vep_dir_cache or pass --arg vep_dir_cache=...)" >&2
   exit 1
 fi
 mkdir -p {config.out_dir}/annotation/bcftools/{sample} {config.out_dir}/reports/EnsemblVEP/bcftools/{sample}
-vep -i {input[0]} -o "$SCRATCH/res/{sample}.bcftools_VEP.ann.vcf.gz" --stats_file "$SCRATCH/res/{sample}.bcftools_VEP.ann.summary.html" --vcf --compress_output bgzip --assembly {config.vep_genome} --species {config.vep_species} --cache --cache_version {config.vep_cache_version} --dir_cache {config.vep_dir_cache} --fork 6 {config.vep_custom_args}
+VEP_ARGS=(-i {input[0]} -o "$SCRATCH/res/{sample}.bcftools_VEP.ann.vcf.gz" --stats_file "$SCRATCH/res/{sample}.bcftools_VEP.ann.summary.html" --vcf --compress_output bgzip)
+if [ "{config.vep_include_fasta}" = "true" ]; then
+  [ -f "{config.fasta}" ] || die "vep_include_fasta=true but reference FASTA not found: {config.fasta} (set [config] fasta or pass --arg fasta=...)"
+  ln -sf "$(abspath "{config.fasta}")" "$SCRATCH/ref/reference.fasta"
+  REF="$SCRATCH/ref/reference.fasta"
+  [ -f "{config.fasta_fai}" ] || die "vep_include_fasta=true but reference FASTA index not found: {config.fasta_fai} (set [config] fasta_fai or pass --arg fasta_fai=...)"
+  ln -sf "$(abspath "{config.fasta_fai}")" "$SCRATCH/ref/reference.fasta.fai"
+  VEP_ARGS+=(--fasta "$REF")
+fi
+VEP_ARGS+=(--assembly {config.vep_genome} --species {config.vep_species} --cache --cache_version {config.vep_cache_version} --dir_cache {config.vep_dir_cache} --fork 6 {config.vep_custom_args})
+vep "${VEP_ARGS[@]}"
 tabix "$SCRATCH/res/{sample}.bcftools_VEP.ann.vcf.gz"
 mv "$SCRATCH/res/{sample}.bcftools_VEP.ann.vcf.gz" "$SCRATCH/res/{sample}.bcftools_VEP.ann.vcf.gz.tbi" {config.out_dir}/annotation/bcftools/{sample}/
 mv "$SCRATCH/res/{sample}.bcftools_VEP.ann.summary.html" {config.out_dir}/reports/EnsemblVEP/bcftools/{sample}/
@@ -5957,13 +6227,25 @@ set -euo pipefail
 SCRATCH=$(mktemp -d "${TMPDIR:-/tmp}/sarek.ensemblvep_vep_deepvariant.{sample}.XXXXXX") || exit 1
 trap 'rm -rf "$SCRATCH"' EXIT
 export TMPDIR="$SCRATCH/tmp"
-mkdir -p "$SCRATCH/tmp" "$SCRATCH/res" || exit 1
+mkdir -p "$SCRATCH/tmp" "$SCRATCH/ref" "$SCRATCH/res" || exit 1
+die() { echo "ERROR: $*" >&2; exit 1; }
+abspath() { if [ -z "$1" ]; then echo "ERROR: empty path passed to abspath" >&2; return 1; fi; case "$1" in /*) printf '%s' "$1" ;; *) printf '%s/%s' "$PWD" "$1" ;; esac; }
 if [ ! -d "{config.vep_dir_cache}" ]; then
   echo "ERROR: VEP cache directory not found: {config.vep_dir_cache} (set [config] vep_dir_cache or pass --arg vep_dir_cache=...)" >&2
   exit 1
 fi
 mkdir -p {config.out_dir}/annotation/deepvariant/{sample} {config.out_dir}/reports/EnsemblVEP/deepvariant/{sample}
-vep -i {input[0]} -o "$SCRATCH/res/{sample}.deepvariant_VEP.ann.vcf.gz" --stats_file "$SCRATCH/res/{sample}.deepvariant_VEP.ann.summary.html" --vcf --compress_output bgzip --assembly {config.vep_genome} --species {config.vep_species} --cache --cache_version {config.vep_cache_version} --dir_cache {config.vep_dir_cache} --fork 6 {config.vep_custom_args}
+VEP_ARGS=(-i {input[0]} -o "$SCRATCH/res/{sample}.deepvariant_VEP.ann.vcf.gz" --stats_file "$SCRATCH/res/{sample}.deepvariant_VEP.ann.summary.html" --vcf --compress_output bgzip)
+if [ "{config.vep_include_fasta}" = "true" ]; then
+  [ -f "{config.fasta}" ] || die "vep_include_fasta=true but reference FASTA not found: {config.fasta} (set [config] fasta or pass --arg fasta=...)"
+  ln -sf "$(abspath "{config.fasta}")" "$SCRATCH/ref/reference.fasta"
+  REF="$SCRATCH/ref/reference.fasta"
+  [ -f "{config.fasta_fai}" ] || die "vep_include_fasta=true but reference FASTA index not found: {config.fasta_fai} (set [config] fasta_fai or pass --arg fasta_fai=...)"
+  ln -sf "$(abspath "{config.fasta_fai}")" "$SCRATCH/ref/reference.fasta.fai"
+  VEP_ARGS+=(--fasta "$REF")
+fi
+VEP_ARGS+=(--assembly {config.vep_genome} --species {config.vep_species} --cache --cache_version {config.vep_cache_version} --dir_cache {config.vep_dir_cache} --fork 6 {config.vep_custom_args})
+vep "${VEP_ARGS[@]}"
 tabix "$SCRATCH/res/{sample}.deepvariant_VEP.ann.vcf.gz"
 mv "$SCRATCH/res/{sample}.deepvariant_VEP.ann.vcf.gz" "$SCRATCH/res/{sample}.deepvariant_VEP.ann.vcf.gz.tbi" {config.out_dir}/annotation/deepvariant/{sample}/
 mv "$SCRATCH/res/{sample}.deepvariant_VEP.ann.summary.html" {config.out_dir}/reports/EnsemblVEP/deepvariant/{sample}/
@@ -6097,13 +6379,25 @@ set -euo pipefail
 SCRATCH=$(mktemp -d "${TMPDIR:-/tmp}/sarek.ensemblvep_vep_lofreq.{sample}.XXXXXX") || exit 1
 trap 'rm -rf "$SCRATCH"' EXIT
 export TMPDIR="$SCRATCH/tmp"
-mkdir -p "$SCRATCH/tmp" "$SCRATCH/res" || exit 1
+mkdir -p "$SCRATCH/tmp" "$SCRATCH/ref" "$SCRATCH/res" || exit 1
+die() { echo "ERROR: $*" >&2; exit 1; }
+abspath() { if [ -z "$1" ]; then echo "ERROR: empty path passed to abspath" >&2; return 1; fi; case "$1" in /*) printf '%s' "$1" ;; *) printf '%s/%s' "$PWD" "$1" ;; esac; }
 if [ ! -d "{config.vep_dir_cache}" ]; then
   echo "ERROR: VEP cache directory not found: {config.vep_dir_cache} (set [config] vep_dir_cache or pass --arg vep_dir_cache=...)" >&2
   exit 1
 fi
 mkdir -p {config.out_dir}/annotation/lofreq/{sample} {config.out_dir}/reports/EnsemblVEP/lofreq/{sample}
-vep -i {input[0]} -o "$SCRATCH/res/{sample}.lofreq_VEP.ann.vcf.gz" --stats_file "$SCRATCH/res/{sample}.lofreq_VEP.ann.summary.html" --vcf --compress_output bgzip --assembly {config.vep_genome} --species {config.vep_species} --cache --cache_version {config.vep_cache_version} --dir_cache {config.vep_dir_cache} --fork 6 {config.vep_custom_args}
+VEP_ARGS=(-i {input[0]} -o "$SCRATCH/res/{sample}.lofreq_VEP.ann.vcf.gz" --stats_file "$SCRATCH/res/{sample}.lofreq_VEP.ann.summary.html" --vcf --compress_output bgzip)
+if [ "{config.vep_include_fasta}" = "true" ]; then
+  [ -f "{config.fasta}" ] || die "vep_include_fasta=true but reference FASTA not found: {config.fasta} (set [config] fasta or pass --arg fasta=...)"
+  ln -sf "$(abspath "{config.fasta}")" "$SCRATCH/ref/reference.fasta"
+  REF="$SCRATCH/ref/reference.fasta"
+  [ -f "{config.fasta_fai}" ] || die "vep_include_fasta=true but reference FASTA index not found: {config.fasta_fai} (set [config] fasta_fai or pass --arg fasta_fai=...)"
+  ln -sf "$(abspath "{config.fasta_fai}")" "$SCRATCH/ref/reference.fasta.fai"
+  VEP_ARGS+=(--fasta "$REF")
+fi
+VEP_ARGS+=(--assembly {config.vep_genome} --species {config.vep_species} --cache --cache_version {config.vep_cache_version} --dir_cache {config.vep_dir_cache} --fork 6 {config.vep_custom_args})
+vep "${VEP_ARGS[@]}"
 tabix "$SCRATCH/res/{sample}.lofreq_VEP.ann.vcf.gz"
 mv "$SCRATCH/res/{sample}.lofreq_VEP.ann.vcf.gz" "$SCRATCH/res/{sample}.lofreq_VEP.ann.vcf.gz.tbi" {config.out_dir}/annotation/lofreq/{sample}/
 mv "$SCRATCH/res/{sample}.lofreq_VEP.ann.summary.html" {config.out_dir}/reports/EnsemblVEP/lofreq/{sample}/
@@ -6232,13 +6526,25 @@ set -euo pipefail
 SCRATCH=$(mktemp -d "${TMPDIR:-/tmp}/sarek.ensemblvep_vep_manta.{sample}.XXXXXX") || exit 1
 trap 'rm -rf "$SCRATCH"' EXIT
 export TMPDIR="$SCRATCH/tmp"
-mkdir -p "$SCRATCH/tmp" "$SCRATCH/res" || exit 1
+mkdir -p "$SCRATCH/tmp" "$SCRATCH/ref" "$SCRATCH/res" || exit 1
+die() { echo "ERROR: $*" >&2; exit 1; }
+abspath() { if [ -z "$1" ]; then echo "ERROR: empty path passed to abspath" >&2; return 1; fi; case "$1" in /*) printf '%s' "$1" ;; *) printf '%s/%s' "$PWD" "$1" ;; esac; }
 if [ ! -d "{config.vep_dir_cache}" ]; then
   echo "ERROR: VEP cache directory not found: {config.vep_dir_cache} (set [config] vep_dir_cache or pass --arg vep_dir_cache=...)" >&2
   exit 1
 fi
 mkdir -p {config.out_dir}/annotation/manta/{sample} {config.out_dir}/reports/EnsemblVEP/manta/{sample}
-vep -i {input[0]} -o "$SCRATCH/res/{sample}.manta.diploid_sv_VEP.ann.vcf.gz" --stats_file "$SCRATCH/res/{sample}.manta.diploid_sv_VEP.ann.summary.html" --vcf --compress_output bgzip --assembly {config.vep_genome} --species {config.vep_species} --cache --cache_version {config.vep_cache_version} --dir_cache {config.vep_dir_cache} --fork 6 {config.vep_custom_args}
+VEP_ARGS=(-i {input[0]} -o "$SCRATCH/res/{sample}.manta.diploid_sv_VEP.ann.vcf.gz" --stats_file "$SCRATCH/res/{sample}.manta.diploid_sv_VEP.ann.summary.html" --vcf --compress_output bgzip)
+if [ "{config.vep_include_fasta}" = "true" ]; then
+  [ -f "{config.fasta}" ] || die "vep_include_fasta=true but reference FASTA not found: {config.fasta} (set [config] fasta or pass --arg fasta=...)"
+  ln -sf "$(abspath "{config.fasta}")" "$SCRATCH/ref/reference.fasta"
+  REF="$SCRATCH/ref/reference.fasta"
+  [ -f "{config.fasta_fai}" ] || die "vep_include_fasta=true but reference FASTA index not found: {config.fasta_fai} (set [config] fasta_fai or pass --arg fasta_fai=...)"
+  ln -sf "$(abspath "{config.fasta_fai}")" "$SCRATCH/ref/reference.fasta.fai"
+  VEP_ARGS+=(--fasta "$REF")
+fi
+VEP_ARGS+=(--assembly {config.vep_genome} --species {config.vep_species} --cache --cache_version {config.vep_cache_version} --dir_cache {config.vep_dir_cache} --fork 6 {config.vep_custom_args})
+vep "${VEP_ARGS[@]}"
 tabix "$SCRATCH/res/{sample}.manta.diploid_sv_VEP.ann.vcf.gz"
 mv "$SCRATCH/res/{sample}.manta.diploid_sv_VEP.ann.vcf.gz" "$SCRATCH/res/{sample}.manta.diploid_sv_VEP.ann.vcf.gz.tbi" {config.out_dir}/annotation/manta/{sample}/
 mv "$SCRATCH/res/{sample}.manta.diploid_sv_VEP.ann.summary.html" {config.out_dir}/reports/EnsemblVEP/manta/{sample}/
@@ -6367,13 +6673,25 @@ set -euo pipefail
 SCRATCH=$(mktemp -d "${TMPDIR:-/tmp}/sarek.ensemblvep_vep_tiddit.{sample}.XXXXXX") || exit 1
 trap 'rm -rf "$SCRATCH"' EXIT
 export TMPDIR="$SCRATCH/tmp"
-mkdir -p "$SCRATCH/tmp" "$SCRATCH/res" || exit 1
+mkdir -p "$SCRATCH/tmp" "$SCRATCH/ref" "$SCRATCH/res" || exit 1
+die() { echo "ERROR: $*" >&2; exit 1; }
+abspath() { if [ -z "$1" ]; then echo "ERROR: empty path passed to abspath" >&2; return 1; fi; case "$1" in /*) printf '%s' "$1" ;; *) printf '%s/%s' "$PWD" "$1" ;; esac; }
 if [ ! -d "{config.vep_dir_cache}" ]; then
   echo "ERROR: VEP cache directory not found: {config.vep_dir_cache} (set [config] vep_dir_cache or pass --arg vep_dir_cache=...)" >&2
   exit 1
 fi
 mkdir -p {config.out_dir}/annotation/tiddit/{sample} {config.out_dir}/reports/EnsemblVEP/tiddit/{sample}
-vep -i {input[0]} -o "$SCRATCH/res/{sample}.tiddit_VEP.ann.vcf.gz" --stats_file "$SCRATCH/res/{sample}.tiddit_VEP.ann.summary.html" --vcf --compress_output bgzip --assembly {config.vep_genome} --species {config.vep_species} --cache --cache_version {config.vep_cache_version} --dir_cache {config.vep_dir_cache} --fork 6 {config.vep_custom_args}
+VEP_ARGS=(-i {input[0]} -o "$SCRATCH/res/{sample}.tiddit_VEP.ann.vcf.gz" --stats_file "$SCRATCH/res/{sample}.tiddit_VEP.ann.summary.html" --vcf --compress_output bgzip)
+if [ "{config.vep_include_fasta}" = "true" ]; then
+  [ -f "{config.fasta}" ] || die "vep_include_fasta=true but reference FASTA not found: {config.fasta} (set [config] fasta or pass --arg fasta=...)"
+  ln -sf "$(abspath "{config.fasta}")" "$SCRATCH/ref/reference.fasta"
+  REF="$SCRATCH/ref/reference.fasta"
+  [ -f "{config.fasta_fai}" ] || die "vep_include_fasta=true but reference FASTA index not found: {config.fasta_fai} (set [config] fasta_fai or pass --arg fasta_fai=...)"
+  ln -sf "$(abspath "{config.fasta_fai}")" "$SCRATCH/ref/reference.fasta.fai"
+  VEP_ARGS+=(--fasta "$REF")
+fi
+VEP_ARGS+=(--assembly {config.vep_genome} --species {config.vep_species} --cache --cache_version {config.vep_cache_version} --dir_cache {config.vep_dir_cache} --fork 6 {config.vep_custom_args})
+vep "${VEP_ARGS[@]}"
 tabix "$SCRATCH/res/{sample}.tiddit_VEP.ann.vcf.gz"
 mv "$SCRATCH/res/{sample}.tiddit_VEP.ann.vcf.gz" "$SCRATCH/res/{sample}.tiddit_VEP.ann.vcf.gz.tbi" {config.out_dir}/annotation/tiddit/{sample}/
 mv "$SCRATCH/res/{sample}.tiddit_VEP.ann.summary.html" {config.out_dir}/reports/EnsemblVEP/tiddit/{sample}/
@@ -6393,9 +6711,14 @@ conda = "envs/vep.yaml"
 #   -> GATK4_GENOTYPEGVCFS -> BCFTOOLS_SORT -> GATK4_MERGEVCFS (joint_germline.vcf.gz)
 #   -> GATK4_VARIANTRECALIBRATOR SNP + INDEL -> GATK4_APPLYVQSR SNP + INDEL
 #   -> joint VCF_QC (bcftools + vcftools) + ENSEMBLVEP_VEP -> MULTIQC.
-# The port runs without interval scatter: one whole-genome interval is built
-# from the fasta .fai (upstream: per-contig intervals from BED_PREPARE_INTERVALS)
-# and the sort/merge steps are single-file pass-throughs.
+# The non-scatter path uses the always-on prepare_intervals combined target
+# BED (config.intervals or fasta .fai; upstream PREPARE_INTERVALS /
+# BUILD_INTERVALS): GenomicsDBImport consumes it via --intervals, always passes
+# --genomicsdb-shared-posixfs-optimizations true --bypass-feature-reader, adds
+# --merge-input-intervals for WES, and MergeVcfs passes --SEQUENCE_DICTIONARY
+# from the staged config.dict (upstream conf/modules/joint_germline.config).
+# Per-chromosome joint is the scatter_gatk branch; the sort/merge steps are
+# single-file pass-throughs here.
 # ---------------------------------------------------------------------------
 [[rules]]
 name = "gatk_haplotypecaller_gvcf"
@@ -6443,9 +6766,9 @@ conda = "envs/gatk4.yaml"
 
 [[rules]]
 name = "gatk_genomicsdbimport"
-input = ["{config.fasta_fai}"]
+input = ["{config.out_dir}/intervals/target.bed"]
 output = ["{config.out_dir}/variant_calling/haplotypecaller/joint_variant_calling/{config.joint_interval_name}.joint/callset.json"]
-description = "Import per-sample GVCFs into a GenomicsDB workspace (nf-core GATK4_GENOMICSDBIMPORT; expands the HaplotypeCaller GVCF outputs as declared DAG inputs; single whole-genome interval from the .fai)"
+description = "Import per-sample GVCFs into a GenomicsDB workspace (nf-core GATK4_GENOMICSDBIMPORT; --intervals from prepare_intervals target BED, --bypass-feature-reader always, --merge-input-intervals when wes=true per conf/modules/joint_germline.config; expands HaplotypeCaller GVCF outputs as declared DAG inputs)"
 when = "config.call_haplotypecaller && config.joint_germline && !config.scatter_gatk"
 log = "logs/gatk_genomicsdbimport.log"
 expand_inputs = [
@@ -6459,25 +6782,25 @@ export TMPDIR="$SCRATCH/tmp"
 mkdir -p "$SCRATCH/tmp" "$SCRATCH/ref" "$SCRATCH/res" || exit 1
 die() { echo "ERROR: $*" >&2; exit 1; }
 abspath() { if [ -z "$1" ]; then echo "ERROR: empty path passed to abspath" >&2; return 1; fi; case "$1" in /*) printf '%s' "$1" ;; *) printf '%s/%s' "$PWD" "$1" ;; esac; }
-[ -f "{config.fasta_fai}" ] || die "reference FASTA index not found: {config.fasta_fai} (set [config] fasta_fai or pass --arg fasta_fai=...)"
-ln -sf "$(abspath "{config.fasta_fai}")" "$SCRATCH/ref/reference.fasta.fai"
-REF_FAI="$SCRATCH/ref/reference.fasta.fai"
+FIXED_INPUT="{config.out_dir}/intervals/target.bed"
+[ -s "$FIXED_INPUT" ] || die "target intervals BED not found or empty: $FIXED_INPUT (run prepare_intervals)"
 GVCF_ARGS=()
 GVCF_COUNT=0
 for v in {input}; do
-  # The first fixed input is the reference .fai (ordered before the GVCFs);
-  # the GVCFs are the expanded inputs appended after it.
-  if [ "$v" = "{config.fasta_fai}" ]; then continue; fi
+  # The first fixed input is the combined target BED (ordered before the
+  # GVCFs); the GVCFs are the expanded inputs appended after it.
+  if [ "$v" = "$FIXED_INPUT" ]; then continue; fi
   [ -s "$v" ] || die "GVCF input missing or empty: $v"
   GVCF_ARGS+=(--variant "$v")
   GVCF_COUNT=$((GVCF_COUNT + 1))
 done
 [ "$GVCF_COUNT" -gt 0 ] || die "no HaplotypeCaller GVCF inputs were expanded for GenomicsDBImport (check config.samples/[[sample_groups]])"
-awk '{{print $1"\t0\t"$2}}' "$REF_FAI" > "$SCRATCH/res/{config.joint_interval_name}.bed"
 JOINT_DIR="{config.out_dir}/variant_calling/haplotypecaller/joint_variant_calling/{config.joint_interval_name}.joint"
 rm -rf "$JOINT_DIR"
 mkdir -p "$(dirname "$JOINT_DIR")"
-gatk --java-options "-Xmx{effective_memory_mb}m -XX:-UsePerfData" GenomicsDBImport "${GVCF_ARGS[@]}" --genomicsdb-workspace-path "$SCRATCH/res/{config.joint_interval_name}.joint" --intervals "$SCRATCH/res/{config.joint_interval_name}.bed" --genomicsdb-shared-posixfs-optimizations true --tmp-dir "$SCRATCH/tmp"
+GENDB_ARGS=("${GVCF_ARGS[@]}" --genomicsdb-workspace-path "$SCRATCH/res/{config.joint_interval_name}.joint" --intervals "$FIXED_INPUT" --genomicsdb-shared-posixfs-optimizations true --bypass-feature-reader --tmp-dir "$SCRATCH/tmp")
+if [ "{config.wes}" = "true" ]; then GENDB_ARGS+=(--merge-input-intervals); fi
+gatk --java-options "-Xmx{effective_memory_mb}m -XX:-UsePerfData" GenomicsDBImport "${GENDB_ARGS[@]}"
 [ -s "$SCRATCH/res/{config.joint_interval_name}.joint/callset.json" ] || die "GenomicsDBImport did not produce callset.json in the workspace"
 mv "$SCRATCH/res/{config.joint_interval_name}.joint" "$JOINT_DIR"
 [ -s "$JOINT_DIR/callset.json" ] || die "GenomicsDBImport workspace was not published correctly at $JOINT_DIR"
@@ -6569,7 +6892,7 @@ output = [
   "{config.out_dir}/variant_calling/haplotypecaller/joint_variant_calling/joint_germline.vcf.gz",
   "{config.out_dir}/variant_calling/haplotypecaller/joint_variant_calling/joint_germline.vcf.gz.tbi",
 ]
-description = "Merge the per-interval joint VCFs (nf-core GATK4_MERGEVCFS, ext.prefix 'joint_germline')"
+description = "Merge the per-interval joint VCFs (nf-core GATK4_MERGEVCFS, --SEQUENCE_DICTIONARY config.dict, ext.prefix 'joint_germline')"
 when = "config.call_haplotypecaller && config.joint_germline && !config.scatter_gatk"
 log = "logs/gatk_mergevcfs_joint.log"
 shell = """
@@ -6581,8 +6904,11 @@ export TMPDIR="$SCRATCH/tmp"
 mkdir -p "$SCRATCH/tmp" "$SCRATCH/ref" "$SCRATCH/res" || exit 1
 die() { echo "ERROR: $*" >&2; exit 1; }
 abspath() { if [ -z "$1" ]; then echo "ERROR: empty path passed to abspath" >&2; return 1; fi; case "$1" in /*) printf '%s' "$1" ;; *) printf '%s/%s' "$PWD" "$1" ;; esac; }
+[ -f "{config.dict}" ] || die "reference sequence dictionary not found: {config.dict} (set [config] dict or pass --arg dict=...)"
+ln -sf "$(abspath "{config.dict}")" "$SCRATCH/ref/reference.dict"
+REF_DICT="$SCRATCH/ref/reference.dict"
 mkdir -p {config.out_dir}/variant_calling/haplotypecaller/joint_variant_calling
-gatk --java-options "-Xmx{effective_memory_mb}m -XX:-UsePerfData" MergeVcfs $(for v in {config.out_dir}/variant_calling/haplotypecaller/joint_variant_calling/*.sort.vcf.gz; do echo -n "--INPUT $v "; done) --OUTPUT "$SCRATCH/res/joint_germline.vcf.gz" --TMP_DIR "$SCRATCH/tmp"
+gatk --java-options "-Xmx{effective_memory_mb}m -XX:-UsePerfData" MergeVcfs $(for v in {config.out_dir}/variant_calling/haplotypecaller/joint_variant_calling/*.sort.vcf.gz; do echo -n "--INPUT $v "; done) --OUTPUT "$SCRATCH/res/joint_germline.vcf.gz" --SEQUENCE_DICTIONARY "$REF_DICT" --TMP_DIR "$SCRATCH/tmp"
 mv "$SCRATCH/res/joint_germline.vcf.gz" "$SCRATCH/res/joint_germline.vcf.gz.tbi" {config.out_dir}/variant_calling/haplotypecaller/joint_variant_calling/
 """
 
@@ -6916,13 +7242,25 @@ set -euo pipefail
 SCRATCH=$(mktemp -d "${TMPDIR:-/tmp}/sarek.ensemblvep_vep_joint.run.XXXXXX") || exit 1
 trap 'rm -rf "$SCRATCH"' EXIT
 export TMPDIR="$SCRATCH/tmp"
-mkdir -p "$SCRATCH/tmp" "$SCRATCH/res" || exit 1
+mkdir -p "$SCRATCH/tmp" "$SCRATCH/ref" "$SCRATCH/res" || exit 1
+die() { echo "ERROR: $*" >&2; exit 1; }
+abspath() { if [ -z "$1" ]; then echo "ERROR: empty path passed to abspath" >&2; return 1; fi; case "$1" in /*) printf '%s' "$1" ;; *) printf '%s/%s' "$PWD" "$1" ;; esac; }
 if [ ! -d "{config.vep_dir_cache}" ]; then
   echo "ERROR: VEP cache directory not found: {config.vep_dir_cache} (set [config] vep_dir_cache or pass --arg vep_dir_cache=...)" >&2
   exit 1
 fi
 mkdir -p {config.out_dir}/annotation/haplotypecaller/joint_variant_calling {config.out_dir}/reports/EnsemblVEP/haplotypecaller/joint_variant_calling
-vep -i {input[0]} -o "$SCRATCH/res/joint_germline_recalibrated_VEP.ann.vcf.gz" --stats_file "$SCRATCH/res/joint_germline_recalibrated_VEP.ann.summary.html" --vcf --compress_output bgzip --assembly {config.vep_genome} --species {config.vep_species} --cache --cache_version {config.vep_cache_version} --dir_cache {config.vep_dir_cache} --fork 6 {config.vep_custom_args}
+VEP_ARGS=(-i {input[0]} -o "$SCRATCH/res/joint_germline_recalibrated_VEP.ann.vcf.gz" --stats_file "$SCRATCH/res/joint_germline_recalibrated_VEP.ann.summary.html" --vcf --compress_output bgzip)
+if [ "{config.vep_include_fasta}" = "true" ]; then
+  [ -f "{config.fasta}" ] || die "vep_include_fasta=true but reference FASTA not found: {config.fasta} (set [config] fasta or pass --arg fasta=...)"
+  ln -sf "$(abspath "{config.fasta}")" "$SCRATCH/ref/reference.fasta"
+  REF="$SCRATCH/ref/reference.fasta"
+  [ -f "{config.fasta_fai}" ] || die "vep_include_fasta=true but reference FASTA index not found: {config.fasta_fai} (set [config] fasta_fai or pass --arg fasta_fai=...)"
+  ln -sf "$(abspath "{config.fasta_fai}")" "$SCRATCH/ref/reference.fasta.fai"
+  VEP_ARGS+=(--fasta "$REF")
+fi
+VEP_ARGS+=(--assembly {config.vep_genome} --species {config.vep_species} --cache --cache_version {config.vep_cache_version} --dir_cache {config.vep_dir_cache} --fork 6 {config.vep_custom_args})
+vep "${VEP_ARGS[@]}"
 tabix "$SCRATCH/res/joint_germline_recalibrated_VEP.ann.vcf.gz"
 mv "$SCRATCH/res/joint_germline_recalibrated_VEP.ann.vcf.gz" "$SCRATCH/res/joint_germline_recalibrated_VEP.ann.vcf.gz.tbi" {config.out_dir}/annotation/haplotypecaller/joint_variant_calling/
 mv "$SCRATCH/res/joint_germline_recalibrated_VEP.ann.summary.html" {config.out_dir}/reports/EnsemblVEP/haplotypecaller/joint_variant_calling/
@@ -6944,16 +7282,22 @@ conda = "envs/vep.yaml"
 # conf/modules/annotate.config:22 ('-nodownload -canon -v', placed between the
 # database and -csvStats as in modules/nf-core/snpeff/snpeff/main.nf).
 # Output naming follows the port's '<stem>_snpeff.ann.vcf.gz' + .tbi +
-# -csvStats CSV convention (same '<stem>.ann' suffix upstream's
-# module emits, but lowercase '_snpeff' instead of upstream ext.prefix's
-# '_snpEff'; all downstream MultiQC globs and declarations use this port
-# name). -csvStats gets the full
+# -csvStats CSV convention (same '<stem>.ann' suffix upstream's module emits,
+# but lowercase '_snpeff' instead of upstream ext.prefix's '_snpEff'; the CSV
+# is '<stem>_snpeff.ann.csv' where upstream passes ${prefix}.csv, and reports
+# publish under reports/SnpEff/<caller>/<sample>/ where upstream uses
+# reports/snpeff/<variantcaller>/<meta.id>/; all downstream MultiQC globs and
+# declarations use this port convention). -csvStats gets the full
 # '<stem>_snpeff.ann.csv' path because snpEff 5.4c writes the argument
-# verbatim (upstream nf-core passes ${prefix}.csv). No -noStats: in snpEff
-# 5.4c it also disables CSV stats, so real runs additionally write the
-# undeclared default snpEff_summary.html in the rule cwd and
-# '<base>.genes.txt' in scratch. SnpSift annmem/vardb and the upstream
-# merge / bcftools annotate (bcfann) options are not ported.
+# verbatim (upstream nf-core passes ${prefix}.csv). The port uses
+# -Xmx{effective_memory_mb}m (100% of the rule memory where upstream uses
+# 80% of task.memory), does not pass upstream's optional -dataDir (database is
+# resolved by name from the user data dir), and does not declare upstream's
+# MultiQC HTML/genes.txt outputs. No -noStats: in snpEff 5.4c it also disables
+# CSV stats, so real runs additionally write the undeclared default
+# snpEff_summary.html in the rule cwd and '<base>.genes.txt' in scratch.
+# SnpSift annmem/vardb and the upstream merge / bcftools annotate (bcfann)
+# options are not ported.
 # ---------------------------------------------------------------------------
 [[rules]]
 name = "snpeff_snpeff"
@@ -7938,7 +8282,7 @@ output = [
   "{config.out_dir}/variant_calling/haplotypecaller/{sample}/{sample}.haplotypecaller.vcf.gz",
   "{config.out_dir}/variant_calling/haplotypecaller/{sample}/{sample}.haplotypecaller.vcf.gz.tbi",
 ]
-description = "Merge the per-chromosome HaplotypeCaller VCFs (nf-core GATK4_MERGEVCFS; output paths = non-scatter branch)"
+description = "Merge the per-chromosome HaplotypeCaller VCFs (nf-core GATK4_MERGEVCFS, --SEQUENCE_DICTIONARY config.dict; output paths = non-scatter branch)"
 when = "config.scatter_gatk && !config.joint_germline"
 log = "logs/gatk_mergevcfs_scatter.log"
 expand_inputs = [
@@ -7952,8 +8296,11 @@ export TMPDIR="$SCRATCH/tmp"
 mkdir -p "$SCRATCH/tmp" "$SCRATCH/ref" "$SCRATCH/res" || exit 1
 die() { echo "ERROR: $*" >&2; exit 1; }
 abspath() { if [ -z "$1" ]; then echo "ERROR: empty path passed to abspath" >&2; return 1; fi; case "$1" in /*) printf '%s' "$1" ;; *) printf '%s/%s' "$PWD" "$1" ;; esac; }
+[ -f "{config.dict}" ] || die "reference sequence dictionary not found: {config.dict} (set [config] dict or pass --arg dict=...)"
+ln -sf "$(abspath "{config.dict}")" "$SCRATCH/ref/reference.dict"
+REF_DICT="$SCRATCH/ref/reference.dict"
 mkdir -p {config.out_dir}/variant_calling/haplotypecaller/{sample}
-gatk --java-options "-Xmx{effective_memory_mb}m -XX:-UsePerfData" MergeVcfs $(for v in {input}; do echo -n "--INPUT $v "; done) --OUTPUT "$SCRATCH/res/{sample}.haplotypecaller.vcf.gz" --TMP_DIR "$SCRATCH/tmp"
+gatk --java-options "-Xmx{effective_memory_mb}m -XX:-UsePerfData" MergeVcfs $(for v in {input}; do echo -n "--INPUT $v "; done) --OUTPUT "$SCRATCH/res/{sample}.haplotypecaller.vcf.gz" --SEQUENCE_DICTIONARY "$REF_DICT" --TMP_DIR "$SCRATCH/tmp"
 tabix -f "$SCRATCH/res/{sample}.haplotypecaller.vcf.gz"
 mv "$SCRATCH/res/{sample}.haplotypecaller.vcf.gz" "$SCRATCH/res/{sample}.haplotypecaller.vcf.gz.tbi" {config.out_dir}/variant_calling/haplotypecaller/{sample}/
 """
@@ -8021,7 +8368,7 @@ conda = "envs/gatk4.yaml"
 name = "gatk_genomicsdbimport_scatter"
 input = ["{config.out_dir}/intervals/{chr}.bed.gz"]
 output = ["{config.out_dir}/variant_calling/haplotypecaller/joint_variant_calling/scatter/{chr}.joint/callset.json"]
-description = "GenomicsDBImport per chromosome (nf-core GATK4_GENOMICSDBIMPORT with --intervals; expands per-sample per-chromosome GVCFs as declared DAG inputs, joint scatter_gatk branch)"
+description = "GenomicsDBImport per chromosome (nf-core GATK4_GENOMICSDBIMPORT with --intervals, --bypass-feature-reader always, --merge-input-intervals when wes=true; expands per-sample per-chromosome GVCFs as declared DAG inputs, joint scatter_gatk branch)"
 when = "config.scatter_gatk && config.joint_germline"
 log = "logs/gatk_genomicsdbimport_scatter.log"
 scatter = { variable = "chr", values_from = "config.chromosomes" }
@@ -8052,7 +8399,9 @@ done
 JOINT_DIR="{config.out_dir}/variant_calling/haplotypecaller/joint_variant_calling/scatter/{chr}.joint"
 rm -rf "$JOINT_DIR"
 mkdir -p "$(dirname "$JOINT_DIR")"
-gatk --java-options "-Xmx{effective_memory_mb}m -XX:-UsePerfData" GenomicsDBImport "${GVCF_ARGS[@]}" --genomicsdb-workspace-path "$SCRATCH/res/{chr}.joint" --intervals {config.out_dir}/intervals/{chr}.bed.gz --genomicsdb-shared-posixfs-optimizations true --tmp-dir "$SCRATCH/tmp"
+GENDB_ARGS=("${GVCF_ARGS[@]}" --genomicsdb-workspace-path "$SCRATCH/res/{chr}.joint" --intervals {config.out_dir}/intervals/{chr}.bed.gz --genomicsdb-shared-posixfs-optimizations true --bypass-feature-reader --tmp-dir "$SCRATCH/tmp")
+if [ "{config.wes}" = "true" ]; then GENDB_ARGS+=(--merge-input-intervals); fi
+gatk --java-options "-Xmx{effective_memory_mb}m -XX:-UsePerfData" GenomicsDBImport "${GENDB_ARGS[@]}"
 [ -s "$SCRATCH/res/{chr}.joint/callset.json" ] || die "GenomicsDBImport scatter {chr} did not produce callset.json"
 mv "$SCRATCH/res/{chr}.joint" "$JOINT_DIR"
 [ -s "$JOINT_DIR/callset.json" ] || die "GenomicsDBImport scatter workspace was not published correctly at $JOINT_DIR"
@@ -8149,7 +8498,7 @@ output = [
   "{config.out_dir}/variant_calling/haplotypecaller/joint_variant_calling/joint_germline.vcf.gz",
   "{config.out_dir}/variant_calling/haplotypecaller/joint_variant_calling/joint_germline.vcf.gz.tbi",
 ]
-description = "Merge the per-chromosome joint VCFs (nf-core GATK4_MERGEVCFS; output paths = non-scatter joint branch)"
+description = "Merge the per-chromosome joint VCFs (nf-core GATK4_MERGEVCFS, --SEQUENCE_DICTIONARY config.dict; output paths = non-scatter joint branch)"
 when = "config.scatter_gatk && config.joint_germline"
 log = "logs/gatk_mergevcfs_joint_scatter.log"
 expand_inputs = [
@@ -8164,8 +8513,11 @@ export TMPDIR="$SCRATCH/tmp"
 mkdir -p "$SCRATCH/tmp" "$SCRATCH/ref" "$SCRATCH/res" || exit 1
 die() { echo "ERROR: $*" >&2; exit 1; }
 abspath() { if [ -z "$1" ]; then echo "ERROR: empty path passed to abspath" >&2; return 1; fi; case "$1" in /*) printf '%s' "$1" ;; *) printf '%s/%s' "$PWD" "$1" ;; esac; }
+[ -f "{config.dict}" ] || die "reference sequence dictionary not found: {config.dict} (set [config] dict or pass --arg dict=...)"
+ln -sf "$(abspath "{config.dict}")" "$SCRATCH/ref/reference.dict"
+REF_DICT="$SCRATCH/ref/reference.dict"
 mkdir -p {config.out_dir}/variant_calling/haplotypecaller/joint_variant_calling
-gatk --java-options "-Xmx{effective_memory_mb}m -XX:-UsePerfData" MergeVcfs $(for v in {input}; do echo -n "--INPUT $v "; done) --OUTPUT "$SCRATCH/res/joint_germline.vcf.gz" --TMP_DIR "$SCRATCH/tmp"
+gatk --java-options "-Xmx{effective_memory_mb}m -XX:-UsePerfData" MergeVcfs $(for v in {input}; do echo -n "--INPUT $v "; done) --OUTPUT "$SCRATCH/res/joint_germline.vcf.gz" --SEQUENCE_DICTIONARY "$REF_DICT" --TMP_DIR "$SCRATCH/tmp"
 mv "$SCRATCH/res/joint_germline.vcf.gz" "$SCRATCH/res/joint_germline.vcf.gz.tbi" {config.out_dir}/variant_calling/haplotypecaller/joint_variant_calling/
 """
 

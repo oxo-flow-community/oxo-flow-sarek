@@ -15,7 +15,8 @@ for mode in success samtools_fail samtools_omit bgzip_fail bgzip_omit; do
     new_work "cf_mpileup_${mode}"
     render_rule controlfreec_mpileup \
         "input[0]=fixtures/tumor.cram" \
-        "input[1]=fixtures/normal.cram" > "$W/rule.sh"
+        "input[1]=fixtures/normal.cram" \
+        "input[2]=fixtures/target.bed" > "$W/rule.sh"
     T="$W/results/work/controlfreec/test_vs_test2"
     mkdir -p "$T"
     if [ "$mode" != success ]; then
@@ -31,6 +32,11 @@ for mode in success samtools_fail samtools_omit bgzip_fail bgzip_omit; do
             case "$(next_arg "$W/stub.log" --fasta-ref)" in
                 */reference.fasta) ;;
                 *) fail "controlfreec_mpileup --fasta-ref wrong" ;;
+            esac
+            assert_eq "$(grep -c '^ARG:-l$' "$W/stub.log")" "2" "controlfreec_mpileup: -l on both mpileup legs"
+            case "$(next_arg "$W/stub.log" -l)" in
+                */target.bed) ;;
+                *) fail "controlfreec_mpileup: -l does not point at staged target BED" ;;
             esac
             assert_contains "TOOL:bgzip" "$W/stub.log"
             assert_scratch_clean
