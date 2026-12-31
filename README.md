@@ -792,6 +792,11 @@ to the executed-shell harnesses, which append `<rule>\t<module>` only after
 actually executing the rendered rule shell; the inventory test cross-checks
 that manifest against the committed evidence (per-rule run counts, total runs,
 and module sets) and the temp file is removed on exit (success or failure).
+The manifest counts only deterministic harness executions: the optional
+real-htslib snpEff shell check in `test/audit_p1_test.sh` runs when real
+`bgzip` and `tabix` are on PATH but is excluded from the manifest because it
+is host-dependent (the full committed manifest is 172 rules, 1708 runs,
+13 modules).
 
 ### Verification scope and known limitations
 

@@ -269,7 +269,7 @@
     "rules_executed_by_tests": 172,
     "rules_static_only": 0,
     "static_only_rules": [],
-    "test_manifest_runs": 1709,
+    "test_manifest_runs": 1708,
     "test_manifest_modules": 13,
     "default_skipped_reason": "when condition false (all 543 engine dry-run skip entries)"
   },
@@ -4378,10 +4378,9 @@
       },
       "executed_by_tests": {
         "modules": [
-          "audit_p1_test.sh",
           "branch_coverage_phase1_test.py"
         ],
-        "runs": 19
+        "runs": 18
       },
       "static_only": false
     },
@@ -5016,7 +5015,7 @@
   "execution_evidence": {
     "source": "SAREK_EXECUTED_MANIFEST (lines appended by each test harness immediately after it actually executes a rendered rule shell)",
     "no_name_matching": true,
-    "total_runs": 1709,
+    "total_runs": 1708,
     "rules": {
       "ascat_somatic": {
         "modules": [
@@ -5739,10 +5738,9 @@
       },
       "snpeff_snpeff": {
         "modules": [
-          "audit_p1_test.sh",
           "branch_coverage_phase1_test.py"
         ],
-        "runs": 19
+        "runs": 18
       },
       "snpeff_snpeff_deepvariant": {
         "modules": [

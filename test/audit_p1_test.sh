@@ -579,6 +579,11 @@ echo "  mutation snpeff_args caught: $(grep -m1 'FAIL(audit_p1_env_check):' "$ro
 # Real-tool branch: run one snpEff rule with real bgzip/tabix (no stub bgzip/
 # tabix on PATH), using only a snpEff stub for annotation output. This proves
 # the rule's compression/indexing commands work with actual htslib binaries.
+# This branch is host-dependent (it runs only where bgzip and tabix are on
+# PATH), so it deliberately does not append to SAREK_EXECUTED_MANIFEST: the
+# committed manifest evidence must be reproducible on CI and developer hosts
+# without htslib. snpeff_snpeff's deterministic manifest runs come from
+# branch_coverage_phase1_test.py.
 if command -v bgzip >/dev/null 2>&1 && command -v tabix >/dev/null 2>&1; then
     new_work p1_snpeff_real_htslib
     cat > "$W/fixtures/snpeff_input.vcf" <<'VCF'
@@ -614,8 +619,7 @@ REALWRAP
     assert_contains '"argv": ["-Xmx' "$W/snpeff.log"
     assert_contains '"-nodownload", "-canon", "-v"' "$W/snpeff.log"
     assert_scratch_clean
-    record_execution snpeff_snpeff
-    echo "  real htslib bgzip/tabix execution PASS (gzip -t + .tbi emitted)"
+    echo "  real htslib bgzip/tabix execution PASS (gzip -t + .tbi emitted; optional host branch not counted in canonical manifest)"
 else
     echo "  (real bgzip/tabix not on PATH; static env spec pin check stands)"
 fi
