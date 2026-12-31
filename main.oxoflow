@@ -62,6 +62,10 @@ save_output_as_bam = false      # CRAM output mode (upstream default)
 joint_germline = false
 gatk_pcr_indel_model = "CONSERVATIVE"
 seq_platform = "ILLUMINA"
+# Upstream params.seq_center (default null): when non-empty, emitted as the
+# optional CN:<value>\t field between ID and PU in every aligner read group
+# (upstream workflows/sarek.nf addReadgroupToMeta).
+seq_center = ""
 vep_genome = "GRCh38"
 vep_species = "homo_sapiens"
 # Extra VEP arguments appended to every VEP rule invocation. The default is
@@ -215,7 +219,12 @@ call_lofreq = false
 # (skipped for empty-control rows). Needs the G1000 allele/loci files (user
 # data; the upstream single-file test layout — e.g.
 # G1000_alleles_hg38_chr22.txt / G1000_loci_hg38_chr22.txt or an unzipped
-# directory of per-chromosome files — is supported).
+# directory of per-chromosome files — is supported). WES runs pass the
+# prepare_intervals target BED as prepareHTS BED_file, matching upstream's
+# `wes ? intervals_bed_combined : []`; WGS passes no BED. Thresholds and
+# optional GC/RT LogR correction inputs mirror upstream params (see the
+# ascat_min_* / ascat_loci_* keys below); seed 42 and gamma 1 are hardcoded in
+# the upstream module and therefore in assets/ascat_run.R.
 call_ascat = false
 ascat_alleles = "REPLACE_WITH_GRCh38_BUNDLE/Annotation/ASCAT/G1000_alleles_hg38_chr22.txt"
 ascat_loci = "REPLACE_WITH_GRCh38_BUNDLE/Annotation/ASCAT/G1000_loci_hg38_chr22.txt"
@@ -223,6 +232,22 @@ ascat_purity = ""           # optional manual tumor purity (rho_manual); empty =
 ascat_ploidy = ""           # optional manual ploidy (psi_manual); empty = estimate
 ascat_penalty = "70"        # upstream 3.11.0 #2328 ascat_penalty (default 70): ascat.aspcf penalty
 ascat_genome = "hg38"       # upstream params.ascat_genome: ASCAT prepareHTS/loadData genomeVersion (e.g. hg19, hg38)
+# Upstream params.ascat_min_base_qual / ascat_min_map_qual / ascat_min_counts
+# (nextflow.config defaults 20 / 35 / 10), passed to ascat.prepareHTS via
+# conf/modules/ascat.config ext.args; empty string omits the argument like an
+# unset ext.args entry.
+ascat_min_base_qual = "20"
+ascat_min_map_qual = "35"
+ascat_min_counts = "10"
+# Optional ASCAT LogR correction inputs (upstream params.ascat_loci_gc /
+# params.ascat_loci_rt; default null). Each may be a file or an unzipped
+# directory containing exactly one file (upstream ASCAT module). When gc is
+# set, the helper runs ascat.correctLogR (with replictimingfile when rt is
+# also set) and plots the corrected data before aspcf. When neither is set the
+# correction is skipped, as upstream (upstream warns only when both GC and RT
+# are absent).
+ascat_loci_gc = ""
+ascat_loci_rt = ""
 # Control-FREEC somatic CNV (upstream FREEC_SOMATIC +
 # CONTROLFREEC_ASSESSSIGNIFICANCE + CONTROLFREEC_FREEC2BED, fed by the paired
 # mpileup legs). WES/WGS switches derive from the wes flag (upstream
@@ -248,11 +273,24 @@ msisensor2_models = "REPLACE_WITH_GRCh38_BUNDLE/Annotation/MSIsensor2/models_hg3
 # variantcallers normalization/filtering path entirely. The port fans the
 # germline leg over every cohort sample (haplotypecaller candidate VCF) and
 # the tumor-only leg over empty-control pair rows where mutect2 produces a
-# tumor-only candidate VCF (gated on call_mutect2 as well); scenarios ship as
-# pre-rendered yaml (the single static sex = "XX" renders sex_string=female,
-# contamination fixed at 0.0).
+# tumor-only candidate VCF (gated on call_mutect2 as well). Scenarios are the
+# upstream 3.12.0 yte templates (assets/varlociraptor_*.yaml, ?sex_string /
+# ?contamination placeholders) rendered in the rule shell from config.sex
+# (XX -> female, XY -> male; anything else fails closed, mirroring upstream's
+# samplesheet sex requirement for varlociraptor) and
+# config.varlociraptor_contamination (upstream reads a per-tumor-sample
+# samplesheet contamination value and errors when a tumor sample omits it;
+# the port supplies one global value because its samplesheet has no
+# contamination column).
 call_varlociraptor = false
 varlociraptor_fdr = 0.05     # upstream params.varlociraptor_fdr
+# Tumor contamination fraction (1 - tumor purity) for the Varlociraptor
+# tumor/tumor-only scenario templates; upstream samplesheet `contamination`
+# column has no default and the samplesheet errors when it is omitted for a
+# tumor sample. The port's global default 0.0 matches the previously shipped
+# static scenarios and is a deviation from that required upstream field; set
+# the real estimate for production calling. Validated 0..1 in the rule shell.
+varlociraptor_contamination = 0.0
 # CalculateContamination: GetPileupSummaries + CalculateContamination on the
 # pair, feeding FilterMutectCalls --contamination-table (upstream
 # contamination_estimation; supports paired and tumor-only Mutect2 calls).
@@ -806,7 +844,7 @@ conda = "envs/samtools.yaml"
 name = "bwa_mem_umi"
 input = ["{config.out_dir}/preprocessing/umi/{sample}/{sample}-{config.lane}_interleaved.fq.gz"]
 output = ["{config.out_dir}/preprocessing/umi/{sample}/{sample}.umi_unsorted.bam"]
-description = "BWA-MEM on UMI-tagged interleaved reads, unsorted (nf-core BWA_MEM with -p -C -Y; ext.args '-K 100000000', no sort step upstream)"
+description = "BWA-MEM on UMI-tagged interleaved reads, unsorted (nf-core BWA_MEM; upstream ext.args '-K 100000000 -p -C -Y -R <read_group>', UMI read group ID=<sample> PU=consensus with optional CN; no sort step upstream)"
 when = "config.umi_read_structure != ''"
 log = "logs/bwa_mem_umi.log"
 shell = """
@@ -854,7 +892,11 @@ OUT="$OUT_DIR/{sample}.umi_unsorted.bam"
 mkdir -p "$OUT_DIR" || exit 1
 clear_declared "$OUT" "$IN" "{config.fasta}"
 rm -f "$SCRATCH/res/{sample}.umi_unsorted.bam"
-bwa mem -K 100000000 -p -C -Y -R "@RG\\tID:{sample}.{config.lane}\\tPU:{config.lane}\\tSM:{config.patient}_{sample}\\tLB:{sample}\\tDS:{config.fasta}\\tPL:{config.seq_platform}" -t {effective_threads} "$INDEX" "$IN" | samtools view -bS -@ {effective_threads} -o "$SCRATCH/res/{sample}.umi_unsorted.bam" -
+# UMI read group (upstream workflows/sarek.nf addReadgroupToMeta): ID is the
+# sample, PU is "consensus"; optional CN from params.seq_center precedes PU.
+CN=""
+if [ -n "{config.seq_center}" ]; then CN="CN:{config.seq_center}\\t"; fi
+bwa mem -K 100000000 -p -C -Y -R "@RG\\tID:{sample}\\t${CN}PU:consensus\\tSM:{config.patient}_{sample}\\tLB:{sample}\\tDS:{config.fasta}\\tPL:{config.seq_platform}" -t {effective_threads} "$INDEX" "$IN" | samtools view -bS -@ {effective_threads} -o "$SCRATCH/res/{sample}.umi_unsorted.bam" -
 [ -s "$SCRATCH/res/{sample}.umi_unsorted.bam" ] || die "bwa_mem_umi did not produce required output: $SCRATCH/res/{sample}.umi_unsorted.bam"
 mv "$SCRATCH/res/{sample}.umi_unsorted.bam" "$OUT_DIR/"
 """
@@ -1168,7 +1210,12 @@ OUT="$OUT_DIR/{sample}.0001.bam"
 mkdir -p "$OUT_DIR" || exit 1
 clear_declared "$OUT" "$IN1" "$IN2" "{config.fasta}"
 rm -f "$SCRATCH/res/{sample}.0001.bam"
-bwa mem -K 100000000 -Y -R "@RG\\tID:{sample}.{config.lane}\\tPU:{config.lane}\\tSM:{config.patient}_{sample}\\tLB:{sample}\\tDS:{config.fasta}\\tPL:{config.seq_platform}" -t {effective_threads} "$INDEX" "$IN1" "$IN2" | samtools sort --threads {effective_threads} -m 512M -T "$SCRATCH/sort" -o "$SCRATCH/res/{sample}.0001.bam" -
+# Non-UMI read group (upstream addReadgroupToMeta): optional CN from
+# params.seq_center precedes PU; ID/PU are sample.lane / lane (upstream adds a
+# flowcell prefix when readable from the FASTQ name, a documented deviation).
+CN=""
+if [ -n "{config.seq_center}" ]; then CN="CN:{config.seq_center}\\t"; fi
+bwa mem -K 100000000 -Y -R "@RG\\tID:{sample}.{config.lane}\\t${CN}PU:{config.lane}\\tSM:{config.patient}_{sample}\\tLB:{sample}\\tDS:{config.fasta}\\tPL:{config.seq_platform}" -t {effective_threads} "$INDEX" "$IN1" "$IN2" | samtools sort --threads {effective_threads} -m 512M -T "$SCRATCH/sort" -o "$SCRATCH/res/{sample}.0001.bam" -
 [ -s "$SCRATCH/res/{sample}.0001.bam" ] || die "bwa_mem did not produce required output: $SCRATCH/res/{sample}.0001.bam"
 mv "$SCRATCH/res/{sample}.0001.bam" "$OUT_DIR/"
 """
@@ -1243,7 +1290,12 @@ OUT="$OUT_DIR/{sample}.{part}.bam"
 mkdir -p "$OUT_DIR" || exit 1
 clear_declared "$OUT" "$IN1" "$IN2" "{config.fasta}"
 rm -f "$SCRATCH/res/{sample}.{part}.bam"
-bwa mem -K 100000000 -Y -R "@RG\\tID:{sample}.{config.lane}\\tPU:{config.lane}\\tSM:{config.patient}_{sample}\\tLB:{sample}\\tDS:{config.fasta}\\tPL:{config.seq_platform}" -t {effective_threads} "$INDEX" "$IN1" "$IN2" | samtools sort --threads {effective_threads} -m 512M -T "$SCRATCH/sort" -o "$SCRATCH/res/{sample}.{part}.bam" -
+# Non-UMI read group (upstream addReadgroupToMeta): optional CN from
+# params.seq_center precedes PU; ID/PU are sample.lane / lane (upstream adds a
+# flowcell prefix when readable from the FASTQ name, a documented deviation).
+CN=""
+if [ -n "{config.seq_center}" ]; then CN="CN:{config.seq_center}\\t"; fi
+bwa mem -K 100000000 -Y -R "@RG\\tID:{sample}.{config.lane}\\t${CN}PU:{config.lane}\\tSM:{config.patient}_{sample}\\tLB:{sample}\\tDS:{config.fasta}\\tPL:{config.seq_platform}" -t {effective_threads} "$INDEX" "$IN1" "$IN2" | samtools sort --threads {effective_threads} -m 512M -T "$SCRATCH/sort" -o "$SCRATCH/res/{sample}.{part}.bam" -
 [ -s "$SCRATCH/res/{sample}.{part}.bam" ] || die "bwa_mem_split did not produce required output: $SCRATCH/res/{sample}.{part}.bam"
 mv "$SCRATCH/res/{sample}.{part}.bam" "$OUT_DIR/"
 """
@@ -1317,7 +1369,12 @@ OUT="$OUT_DIR/{sample}.0001.bam"
 mkdir -p "$OUT_DIR" || exit 1
 clear_declared "$OUT" "$IN1" "$IN2" "{config.fasta}"
 rm -f "$SCRATCH/res/{sample}.0001.bam"
-bwa-mem2 mem -K 100000000 -Y -R "@RG\\tID:{sample}.{config.lane}\\tPU:{config.lane}\\tSM:{config.patient}_{sample}\\tLB:{sample}\\tDS:{config.fasta}\\tPL:{config.seq_platform}" -t {effective_threads} "$INDEX" "$IN1" "$IN2" | samtools sort --threads {effective_threads} -m 512M -T "$SCRATCH/sort" -o "$SCRATCH/res/{sample}.0001.bam" -
+# Non-UMI read group (upstream addReadgroupToMeta): optional CN from
+# params.seq_center precedes PU; ID/PU are sample.lane / lane (upstream adds a
+# flowcell prefix when readable from the FASTQ name, a documented deviation).
+CN=""
+if [ -n "{config.seq_center}" ]; then CN="CN:{config.seq_center}\\t"; fi
+bwa-mem2 mem -K 100000000 -Y -R "@RG\\tID:{sample}.{config.lane}\\t${CN}PU:{config.lane}\\tSM:{config.patient}_{sample}\\tLB:{sample}\\tDS:{config.fasta}\\tPL:{config.seq_platform}" -t {effective_threads} "$INDEX" "$IN1" "$IN2" | samtools sort --threads {effective_threads} -m 512M -T "$SCRATCH/sort" -o "$SCRATCH/res/{sample}.0001.bam" -
 [ -s "$SCRATCH/res/{sample}.0001.bam" ] || die "bwa_mem2 did not produce required output: $SCRATCH/res/{sample}.0001.bam"
 mv "$SCRATCH/res/{sample}.0001.bam" "$OUT_DIR/"
 """
@@ -1390,7 +1447,12 @@ OUT="$OUT_DIR/{sample}.{part}.bam"
 mkdir -p "$OUT_DIR" || exit 1
 clear_declared "$OUT" "$IN1" "$IN2" "{config.fasta}"
 rm -f "$SCRATCH/res/{sample}.{part}.bam"
-bwa-mem2 mem -K 100000000 -Y -R "@RG\\tID:{sample}.{config.lane}\\tPU:{config.lane}\\tSM:{config.patient}_{sample}\\tLB:{sample}\\tDS:{config.fasta}\\tPL:{config.seq_platform}" -t {effective_threads} "$INDEX" "$IN1" "$IN2" | samtools sort --threads {effective_threads} -m 512M -T "$SCRATCH/sort" -o "$SCRATCH/res/{sample}.{part}.bam" -
+# Non-UMI read group (upstream addReadgroupToMeta): optional CN from
+# params.seq_center precedes PU; ID/PU are sample.lane / lane (upstream adds a
+# flowcell prefix when readable from the FASTQ name, a documented deviation).
+CN=""
+if [ -n "{config.seq_center}" ]; then CN="CN:{config.seq_center}\\t"; fi
+bwa-mem2 mem -K 100000000 -Y -R "@RG\\tID:{sample}.{config.lane}\\t${CN}PU:{config.lane}\\tSM:{config.patient}_{sample}\\tLB:{sample}\\tDS:{config.fasta}\\tPL:{config.seq_platform}" -t {effective_threads} "$INDEX" "$IN1" "$IN2" | samtools sort --threads {effective_threads} -m 512M -T "$SCRATCH/sort" -o "$SCRATCH/res/{sample}.{part}.bam" -
 [ -s "$SCRATCH/res/{sample}.{part}.bam" ] || die "bwa_mem2_split did not produce required output: $SCRATCH/res/{sample}.{part}.bam"
 mv "$SCRATCH/res/{sample}.{part}.bam" "$OUT_DIR/"
 """
@@ -3092,11 +3154,18 @@ conda = "envs/goleft.yaml"
 # contamination branch uses the pair's own pileups.
 # ===========================================================================
 
-# GATK4 MUTECT2 paired (upstream BAM_VARIANT_CALLING_MUTECT2:
-# --normal-sample ${meta.patient}_${meta.normal_id} from
-# conf/modules/mutect2.config:22; the port passes the same value via GATK's
-# -normal sample-name alias, matching the BAM RG SM:{config.patient}_{sample};
-# interval padding skipped upstream without a target BED)
+# GATK4 MUTECT2 paired (upstream BAM_VARIANT_CALLING_MUTECT2). Upstream
+# conf/modules/mutect2.config:18-24 sets ext.args from:
+#   params.ignore_soft_clipped_bases ? "--dont-use-soft-clipped-bases true" : ""
+#   "--f1r2-tar-gz ${task.ext.prefix}.f1r2.tar.gz"
+#   meta.normal_id ? "--normal-sample ${meta.patient}_${meta.normal_id}" : ""
+# with ignore_soft_clipped_bases=false in nextflow.config:91. The port passes
+# the same normal value via GATK's -normal sample-name alias (equivalent to
+# --normal-sample, matching the RG SM:{config.patient}_{sample}) and
+# --f1r2-tar-gz, plus --stats. The upstream module adds --intervals when an
+# intervals channel is present (modules/nf-core/gatk4/mutect2/main.nf:36,57);
+# the port does not pass --intervals, --panel-of-normals or
+# --germline-resource here (PoN/gnomAD are not wired; documented deviations).
 [[rules]]
 name = "gatk_mutect2_paired"
 input = [
@@ -3109,7 +3178,7 @@ output = [
   "{config.out_dir}/variant_calling/mutect2/{experiment}_vs_{control}/{experiment}_vs_{control}.mutect2.f1r2.tar.gz",
   "{config.out_dir}/variant_calling/mutect2/{experiment}_vs_{control}/{experiment}_vs_{control}.mutect2.stats",
 ]
-description = "Somatic SNV/indel calling, tumor-normal pair (nf-core GATK4_MUTECT2; ext.args '--create-output-bam-index false --intervals-with-mate-pagination false --add-output-vcf-command-line false')"
+description = "Somatic SNV/indel calling, tumor-normal pair (nf-core GATK4_MUTECT2; upstream ext.args = optional --dont-use-soft-clipped-bases true when ignore_soft_clipped_bases is enabled (default off), --f1r2-tar-gz, --normal-sample; port uses -normal alias, --f1r2-tar-gz and --stats, no --intervals)"
 when = "config.call_mutect2 && wildcard.control != '' && config.force_call_alleles == ''"
 log = "logs/gatk_mutect2_{experiment}_vs_{control}.log"
 shell = """
@@ -3158,7 +3227,7 @@ output = [
   "{config.out_dir}/variant_calling/mutect2/{experiment}/{experiment}.mutect2.f1r2.tar.gz",
   "{config.out_dir}/variant_calling/mutect2/{experiment}/{experiment}.mutect2.stats",
 ]
-description = "Somatic SNV/indel calling, tumor-only (nf-core GATK4_MUTECT2 without -normal; emits the upstream f1r2 read-orientation artifact)"
+description = "Somatic SNV/indel calling, tumor-only (nf-core GATK4_MUTECT2 without --normal-sample; emits the upstream f1r2 read-orientation artifact)"
 when = "config.call_mutect2 && wildcard.control == '' && config.force_call_alleles == ''"
 log = "logs/gatk_mutect2_{experiment}.log"
 shell = """
@@ -3972,14 +4041,19 @@ conda = "envs/lofreq.yaml"
 # fans the germline leg over every cohort sample with the haplotypecaller
 # VCF as the candidate, and the tumor-only leg over empty-control pair rows
 # in config/somatic_pairs.tsv, gated on call_varlociraptor && call_mutect2 so
-# its mutect2 tumor-only candidate VCF always has a producer. Scenarios ship
-# as pre-rendered yaml: the upstream yte templates render sex_string=female
-# for the port's fixed sex = "XX", contamination fraction 0.0; the shared
-# per-sample artifacts carry the candidate-caller infix on the tumor-only leg
-# to keep the two legs' outputs distinct. Upstream runs no bcftools/vcftools
-# QC on varlociraptor outputs (they feed annotation only), so no QC family is
-# ported. The somatic pair leg (joint tumor/normal obs +
-# CONCAT_SOMATIC_STRELKA) is not ported yet.
+# its mutect2 tumor-only candidate VCF always has a producer. Scenarios
+# ship as the upstream 3.12.0 yte templates (assets/varlociraptor_*.yaml with
+# ?sex_string / ?contamination placeholders); the rule shell renders them
+# from config.sex (XX -> female, XY -> male; anything else fails closed) and,
+# for tumor_only, config.varlociraptor_contamination (validated to [0,1]),
+# then fails closed if any placeholder remains. There is no yte CLI in the
+# port. The shared per-sample artifacts carry the candidate-caller infix on
+# the tumor-only leg to keep the two legs' outputs distinct. Upstream runs no
+# bcftools/vcftools QC on varlociraptor outputs (they feed annotation only),
+# so no QC family is ported. The somatic pair leg (joint tumor/normal obs
+# with per-sample contamination, germline/somatic VCF merge,
+# CONCAT_SOMATIC_STRELKA, paired alignment properties and preprocessing) is
+# not ported; assets/varlociraptor_somatic.yaml ships for parity but is unused.
 [[rules]]
 name = "varlociraptor_call_germline"
 input = [
@@ -4014,15 +4088,27 @@ ln -sf "$(abspath "{config.fasta_fai}")" "$SCRATCH/ref/reference.fasta.fai"
 REF_FAI="$SCRATCH/ref/reference.fasta.fai"
 [ -f "{config.dict}" ] || die "reference sequence dictionary not found: {config.dict} (set [config] dict or pass --arg dict=...)"
 ln -sf "$(abspath "{config.dict}")" "$SCRATCH/ref/reference.dict"
-mkdir -p {config.out_dir}/variant_calling/varlociraptor/{sample}
+OUT_DIR="{config.out_dir}/variant_calling/varlociraptor/{sample}"
+mkdir -p "$OUT_DIR" || exit 1
+rm -f "$OUT_DIR/{sample}.alignment-properties.json" "$OUT_DIR/{sample}.haplotypecaller.germline.varlociraptor.vcf.gz" "$OUT_DIR/{sample}.haplotypecaller.germline.varlociraptor.vcf.gz.tbi" "$OUT_DIR/{sample}.scenario.varlociraptor.yaml"
+[ -s "{input[3]}" ] || die "Varlociraptor scenario template not found or empty: {input[3]}"
+SEX="{config.sex}"
+case "$SEX" in
+  XX) SEX_STRING="female" ;;
+  XY) SEX_STRING="male" ;;
+  *) die "config.sex must be XX or XY for varlociraptor scenario rendering, got '$SEX'" ;;
+esac
+SCENARIO="$SCRATCH/res/{sample}.scenario.varlociraptor.yaml"
+awk -v sex_string="$SEX_STRING" '{ gsub("[?]sex_string", sex_string); print }' "{input[3]}" > "$SCENARIO"
+[ -s "$SCENARIO" ] || die "Varlociraptor scenario rendering produced an empty file from: {input[3]}"
+if grep -Eq '[?][a-z_]+' "$SCENARIO"; then die "Varlociraptor scenario has unresolved yte placeholder(s): {input[3]}"; fi
 varlociraptor estimate alignment-properties "$REF" --bams {input[0]} > "$SCRATCH/res/{sample}.alignment-properties.json"
 varlociraptor preprocess variants "$REF" --alignment-properties "$SCRATCH/res/{sample}.alignment-properties.json" --bam {input[0]} --candidates {input[2]} --output "$SCRATCH/res/{sample}.haplotypecaller.preprocess.bcf" --atomic-candidate-variants
-varlociraptor call variants --output "$SCRATCH/res/{sample}.haplotypecaller.call.bcf" generic --scenario {input[3]} --obs normal="$SCRATCH/res/{sample}.haplotypecaller.preprocess.bcf"
+varlociraptor call variants --output "$SCRATCH/res/{sample}.haplotypecaller.call.bcf" generic --scenario "$SCENARIO" --obs normal="$SCRATCH/res/{sample}.haplotypecaller.preprocess.bcf"
 bcftools sort --output "$SCRATCH/res/{sample}.haplotypecaller.sorted.vcf.gz" --temp-dir "$SCRATCH/tmp" --output-type z --write-index=tbi "$SCRATCH/res/{sample}.haplotypecaller.call.bcf"
 varlociraptor filter-calls control-fdr --mode local-smart "$SCRATCH/res/{sample}.haplotypecaller.sorted.vcf.gz" --events germline --fdr {config.varlociraptor_fdr} > "$SCRATCH/res/{sample}.haplotypecaller.filtered.bcf"
 bcftools sort --output "$SCRATCH/res/{sample}.haplotypecaller.germline.varlociraptor.vcf.gz" --temp-dir "$SCRATCH/tmp" --output-type z --write-index=tbi "$SCRATCH/res/{sample}.haplotypecaller.filtered.bcf"
-mv "$SCRATCH/res/{sample}.alignment-properties.json" "$SCRATCH/res/{sample}.haplotypecaller.germline.varlociraptor.vcf.gz" "$SCRATCH/res/{sample}.haplotypecaller.germline.varlociraptor.vcf.gz.tbi" {config.out_dir}/variant_calling/varlociraptor/{sample}/
-cp {input[3]} {config.out_dir}/variant_calling/varlociraptor/{sample}/{sample}.scenario.varlociraptor.yaml
+mv "$SCRATCH/res/{sample}.alignment-properties.json" "$SCRATCH/res/{sample}.haplotypecaller.germline.varlociraptor.vcf.gz" "$SCRATCH/res/{sample}.haplotypecaller.germline.varlociraptor.vcf.gz.tbi" "$SCENARIO" "$OUT_DIR/"
 """
 
 [rules.resources]
@@ -4066,16 +4152,35 @@ ln -sf "$(abspath "{config.fasta_fai}")" "$SCRATCH/ref/reference.fasta.fai"
 REF_FAI="$SCRATCH/ref/reference.fasta.fai"
 [ -f "{config.dict}" ] || die "reference sequence dictionary not found: {config.dict} (set [config] dict or pass --arg dict=...)"
 ln -sf "$(abspath "{config.dict}")" "$SCRATCH/ref/reference.dict"
-mkdir -p {config.out_dir}/variant_calling/varlociraptor/{experiment}
+OUT_DIR="{config.out_dir}/variant_calling/varlociraptor/{experiment}"
+mkdir -p "$OUT_DIR" || exit 1
+rm -f "$OUT_DIR/{experiment}.mutect2.alignment-properties.json" "$OUT_DIR/{experiment}.mutect2.tumor_only.varlociraptor.vcf.gz" "$OUT_DIR/{experiment}.mutect2.tumor_only.varlociraptor.vcf.gz.tbi" "$OUT_DIR/{experiment}.mutect2.scenario.varlociraptor.yaml"
 [ -s "{input[2]}" ] || die "Mutect2 tumor-only candidate VCF not found or empty: {input[2]} (requires call_mutect2=true to produce it)"
+[ -s "{input[3]}" ] || die "Varlociraptor scenario template not found or empty: {input[3]}"
+SEX="{config.sex}"
+case "$SEX" in
+  XX) SEX_STRING="female" ;;
+  XY) SEX_STRING="male" ;;
+  *) die "config.sex must be XX or XY for varlociraptor scenario rendering, got '$SEX'" ;;
+esac
+CONTAM="{config.varlociraptor_contamination}"
+awk -v c="$CONTAM" 'BEGIN { if (c !~ /^[0-9]+([.][0-9]+)?$/ || c + 0 < 0 || c + 0 > 1) exit 1 }' \
+  || die "config.varlociraptor_contamination must be a number in [0,1], got '$CONTAM'"
+SCENARIO="$SCRATCH/res/{experiment}.mutect2.scenario.varlociraptor.yaml"
+awk -v sex_string="$SEX_STRING" -v contamination="$CONTAM" '{
+  gsub("[?]sex_string", sex_string)
+  gsub("[?]contamination", contamination)
+  print
+}' "{input[3]}" > "$SCENARIO"
+[ -s "$SCENARIO" ] || die "Varlociraptor scenario rendering produced an empty file from: {input[3]}"
+if grep -Eq '[?][a-z_]+' "$SCENARIO"; then die "Varlociraptor scenario has unresolved yte placeholder(s): {input[3]}"; fi
 varlociraptor estimate alignment-properties "$REF" --bams {input[0]} > "$SCRATCH/res/{experiment}.mutect2.alignment-properties.json"
 varlociraptor preprocess variants "$REF" --alignment-properties "$SCRATCH/res/{experiment}.mutect2.alignment-properties.json" --bam {input[0]} --candidates {input[2]} --output "$SCRATCH/res/{experiment}.mutect2.preprocess.bcf" --atomic-candidate-variants
-varlociraptor call variants --output "$SCRATCH/res/{experiment}.mutect2.call.bcf" generic --scenario {input[3]} --obs tumor="$SCRATCH/res/{experiment}.mutect2.preprocess.bcf"
+varlociraptor call variants --output "$SCRATCH/res/{experiment}.mutect2.call.bcf" generic --scenario "$SCENARIO" --obs tumor="$SCRATCH/res/{experiment}.mutect2.preprocess.bcf"
 bcftools sort --output "$SCRATCH/res/{experiment}.mutect2.sorted.vcf.gz" --temp-dir "$SCRATCH/tmp" --output-type z --write-index=tbi "$SCRATCH/res/{experiment}.mutect2.call.bcf"
 varlociraptor filter-calls control-fdr --mode local-smart "$SCRATCH/res/{experiment}.mutect2.sorted.vcf.gz" --events somatic_tumor_high somatic_tumor_low --fdr {config.varlociraptor_fdr} > "$SCRATCH/res/{experiment}.mutect2.filtered.bcf"
 bcftools sort --output "$SCRATCH/res/{experiment}.mutect2.tumor_only.varlociraptor.vcf.gz" --temp-dir "$SCRATCH/tmp" --output-type z --write-index=tbi "$SCRATCH/res/{experiment}.mutect2.filtered.bcf"
-mv "$SCRATCH/res/{experiment}.mutect2.alignment-properties.json" "$SCRATCH/res/{experiment}.mutect2.tumor_only.varlociraptor.vcf.gz" "$SCRATCH/res/{experiment}.mutect2.tumor_only.varlociraptor.vcf.gz.tbi" {config.out_dir}/variant_calling/varlociraptor/{experiment}/
-cp {input[3]} {config.out_dir}/variant_calling/varlociraptor/{experiment}/{experiment}.mutect2.scenario.varlociraptor.yaml
+mv "$SCRATCH/res/{experiment}.mutect2.alignment-properties.json" "$SCRATCH/res/{experiment}.mutect2.tumor_only.varlociraptor.vcf.gz" "$SCRATCH/res/{experiment}.mutect2.tumor_only.varlociraptor.vcf.gz.tbi" "$SCENARIO" "$OUT_DIR/"
 """
 
 [rules.resources]
@@ -4458,6 +4563,7 @@ name = "ascat_somatic"
 input = [
   "{config.out_dir}/recalibrated/{experiment}/{experiment}.recal.{config.alignment_ext}",
   "{config.out_dir}/recalibrated/{control}/{control}.recal.{config.alignment_ext}",
+  "{config.out_dir}/intervals/target.bed",
 ]
 output = [
   "{config.out_dir}/variant_calling/ascat/{experiment}_vs_{control}/{experiment}_vs_{control}.segments.txt",
@@ -4465,7 +4571,7 @@ output = [
   "{config.out_dir}/variant_calling/ascat/{experiment}_vs_{control}/{experiment}_vs_{control}.purityploidy.txt",
   "{config.out_dir}/variant_calling/ascat/{experiment}_vs_{control}/{experiment}_vs_{control}.metrics.txt",
 ]
-description = "ASCAT somatic CNV on the tumor-normal pair (nf-core ASCAT: prepareHTS -> loadData -> aspcf -> runAscat; R pipeline from assets/ascat_run.R)"
+description = "ASCAT somatic CNV on the tumor-normal pair (nf-core ASCAT: prepareHTS -> loadData -> [optional GC/RT LogR correction] -> aspcf -> runAscat; WES passes the prepare_intervals target BED as BED_file; R pipeline from assets/ascat_run.R)"
 when = "config.call_ascat && wildcard.control != ''"
 log = "logs/ascat_somatic_{experiment}_vs_{control}.log"
 shell = """
@@ -4483,6 +4589,30 @@ rm -f "$TARGET/{experiment}_vs_{control}.segments.txt" "$TARGET/{experiment}_vs_
 [ -f "{config.fasta}" ] || die "reference FASTA not found: {config.fasta} (set [config] fasta or pass --arg fasta=...)"
 [ -e "{config.ascat_alleles}" ] || die "ASCAT allele input not found: {config.ascat_alleles} (set [config] ascat_alleles or pass --arg ascat_alleles=...)"
 [ -e "{config.ascat_loci}" ] || die "ASCAT loci input not found: {config.ascat_loci} (set [config] ascat_loci or pass --arg ascat_loci=...)"
+# WES passes the combined target BED as prepareHTS BED_file (upstream passes
+# `wes ? intervals_bed_combined : []`); WGS passes NULL (no BED).
+BED_ARG="NULL"
+if [ "{config.wes}" = "true" ]; then
+  [ -s "{input[2]}" ] || die "WES target interval BED not found or empty: {input[2]} (run prepare_intervals; set [config] intervals or fasta_fai)"
+  BED_ARG="{input[2]}"; case "$BED_ARG" in /*) ;; *) BED_ARG="$REPO/$BED_ARG" ;; esac
+fi
+# Optional LogR correction inputs (upstream params.ascat_loci_gc/_rt; file or
+# one-file directory). Missing configured paths fail closed; rt requires gc.
+GC="{config.ascat_loci_gc}"
+if [ -n "$GC" ]; then
+  [ -e "$GC" ] || die "ASCAT loci GC input not found: $GC (set [config] ascat_loci_gc or pass --arg ascat_loci_gc=...)"
+  case "$GC" in /*) ;; *) GC="$REPO/$GC" ;; esac
+else
+  GC="NULL"
+fi
+RT="{config.ascat_loci_rt}"
+if [ -n "$RT" ]; then
+  [ "$GC" != "NULL" ] || die "config.ascat_loci_rt is set but config.ascat_loci_gc is empty (ASCAT LogR correction needs GC content; set both or clear ascat_loci_rt)"
+  [ -e "$RT" ] || die "ASCAT loci RT input not found: $RT (set [config] ascat_loci_rt or pass --arg ascat_loci_rt=...)"
+  case "$RT" in /*) ;; *) RT="$REPO/$RT" ;; esac
+else
+  RT="NULL"
+fi
 IN0="{input[0]}"; case "$IN0" in /*) ;; *) IN0="$REPO/$IN0" ;; esac
 IN1="{input[1]}"; case "$IN1" in /*) ;; *) IN1="$REPO/$IN1" ;; esac
 ALLELES="{config.ascat_alleles}"; case "$ALLELES" in /*) ;; *) ALLELES="$REPO/$ALLELES" ;; esac
@@ -4495,8 +4625,17 @@ PURITY="{config.ascat_purity}"; [ -n "$PURITY" ] || PURITY="NULL"
 PLOIDY="{config.ascat_ploidy}"; [ -n "$PLOIDY" ] || PLOIDY="NULL"
 PENALTY="{config.ascat_penalty}"; [ -n "$PENALTY" ] || PENALTY="NULL"
 GENOME="{config.ascat_genome}"; [ -n "$GENOME" ] || GENOME="NULL"
+MIN_BASE_QUAL="{config.ascat_min_base_qual}"; [ -n "$MIN_BASE_QUAL" ] || MIN_BASE_QUAL="NULL"
+MIN_MAP_QUAL="{config.ascat_min_map_qual}"; [ -n "$MIN_MAP_QUAL" ] || MIN_MAP_QUAL="NULL"
+MIN_COUNTS="{config.ascat_min_counts}"; [ -n "$MIN_COUNTS" ] || MIN_COUNTS="NULL"
+for spec in "ascat_min_base_qual:$MIN_BASE_QUAL" "ascat_min_map_qual:$MIN_MAP_QUAL" "ascat_min_counts:$MIN_COUNTS"; do
+  name=${spec%%:*}; val=${spec#*:}
+  if [ "$val" != "NULL" ]; then
+    case "$val" in ''|*[!0-9]*) die "$name must be a non-negative integer or empty, got '$val'" ;; esac
+  fi
+done
 cd "$SCRATCH/res" || exit 1
-Rscript "$RUNNER" "{experiment}_vs_{control}" "$IN0" "$IN1" "$ALLELES" "$LOCI" "$FASTA" "$SEX" "$CHROM_NAMES" "$PURITY" "$PLOIDY" {effective_threads} "$PENALTY" "$GENOME"
+Rscript "$RUNNER" "{experiment}_vs_{control}" "$IN0" "$IN1" "$ALLELES" "$LOCI" "$FASTA" "$SEX" "$CHROM_NAMES" "$PURITY" "$PLOIDY" {effective_threads} "$PENALTY" "$GENOME" "$BED_ARG" "$MIN_BASE_QUAL" "$MIN_MAP_QUAL" "$MIN_COUNTS" "$GC" "$RT"
 for f in "$SCRATCH/res/{experiment}_vs_{control}.segments.txt" "$SCRATCH/res/{experiment}_vs_{control}.cnvs.txt" "$SCRATCH/res/{experiment}_vs_{control}.purityploidy.txt" "$SCRATCH/res/{experiment}_vs_{control}.metrics.txt"; do
   [ -s "$f" ] || die "ASCAT did not produce required output: $f"
 done

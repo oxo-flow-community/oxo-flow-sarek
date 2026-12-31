@@ -63,6 +63,7 @@ SELECTED = [
 ]
 
 SNPEFF_RULES = [r for r in SELECTED if r.startswith("snpeff_")]
+RG_RULES = ["bwa_mem_umi", "bwa_mem", "bwa_mem_split", "bwa_mem2", "bwa_mem2_split"]
 
 DEFAULTS = {
     "effective_threads": "2",
@@ -88,6 +89,7 @@ DEFAULTS = {
     "config.lane": "L1",
     "config.patient": "test",
     "config.seq_platform": "ILLUMINA",
+    "config.seq_center": "",
     "config.gatk_pcr_indel_model": "CONSERVATIVE",
     "config.umi_read_structure": "3M2S+T",
     "config.group_by_umi_strategy": "Adjacency",
@@ -217,7 +219,7 @@ ARG_SPECS = {
     ],
     "bwa_mem_umi": [
         ("bwa", ["mem"],
-         ["mem", "-K", "100000000", "-p", "-C", "-Y", "-R", "~ID:test.L1",
+         ["mem", "-K", "100000000", "-p", "-C", "-Y", "-R", "@RG\\tID:test\\tPU:consensus\\tSM:test_test\\tLB:test\\tDS:fixtures/ref.fa\\tPL:ILLUMINA",
           "-t", "2", "~fixtures/bwa_idx/genome",
           "results/preprocessing/umi/test/test-L1_interleaved.fq.gz"], None, None),
         ("samtools", ["view"],
@@ -244,7 +246,7 @@ ARG_SPECS = {
     ],
     "bwa_mem": [
         ("bwa", ["mem"],
-         ["mem", "-K", "100000000", "-Y", "-R", "~ID:test.L1", "-t", "2",
+         ["mem", "-K", "100000000", "-Y", "-R", "@RG\\tID:test.L1\\tPU:L1\\tSM:test_test\\tLB:test\\tDS:fixtures/ref.fa\\tPL:ILLUMINA", "-t", "2",
           "~fixtures/bwa_idx/genome",
           "results/preprocessing/fastp/test/0001.test-L1_R1.fastp.fastq.gz",
           "results/preprocessing/fastp/test/0001.test-L1_R2.fastp.fastq.gz"], None, None),
@@ -254,7 +256,7 @@ ARG_SPECS = {
     ],
     "bwa_mem_split": [
         ("bwa", ["mem"],
-         ["mem", "-K", "100000000", "-Y", "-R", "~ID:test.L1", "-t", "2",
+         ["mem", "-K", "100000000", "-Y", "-R", "@RG\\tID:test.L1\\tPU:L1\\tSM:test_test\\tLB:test\\tDS:fixtures/ref.fa\\tPL:ILLUMINA", "-t", "2",
           "~fixtures/bwa_idx/genome",
           "results/preprocessing/fastp/test/0003.test-L1_R1.fastp.fastq.gz",
           "results/preprocessing/fastp/test/0003.test-L1_R2.fastp.fastq.gz"], None, None),
@@ -264,7 +266,7 @@ ARG_SPECS = {
     ],
     "bwa_mem2": [
         ("bwa-mem2", ["mem"],
-         ["mem", "-K", "100000000", "-Y", "-R", "~ID:test.L1", "-t", "2",
+         ["mem", "-K", "100000000", "-Y", "-R", "@RG\\tID:test.L1\\tPU:L1\\tSM:test_test\\tLB:test\\tDS:fixtures/ref.fa\\tPL:ILLUMINA", "-t", "2",
           "~fixtures/bwa_mem2_idx/genome",
           "results/preprocessing/fastp/test/0001.test-L1_R1.fastp.fastq.gz",
           "results/preprocessing/fastp/test/0001.test-L1_R2.fastp.fastq.gz"], None, None),
@@ -274,7 +276,7 @@ ARG_SPECS = {
     ],
     "bwa_mem2_split": [
         ("bwa-mem2", ["mem"],
-         ["mem", "-K", "100000000", "-Y", "-R", "~ID:test.L1", "-t", "2",
+         ["mem", "-K", "100000000", "-Y", "-R", "@RG\\tID:test.L1\\tPU:L1\\tSM:test_test\\tLB:test\\tDS:fixtures/ref.fa\\tPL:ILLUMINA", "-t", "2",
           "~fixtures/bwa_mem2_idx/genome",
           "results/preprocessing/fastp/test/0004.test-L1_R1.fastp.fastq.gz",
           "results/preprocessing/fastp/test/0004.test-L1_R2.fastp.fastq.gz"], None, None),
@@ -377,7 +379,7 @@ CONTENT = {
     "samtools_bam2fq_umi": [["STUB:samtools:bam2fq", "RX:Z:AAAA",
                              "test-L1.bam"]],
     "bwa_mem_umi": [["STUB:samtools:view", "STUB:bwa:mem", "BWA_SAM",
-                     "READ1=test-L1_interleaved.fq.gz", "ID:test.L1"]],
+                     "READ1=test-L1_interleaved.fq.gz", "ARG_R=@RG\\tID:test\\tPU:consensus"]],
     "fgbio_groupreadsbyumi": [
         ["STUB:fgbio:GroupReadsByUmi", "Adjacency", "test.umi_unsorted.bam"],
         ["STUB:fgbio:GroupReadsByUmi:histogram", "UMI_COUNT\t5", "Adjacency"],
@@ -396,7 +398,7 @@ CONTENT = {
          "test-L1_umi-consensus.bam"],
     ],
     "bwa_mem": [["STUB:samtools:sort", "STUB:bwa:mem", "BWA_SAM",
-                 "READ1=0001.test-L1_R1.fastp.fastq.gz", "ARG_K=100000000"]],
+                 "READ1=0001.test-L1_R1.fastp.fastq.gz", "ARG_K=100000000", "ARG_R=@RG\\tID:test.L1\\tPU:L1"]],
     "bwa_mem_split": [["STUB:samtools:sort", "STUB:bwa:mem", "BWA_SAM",
                        "READ1=0003.test-L1_R1.fastp.fastq.gz"]],
     "bwa_mem2": [["STUB:samtools:sort", "STUB:bwa-mem2:mem", "BWA_SAM",
@@ -803,6 +805,14 @@ def parse_calls(log_path):
             rec = json.loads(parts[2])
             calls.append(rec)
     return calls
+
+
+def rg_value(res):
+    for call in parse_calls(res["log"]):
+        if "mem" in call["argv"] and "-R" in call["argv"]:
+            argv = call["argv"]
+            return argv[argv.index("-R") + 1]
+    return None
 
 
 def argv_has(argv, needle):
@@ -1246,6 +1256,49 @@ def main():
                   % (rule, rmi["stderr"]))
             assert_outputs_absent(rmi, "mut_input_presence_guard")
             assert_scratch_clean(rmi, "mut_input_presence_guard")
+            h.mutations += 1
+            h.mutated_rules.add(rule)
+
+        # 12. read-group ID/PU/CN contract (upstream addReadgroupToMeta):
+        # UMI ID=<sample> PU=consensus; non-UMI ID=<sample>.<lane> PU=<lane>;
+        # optional CN from config.seq_center; mutation drops ${CN}.
+        rg_default = {
+            "bwa_mem_umi": "@RG\\tID:test\\tPU:consensus\\tSM:test_test\\tLB:test\\tDS:fixtures/ref.fa\\tPL:ILLUMINA",
+            "bwa_mem": "@RG\\tID:test.L1\\tPU:L1\\tSM:test_test\\tLB:test\\tDS:fixtures/ref.fa\\tPL:ILLUMINA",
+            "bwa_mem_split": "@RG\\tID:test.L1\\tPU:L1\\tSM:test_test\\tLB:test\\tDS:fixtures/ref.fa\\tPL:ILLUMINA",
+            "bwa_mem2": "@RG\\tID:test.L1\\tPU:L1\\tSM:test_test\\tLB:test\\tDS:fixtures/ref.fa\\tPL:ILLUMINA",
+            "bwa_mem2_split": "@RG\\tID:test.L1\\tPU:L1\\tSM:test_test\\tLB:test\\tDS:fixtures/ref.fa\\tPL:ILLUMINA",
+        }
+        rg_cn = {
+            "bwa_mem_umi": "@RG\\tID:test\\tCN:BGI\\tPU:consensus\\tSM:test_test\\tLB:test\\tDS:fixtures/ref.fa\\tPL:ILLUMINA",
+            "bwa_mem": "@RG\\tID:test.L1\\tCN:BGI\\tPU:L1\\tSM:test_test\\tLB:test\\tDS:fixtures/ref.fa\\tPL:ILLUMINA",
+            "bwa_mem_split": "@RG\\tID:test.L1\\tCN:BGI\\tPU:L1\\tSM:test_test\\tLB:test\\tDS:fixtures/ref.fa\\tPL:ILLUMINA",
+            "bwa_mem2": "@RG\\tID:test.L1\\tCN:BGI\\tPU:L1\\tSM:test_test\\tLB:test\\tDS:fixtures/ref.fa\\tPL:ILLUMINA",
+            "bwa_mem2_split": "@RG\\tID:test.L1\\tCN:BGI\\tPU:L1\\tSM:test_test\\tLB:test\\tDS:fixtures/ref.fa\\tPL:ILLUMINA",
+        }
+        for rule in RG_RULES:
+            r_def = h.run(rule, "rg_default")
+            check(r_def["rc"] == 0, "%s rg_default rc=%d stderr=%s" % (rule, r_def["rc"], r_def["stderr"]))
+            got = rg_value(r_def)
+            check(got == rg_default[rule],
+                  "%s default read group mismatch: expected %r got %r"
+                  % (rule, rg_default[rule], got))
+            r_cn = h.run(rule, "rg_seq_center", cfg_overrides={"config.seq_center": "BGI"})
+            check(r_cn["rc"] == 0, "%s rg_seq_center rc=%d stderr=%s" % (rule, r_cn["rc"], r_cn["stderr"]))
+            got_cn = rg_value(r_cn)
+            check(got_cn == rg_cn[rule],
+                  "%s seq_center read group mismatch: expected %r got %r"
+                  % (rule, rg_cn[rule], got_cn))
+            r_mut = h.run(rule, "mut_rg_cn", cfg_overrides={"config.seq_center": "BGI"},
+                          shell_override=lambda s: s.replace("${CN}", ""))
+            check(r_mut["rc"] == 0,
+                  "%s rg_cn mutation unexpectedly failed: %s" % (rule, r_mut["stderr"]))
+            got_mut = rg_value(r_mut)
+            check(got_mut != rg_cn[rule] and "CN:BGI" not in (got_mut or ""),
+                  "%s rg_cn mutation was not observable: %r" % (rule, got_mut))
+            assert_scratch_clean(r_def, "rg_default")
+            assert_scratch_clean(r_cn, "rg_seq_center")
+            assert_scratch_clean(r_mut, "mut_rg_cn")
             h.mutations += 1
             h.mutated_rules.add(rule)
 

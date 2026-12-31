@@ -99,6 +99,12 @@ defaults = {
     "config.ascat_ploidy": "",
     "config.ascat_penalty": "70",
     "config.ascat_genome": "hg38",
+    "config.ascat_min_base_qual": "20",
+    "config.ascat_min_map_qual": "35",
+    "config.ascat_min_counts": "10",
+    "config.ascat_loci_gc": "",
+    "config.ascat_loci_rt": "",
+    "config.seq_center": "",
     "config.cf_coeff": "0.05",
     "config.cf_contamination": "0",
     "config.cf_contamination_adjustment": "false",
@@ -107,6 +113,7 @@ defaults = {
     "config.cf_mincov": "0",
     "config.cf_minqual": "0",
     "config.varlociraptor_fdr": "0.05",
+    "config.varlociraptor_contamination": "0.0",
 }
 defaults.update(over)
 for k, v in defaults.items():

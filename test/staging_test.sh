@@ -146,20 +146,27 @@ chmod +x "$TMP/bin/Rscript"
 W="$TMP/ascat"
 mkdir -p "$W/raw" "$W/assets" "$W/results/recalibrated/test" "$W/results/recalibrated/test2"
 cp assets/ascat_run.R "$W/assets/ascat_run.R"
-touch "$W/fasta.fa" "$W/alleles" "$W/loci"
+touch "$W/fasta.fa" "$W/alleles" "$W/loci" "$W/target.bed"
 touch "$W/results/recalibrated/test/test.recal.cram" \
       "$W/results/recalibrated/test2/test2.recal.cram"
 extract_rule_shell ascat_somatic | sed \
     -e 's|{input\[0\]}|results/recalibrated/test/test.recal.cram|g' \
     -e 's|{input\[1\]}|results/recalibrated/test2/test2.recal.cram|g' \
+    -e 's|{input\[2\]}|target.bed|g' \
     -e 's|{config.fasta}|fasta.fa|g' \
     -e 's|{config.ascat_alleles}|alleles|g' \
     -e 's|{config.ascat_loci}|loci|g' \
     -e 's|{config.sex}|XX|g' \
+    -e 's|{config.wes}|false|g' \
     -e 's|{config.ascat_purity}||g' \
     -e 's|{config.ascat_ploidy}||g' \
     -e 's|{config.ascat_penalty}|70|g' \
     -e 's|{config.ascat_genome}|hg38|g' \
+    -e 's|{config.ascat_min_base_qual}|20|g' \
+    -e 's|{config.ascat_min_map_qual}|35|g' \
+    -e 's|{config.ascat_min_counts}|10|g' \
+    -e 's|{config.ascat_loci_gc}||g' \
+    -e 's|{config.ascat_loci_rt}||g' \
     -e 's|{config.out_dir}|results|g' \
     -e 's|{effective_threads}|2|g' \
     -e 's|{experiment}|test|g' \

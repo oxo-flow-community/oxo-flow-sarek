@@ -1,6 +1,7 @@
-# Pre-rendered from upstream assets/varlociraptor_tumor_only.yte.yaml with
-# sex_string = female (the port ships sex = "XX") and contamination
-# fraction = 0.0 (no contamination estimate in the port).
+# Upstream nf-core/sarek 3.12.0 asset varlociraptor_tumor_only.yte.yaml (pinned
+# commit 786a11bb4f989751d1c4bb87908ffc6096635ff3); the rule shell substitutes
+# the sex_string placeholder from config.sex (XX -> female, XY -> male) and
+# the contamination placeholder from config.varlociraptor_contamination.
 species:
   heterozygosity: 0.001
   germline-mutation-rate: 1e-3
@@ -17,7 +18,7 @@ species:
 
 samples:
   tumor:
-    sex: female
+    sex: ?sex_string
     somatic-effective-mutation-rate: 1e-6
     inheritance:
       clonal:
@@ -25,9 +26,10 @@ samples:
         somatic: true
     contamination:
       by: normal
-      fraction: 0.0
+      fraction: ?contamination
   normal:
-    sex: female
+    # TODO: remove "sex: ?sex_string" when updating varlociraptor, will be fixed in coming release
+    sex: ?sex_string
     universe: "0.0 | 0.5 | 1.0"
 
 events:
