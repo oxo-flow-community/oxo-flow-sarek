@@ -372,6 +372,7 @@ run_ascat_success() {
     render_rule ascat_somatic \
         "input[0]=fixtures/tumor.cram" \
         "input[1]=fixtures/normal.cram" \
+        "input[2]=fixtures/target.bed" \
         "config.fasta=fixtures/ref.fa" \
         "config.ascat_alleles=fixtures/alleles_dir" \
         "config.ascat_loci=fixtures/loci_dir" \
@@ -387,6 +388,7 @@ run_ascat_success() {
     for suffix in segments.txt cnvs.txt purityploidy.txt metrics.txt; do
         assert_nonempty "$T/test_vs_test2.$suffix"
     done
+    assert_eq "$(grep -c '^RARG' "$W/stub.log")" "20" "ascat $name argument count"
     assert_eq "$(sed -n 's/^RARG8://p' "$W/stub.log")" "$exp_sex" "ascat $name sex"
     assert_eq "$(sed -n 's/^RARG9://p' "$W/stub.log")" "$chrom" "ascat $name chrom_names"
     assert_eq "$(sed -n 's/^RARG10://p' "$W/stub.log")" "$exp_purity" "ascat $name purity"
@@ -394,6 +396,12 @@ run_ascat_success() {
     assert_eq "$(sed -n 's/^RARG12://p' "$W/stub.log")" "4" "ascat $name threads"
     assert_eq "$(sed -n 's/^RARG13://p' "$W/stub.log")" "$penalty" "ascat $name penalty"
     assert_eq "$(sed -n 's/^RARG14://p' "$W/stub.log")" "$genome" "ascat $name genome"
+    assert_eq "$(sed -n 's/^RARG15://p' "$W/stub.log")" "NULL" "ascat $name WGS BED NULL"
+    assert_eq "$(sed -n 's/^RARG16://p' "$W/stub.log")" "20" "ascat $name min_base_qual"
+    assert_eq "$(sed -n 's/^RARG17://p' "$W/stub.log")" "35" "ascat $name min_map_qual"
+    assert_eq "$(sed -n 's/^RARG18://p' "$W/stub.log")" "10" "ascat $name minCounts"
+    assert_eq "$(sed -n 's/^RARG19://p' "$W/stub.log")" "NULL" "ascat $name GC NULL"
+    assert_eq "$(sed -n 's/^RARG20://p' "$W/stub.log")" "NULL" "ascat $name RT NULL"
     if grep -q '^RARG[0-9]*:$' "$W/stub.log"; then
         fail "ascat $name passed an empty argument"
     fi
@@ -420,6 +428,7 @@ for mode in rscript_fail missing_metrics missing_fasta; do
     render_rule ascat_somatic \
         "input[0]=fixtures/tumor.cram" \
         "input[1]=fixtures/normal.cram" \
+        "input[2]=fixtures/target.bed" \
         "config.fasta=$fasta" \
         "config.ascat_alleles=fixtures/alleles_dir" \
         "config.ascat_loci=fixtures/loci_dir" \
@@ -456,6 +465,211 @@ for mode in rscript_fail missing_metrics missing_fasta; do
     assert_scratch_clean
 done
 echo "  ASCAT shell: 7 branch cases PASS"
+
+echo "==> ASCAT WES BED, LogR GC/RT, threshold and fail-closed branches"
+new_work ascat_shell_wes_bed
+render_rule ascat_somatic \
+    "input[0]=fixtures/tumor.cram" \
+    "input[1]=fixtures/normal.cram" \
+    "input[2]=fixtures/target.bed" \
+    "config.fasta=fixtures/ref.fa" \
+    "config.ascat_alleles=fixtures/alleles_dir" \
+    "config.ascat_loci=fixtures/loci_dir" \
+    "config.sex=XX" \
+    "config.wes=true" \
+    "config.ascat_genome=hg38" \
+    "effective_threads=4" > "$W/rule.sh"
+run_shell "$W" STUB_LOG="$W/stub.log" \
+    || { cat "$W/run.stderr" >&2; fail "ascat_somatic WES BED run failed"; }
+assert_eq "$(sed -n 's/^RARG15://p' "$W/stub.log")" "$(cd "$W" && pwd)/fixtures/target.bed" "ascat WES BED_file"
+assert_eq "$(sed -n 's/^RARG19://p' "$W/stub.log")" "NULL" "ascat WES GC default NULL"
+assert_eq "$(sed -n 's/^RARG20://p' "$W/stub.log")" "NULL" "ascat WES RT default NULL"
+assert_scratch_clean
+
+for mode in wes_missing_bed wes_empty_bed; do
+    new_work "ascat_shell_${mode}"
+    render_rule ascat_somatic \
+        "input[0]=fixtures/tumor.cram" \
+        "input[1]=fixtures/normal.cram" \
+        "input[2]=fixtures/target.bed" \
+        "config.fasta=fixtures/ref.fa" \
+        "config.ascat_alleles=fixtures/alleles_dir" \
+        "config.ascat_loci=fixtures/loci_dir" \
+        "config.sex=XX" \
+        "config.wes=true" \
+        "config.ascat_genome=hg38" \
+        "effective_threads=4" > "$W/rule.sh"
+    if [ "$mode" = wes_missing_bed ]; then
+        rm -f "$(cd "$W" && pwd)/fixtures/target.bed"
+    else
+        : > "$(cd "$W" && pwd)/fixtures/target.bed"
+    fi
+    T="$W/results/variant_calling/ascat/test_vs_test2"
+    mkdir -p "$T"
+    printf 'stale\n' > "$T/test_vs_test2.segments.txt"
+    if run_shell "$W" STUB_LOG="$W/stub.log"; then
+        fail "ascat_somatic: $mode was accepted"
+    fi
+    assert_contains "WES target interval BED not found or empty" "$W/run.stderr"
+    if [ -s "$W/stub.log" ]; then fail "ascat_somatic: $mode invoked Rscript before failing closed"; fi
+    assert_not_exists "$T/test_vs_test2.segments.txt"
+    assert_scratch_clean
+done
+
+new_work ascat_shell_gc_rt
+printf 'gc\n' > "$(cd "$W" && pwd)/fixtures/gc.txt"
+printf 'rt\n' > "$(cd "$W" && pwd)/fixtures/rt.txt"
+mkdir -p "$(cd "$W" && pwd)/fixtures/gc_dir" "$(cd "$W" && pwd)/fixtures/rt_dir"
+printf 'gc\n' > "$W/fixtures/gc_dir/GC_G1000.txt"
+printf 'rt\n' > "$W/fixtures/rt_dir/RT_G1000.txt"
+render_rule ascat_somatic \
+    "input[0]=fixtures/tumor.cram" \
+    "input[1]=fixtures/normal.cram" \
+    "input[2]=fixtures/target.bed" \
+    "config.fasta=fixtures/ref.fa" \
+    "config.ascat_alleles=fixtures/alleles_dir" \
+    "config.ascat_loci=fixtures/loci_dir" \
+    "config.sex=XY" \
+    "config.ascat_loci_gc=fixtures/gc.txt" \
+    "config.ascat_loci_rt=fixtures/rt.txt" \
+    "effective_threads=4" > "$W/rule.sh"
+run_shell "$W" STUB_LOG="$W/stub.log" \
+    || { cat "$W/run.stderr" >&2; fail "ascat_somatic GC+RT run failed"; }
+assert_eq "$(sed -n 's/^RARG19://p' "$W/stub.log")" "$(cd "$W" && pwd)/fixtures/gc.txt" "ascat GC file arg"
+assert_eq "$(sed -n 's/^RARG20://p' "$W/stub.log")" "$(cd "$W" && pwd)/fixtures/rt.txt" "ascat RT file arg"
+assert_scratch_clean
+
+new_work ascat_shell_gc_only
+printf 'gc\n' > "$(cd "$W" && pwd)/fixtures/gc.txt"
+render_rule ascat_somatic \
+    "input[0]=fixtures/tumor.cram" \
+    "input[1]=fixtures/normal.cram" \
+    "input[2]=fixtures/target.bed" \
+    "config.fasta=fixtures/ref.fa" \
+    "config.ascat_alleles=fixtures/alleles_dir" \
+    "config.ascat_loci=fixtures/loci_dir" \
+    "config.sex=XX" \
+    "config.ascat_loci_gc=fixtures/gc.txt" \
+    "effective_threads=4" > "$W/rule.sh"
+run_shell "$W" STUB_LOG="$W/stub.log" \
+    || { cat "$W/run.stderr" >&2; fail "ascat_somatic GC-only run failed"; }
+assert_eq "$(sed -n 's/^RARG19://p' "$W/stub.log")" "$(cd "$W" && pwd)/fixtures/gc.txt" "ascat GC-only arg"
+assert_eq "$(sed -n 's/^RARG20://p' "$W/stub.log")" "NULL" "ascat GC-only RT NULL"
+assert_scratch_clean
+
+new_work ascat_shell_gc_dir
+mkdir -p "$(cd "$W" && pwd)/fixtures/gc_dir"
+printf 'gc\n' > "$W/fixtures/gc_dir/GC_G1000.txt"
+render_rule ascat_somatic \
+    "input[0]=fixtures/tumor.cram" \
+    "input[1]=fixtures/normal.cram" \
+    "input[2]=fixtures/target.bed" \
+    "config.fasta=fixtures/ref.fa" \
+    "config.ascat_alleles=fixtures/alleles_dir" \
+    "config.ascat_loci=fixtures/loci_dir" \
+    "config.sex=XX" \
+    "config.ascat_loci_gc=fixtures/gc_dir" \
+    "effective_threads=4" > "$W/rule.sh"
+run_shell "$W" STUB_LOG="$W/stub.log" \
+    || { cat "$W/run.stderr" >&2; fail "ascat_somatic GC-dir run failed"; }
+assert_eq "$(sed -n 's/^RARG19://p' "$W/stub.log")" "$(cd "$W" && pwd)/fixtures/gc_dir" "ascat GC dir arg"
+assert_scratch_clean
+
+for mode in rt_without_gc missing_gc missing_rt; do
+    new_work "ascat_shell_${mode}"
+    printf 'gc\n' > "$(cd "$W" && pwd)/fixtures/gc.txt"
+    printf 'rt\n' > "$(cd "$W" && pwd)/fixtures/rt.txt"
+    gc=""; rt=""
+    case "$mode" in
+        rt_without_gc) rt=fixtures/rt.txt ;;
+        missing_gc) gc=fixtures/does_not_exist_gc.txt ;;
+        missing_rt) gc=fixtures/gc.txt; rt=fixtures/does_not_exist_rt.txt ;;
+    esac
+    render_rule ascat_somatic \
+        "input[0]=fixtures/tumor.cram" \
+        "input[1]=fixtures/normal.cram" \
+        "input[2]=fixtures/target.bed" \
+        "config.fasta=fixtures/ref.fa" \
+        "config.ascat_alleles=fixtures/alleles_dir" \
+        "config.ascat_loci=fixtures/loci_dir" \
+        "config.sex=XX" \
+        "config.ascat_loci_gc=$gc" \
+        "config.ascat_loci_rt=$rt" \
+        "effective_threads=4" > "$W/rule.sh"
+    if run_shell "$W" STUB_LOG="$W/stub.log"; then
+        fail "ascat_somatic: $mode was accepted"
+    fi
+    case "$mode" in
+        rt_without_gc) assert_contains "config.ascat_loci_rt is set but config.ascat_loci_gc is empty" "$W/run.stderr" ;;
+        missing_gc) assert_contains "ASCAT loci GC input not found" "$W/run.stderr" ;;
+        missing_rt) assert_contains "ASCAT loci RT input not found" "$W/run.stderr" ;;
+    esac
+    if [ -s "$W/stub.log" ]; then fail "ascat_somatic: $mode invoked Rscript before failing closed"; fi
+    assert_scratch_clean
+done
+
+new_work ascat_shell_thresholds
+render_rule ascat_somatic \
+    "input[0]=fixtures/tumor.cram" \
+    "input[1]=fixtures/normal.cram" \
+    "input[2]=fixtures/target.bed" \
+    "config.fasta=fixtures/ref.fa" \
+    "config.ascat_alleles=fixtures/alleles_dir" \
+    "config.ascat_loci=fixtures/loci_dir" \
+    "config.sex=XX" \
+    "config.ascat_min_base_qual=30" \
+    "config.ascat_min_map_qual=40" \
+    "config.ascat_min_counts=5" \
+    "effective_threads=4" > "$W/rule.sh"
+run_shell "$W" STUB_LOG="$W/stub.log" \
+    || { cat "$W/run.stderr" >&2; fail "ascat_somatic threshold override run failed"; }
+assert_eq "$(sed -n 's/^RARG16://p' "$W/stub.log")" "30" "ascat min_base_qual override"
+assert_eq "$(sed -n 's/^RARG17://p' "$W/stub.log")" "40" "ascat min_map_qual override"
+assert_eq "$(sed -n 's/^RARG18://p' "$W/stub.log")" "5" "ascat minCounts override"
+assert_scratch_clean
+
+new_work ascat_shell_thresholds_empty
+render_rule ascat_somatic \
+    "input[0]=fixtures/tumor.cram" \
+    "input[1]=fixtures/normal.cram" \
+    "input[2]=fixtures/target.bed" \
+    "config.fasta=fixtures/ref.fa" \
+    "config.ascat_alleles=fixtures/alleles_dir" \
+    "config.ascat_loci=fixtures/loci_dir" \
+    "config.sex=XX" \
+    "config.ascat_min_base_qual=" \
+    "config.ascat_min_map_qual=" \
+    "config.ascat_min_counts=" \
+    "effective_threads=4" > "$W/rule.sh"
+run_shell "$W" STUB_LOG="$W/stub.log" \
+    || { cat "$W/run.stderr" >&2; fail "ascat_somatic empty thresholds run failed"; }
+assert_eq "$(sed -n 's/^RARG16://p' "$W/stub.log")" "NULL" "ascat empty min_base_qual -> NULL"
+assert_eq "$(sed -n 's/^RARG17://p' "$W/stub.log")" "NULL" "ascat empty min_map_qual -> NULL"
+assert_eq "$(sed -n 's/^RARG18://p' "$W/stub.log")" "NULL" "ascat empty minCounts -> NULL"
+assert_scratch_clean
+
+for mode in bad_digits bad_decimal; do
+    new_work "ascat_shell_thresh_${mode}"
+    val=abc
+    [ "$mode" = bad_decimal ] && val=35.0
+    render_rule ascat_somatic \
+        "input[0]=fixtures/tumor.cram" \
+        "input[1]=fixtures/normal.cram" \
+        "input[2]=fixtures/target.bed" \
+        "config.fasta=fixtures/ref.fa" \
+        "config.ascat_alleles=fixtures/alleles_dir" \
+        "config.ascat_loci=fixtures/loci_dir" \
+        "config.sex=XX" \
+        "config.ascat_min_map_qual=$val" \
+        "effective_threads=4" > "$W/rule.sh"
+    if run_shell "$W" STUB_LOG="$W/stub.log"; then
+        fail "ascat_somatic: invalid threshold $val was accepted"
+    fi
+    assert_contains "must be a non-negative integer" "$W/run.stderr"
+    if [ -s "$W/stub.log" ]; then fail "ascat_somatic: invalid threshold invoked Rscript"; fi
+    assert_scratch_clean
+done
+echo "  ASCAT WES/GC-RT/threshold fail-closed branches PASS"
 
 if command -v Rscript >/dev/null 2>&1 \
         && Rscript -e 'invisible(1)' >/dev/null 2>&1; then

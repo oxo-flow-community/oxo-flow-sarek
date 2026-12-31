@@ -425,6 +425,9 @@ bash test/audit_p1_test.sh
 echo "==> P2 scientific-audit executed branch + mutation tests (prepare_intervals, Strelka/Manta target/WES/indelCandidates, LoFreq/Control-FREEC -l, DeepVariant --regions, GenomicsDB flags, MergeVcfs dictionary, docs contracts)"
 bash test/audit_p2_test.sh
 
+echo "==> P3 scientific-audit executed branch + mutation tests (varlociraptor XX/XY/contamination rendering, invalid sex/contamination fail-closed, upstream template parity, Mutect2 attribution/docs contracts)"
+OXO="$OXO" python3 test/audit_p3_test.py
+
 echo "==> usability contracts, coupled-flag and optional-branch dry-run matrices, bash -n on rendered/source shells"
 OXO="$OXO" python3 test/usability_claims_test.py
 

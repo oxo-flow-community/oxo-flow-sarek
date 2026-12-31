@@ -856,10 +856,10 @@ wf = open("main.oxoflow", encoding="utf-8").read()
 cfg = wf.split("[config]", 1)[1].split("\n[", 1)[0]
 keys = re.findall(r"(?m)^([a-zA-Z0-9_]+)\s*=", cfg)
 rows = re.findall(r"(?m)^\| `([a-z0-9_]+)` \|", readme)
-if len(keys) != 104:
-    sys.exit("FAIL: expected 104 [config] keys, found %d" % len(keys))
-if "All 104" not in readme:
-    sys.exit("FAIL: README must state all 104 [config] keys")
+if len(keys) != 111:
+    sys.exit("FAIL: expected 111 [config] keys, found %d" % len(keys))
+if "All 111" not in readme:
+    sys.exit("FAIL: README must state all 111 [config] keys")
 missing = [k for k in keys if k not in rows]
 if missing:
     sys.exit("FAIL: README config table missing rows for %s" % ", ".join(missing))
@@ -885,7 +885,7 @@ for needle in (
 ):
     if needle not in readme:
         sys.exit("FAIL: README fidelity/deviations missing %r" % needle)
-print("  README 104-key config table/outputs/fidelity contracts PASS")
+print("  README 111-key config table/outputs/fidelity contracts PASS")
 PY
 
 echo "audit P2 branch and mutation tests PASS"

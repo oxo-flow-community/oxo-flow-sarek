@@ -5,8 +5,10 @@
 # Parameterized via commandArgs so the oxo-flow rule shell stays free of R
 # braces (oxo-flow substitutes {token} patterns inside shell strings):
 #   Rscript ascat_run.R <prefix> <tumor_cram> <normal_cram> <alleles> <loci>
-#                       <fasta> <gender> <chrom_names> [purity] [ploidy]
-#                       [threads] [penalty] [genomeVersion]
+#                       <fasta> <gender> <chrom_names> <purity> <ploidy>
+#                       <threads> <penalty> <genomeVersion>
+#                       <bed_file> <min_base_qual> <min_map_qual> <minCounts>
+#                       <gc_input> <rt_input>
 # gender: "XX"/"XY"/"NULL" (literal NULL string when sex not set)
 # chrom_names: R vector literal, e.g. c(1:22, 'X') for XX / c(1:22, 'X', 'Y')
 #              for XY (upstream conf/modules/ascat.config), or a comma-separated
@@ -14,7 +16,16 @@
 # purity/ploidy: numeric, or NULL when unset (ascat_purity/ascat_ploidy)
 # threads: integer for alleleCounter nthreads
 # genomeVersion: ascat.prepareHTS/loadData genomeVersion (upstream
-#                params.ascat_genome; default "hg38" preserves prior behavior)
+#                params.ascat_genome; "NULL" falls back to hg38 for older calls)
+# bed_file: prepareHTS BED_file for WES (upstream passes intervals_bed_combined
+#           only for WES); "NULL" for WGS (no BED_file argument)
+# min_base_qual/min_map_qual/minCounts: upstream params.ascat_min_base_qual
+#           (20) / ascat_min_map_qual (35) / ascat_min_counts (10); "NULL"
+#           omits the prepareHTS argument like an unset ext.args entry
+# gc_input/rt_input: optional ASCAT LogR correction inputs (upstream
+#           params.ascat_loci_gc / ascat_loci_rt), each a file or a directory
+#           containing exactly one file; "NULL" skips correction. Upstream
+#           seed 42 (prepareHTS/aspcf) and gamma 1 (runAscat) are hardcoded.
 
 suppressPackageStartupMessages({
   library(ASCAT)
@@ -22,9 +33,11 @@ suppressPackageStartupMessages({
 options(bitmapType = "cairo")
 
 args <- commandArgs(trailingOnly = TRUE)
-if (length(args) < 8) {
+if (length(args) < 19) {
   stop(paste("usage: ascat_run.R <prefix> <tumor> <normal> <alleles> <loci>",
-             "<fasta> <gender> <chrom_names> [purity] [ploidy] [threads] [penalty] [genomeVersion]"))
+             "<fasta> <gender> <chrom_names> <purity> <ploidy> <threads>",
+             "<penalty> <genomeVersion> <bed_file> <min_base_qual>",
+             "<min_map_qual> <minCounts> <gc_input> <rt_input>"))
 }
 prefix      <- args[1]
 tumourseq   <- args[2]
@@ -34,16 +47,30 @@ loci_in     <- args[5]
 fasta       <- args[6]
 gender      <- args[7]
 chrom_names <- args[8]
-purity      <- if (length(args) >= 9 && args[9] != "NULL") as.numeric(args[9]) else NULL
-ploidy      <- if (length(args) >= 10 && args[10] != "NULL") as.numeric(args[10]) else NULL
-nthreads    <- if (length(args) >= 11) as.integer(args[11]) else 1
+purity      <- if (args[9] != "NULL" && nzchar(args[9])) as.numeric(args[9]) else NULL
+ploidy      <- if (args[10] != "NULL" && nzchar(args[10])) as.numeric(args[10]) else NULL
+nthreads    <- as.integer(args[11])
 # penalty: ascat.aspcf penalty (upstream 3.11.0 #2328 params.ascat_penalty,
 # default 70); NULL falls back to the ascat::aspcf built-in default, as the
 # nf-core ascat module does when args.penalty is unset.
-penalty     <- if (length(args) >= 12 && args[12] != "NULL") as.numeric(args[12]) else NULL
+penalty     <- if (args[12] != "NULL" && nzchar(args[12])) as.numeric(args[12]) else NULL
 # genomeVersion: upstream params.ascat_genome; empty/NULL falls back to hg38
-# (the port's previous hard-coded value) when an older 12-arg call is made.
-genome_version <- if (length(args) >= 13 && nzchar(args[13]) && args[13] != "NULL") args[13] else "hg38"
+# (the port's previous hard-coded value) for older calls.
+genome_version <- if (nzchar(args[13]) && args[13] != "NULL") args[13] else "hg38"
+
+parse_optional_number <- function(x, what) {
+  if (identical(x, "NULL") || !nzchar(x)) return(NULL)
+  if (!grepl("^[0-9]+$", x)) stop(paste("invalid", what, "value:", x))
+  as.numeric(x)
+}
+bed_arg         <- args[14]
+min_base_qual   <- parse_optional_number(args[15], "min_base_qual")
+min_map_qual    <- parse_optional_number(args[16], "min_map_qual")
+min_counts      <- parse_optional_number(args[17], "minCounts")
+gc_arg          <- args[18]
+rt_arg          <- args[19]
+# Note: upstream ASCAT module also accepts skip_allele_counting_*; the port
+# has no such config inputs and never enables them, so they are not emitted.
 
 # Parse chrom_names without evaling arbitrary R code. Upstream passes the R
 # vector literal c(1:22, 'X') for XX and c(1:22, 'X', 'Y') for XY; accept that
@@ -113,12 +140,22 @@ prepare_args <- list(
   gender         = gender_arg,
   genomeVersion  = genome_version,
   nthreads       = nthreads,
-  min_base_qual  = 20,
-  min_map_qual   = 35,
-  minCounts      = 10,
   additional_allelecounter_flags = extra$additional_allelecounter_flags,
   seed = 42
 )
+# Thresholds: upstream conf/modules/ascat.config passes params.ascat_min_*;
+# NULL/empty omits the argument (prepareHTS default), matching the module's
+# conditional min_base_qual_arg/min_map_qual_arg/minCounts_arg.
+if (!is.null(min_base_qual)) prepare_args$min_base_qual <- min_base_qual
+if (!is.null(min_map_qual)) prepare_args$min_map_qual <- min_map_qual
+if (!is.null(min_counts)) prepare_args$minCounts <- min_counts
+# WES BED (upstream passes intervals_bed_combined only when wes; WGS passes
+# no BED_file). Fail closed if the selected BED is absent or empty.
+if (!identical(bed_arg, "NULL") && nzchar(bed_arg)) {
+  if (!file.exists(bed_arg)) stop(paste("BED_file does not exist:", bed_arg))
+  if (file.info(bed_arg)$size <= 0) stop(paste("BED_file is empty:", bed_arg))
+  prepare_args$BED_file <- normalizePath(bed_arg)
+}
 # Omit chrom_names when unset so ascat.prepareHTS keeps its own default,
 # mirroring the upstream module (which only emits chrom_names when set).
 if (!is.null(chrom_names_vec)) prepare_args$chrom_names <- chrom_names_vec
@@ -134,6 +171,40 @@ ascat.bc <- ascat.loadData(
   gender             = gender_arg
 )
 ascat.plotRawData(ascat.bc, img.prefix = paste0(prefix, ".before_correction."))
+
+# --- optional LogR GC/RT correction (upstream module after plotRawData) ---
+# Each input may be a file or a directory containing a single file (sarek
+# unzips loci gc/rt archives to directories). Messages match upstream.
+resolve_correction_input <- function(x, what) {
+  if (dir.exists(x)) {
+    found <- list.files(x, recursive = TRUE, full.names = TRUE)
+    if (length(found) != 1 || !file.exists(found)) {
+      stop(paste0("A single ", what, " should be provided!"))
+    }
+    return(found)
+  } else if (file.exists(x)) {
+    return(normalizePath(x))
+  }
+  stop(paste0(what, " must be a file or folder containing one file"))
+}
+# Upstream only enters correction when GC is set, so an RT-only config would
+# silently skip correction; fail closed instead (documented port deviation).
+if (identical(gc_arg, "NULL") && !identical(rt_arg, "NULL") && nzchar(rt_arg)) {
+  stop("rt_input requires gc_input (ASCAT LogR correction cannot use RT alone)")
+}
+if (!identical(gc_arg, "NULL") && nzchar(gc_arg)) {
+  gc_file <- resolve_correction_input(gc_arg, "gc_input")
+  if (!identical(rt_arg, "NULL") && nzchar(rt_arg)) {
+    rt_file <- resolve_correction_input(rt_arg, "rt_input")
+    ascat.bc <- ascat.correctLogR(ascat.bc, GCcontentfile = gc_file,
+                                  replictimingfile = rt_file)
+    ascat.plotRawData(ascat.bc, img.prefix = paste0(prefix, ".after_correction_gc_rt."))
+  } else {
+    ascat.bc <- ascat.correctLogR(ascat.bc, GCcontentfile = gc_file,
+                                  replictimingfile = NULL)
+    ascat.plotRawData(ascat.bc, img.prefix = paste0(prefix, ".after_correction_gc."))
+  }
+}
 
 if (is.null(penalty)) {
   ascat.bc <- ascat.aspcf(ascat.bc, seed = 42)

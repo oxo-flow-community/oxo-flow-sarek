@@ -155,14 +155,28 @@ def check_workflow(wf_text, r_text):
     runner_call = (
         'Rscript "$RUNNER" "{experiment}_vs_{control}" "$IN0" "$IN1" '
         '"$ALLELES" "$LOCI" "$FASTA" "$SEX" "$CHROM_NAMES" "$PURITY" '
-        '"$PLOIDY" {effective_threads} "$PENALTY" "$GENOME"'
+        '"$PLOIDY" {effective_threads} "$PENALTY" "$GENOME" "$BED_ARG" '
+        '"$MIN_BASE_QUAL" "$MIN_MAP_QUAL" "$MIN_COUNTS" "$GC" "$RT"'
     )
     if runner_call not in s:
-        bad("ascat_somatic: Rscript call does not pass SEX/CHROM_NAMES/GENOME")
+        bad("ascat_somatic: Rscript call does not pass SEX/CHROM_NAMES/GENOME/BED/thresholds/GC/RT")
     if '[ -s "$f" ]' not in s or "ASCAT did not produce" not in s:
         bad("ascat_somatic: missing non-empty output validation")
     if 'rm -f "$TARGET/{experiment}_vs_{control}.segments.txt"' not in s:
         bad("ascat_somatic: does not clear stale outputs before the tool")
+    for needle in (
+        'if [ "{config.wes}" = "true" ]; then',
+        '[ -s "{input[2]}" ] || die "WES target interval BED not found or empty',
+        'GC="{config.ascat_loci_gc}"',
+        'RT="{config.ascat_loci_rt}"',
+        '[ "$GC" != "NULL" ] || die "config.ascat_loci_rt is set but config.ascat_loci_gc is empty',
+        'MIN_BASE_QUAL="{config.ascat_min_base_qual}"',
+        'MIN_MAP_QUAL="{config.ascat_min_map_qual}"',
+        'MIN_COUNTS="{config.ascat_min_counts}"',
+        'case "$val" in \'\'|*[!0-9]*) die "$name must be a non-negative integer',
+    ):
+        if needle not in s:
+            bad("ascat_somatic: missing BED/GC/RT/threshold wiring: " + needle)
 
     for needle in (
         "parse_chrom_names <- function(spec)",
@@ -171,11 +185,25 @@ def check_workflow(wf_text, r_text):
         "do.call(ascat.prepareHTS, prepare_args)",
         "genomeVersion  = genome_version",
         "genomeVersion      = genome_version",
+        "prepare_args$BED_file <- normalizePath(bed_arg)",
+        "if (!is.null(min_base_qual)) prepare_args$min_base_qual <- min_base_qual",
+        "if (!is.null(min_map_qual)) prepare_args$min_map_qual <- min_map_qual",
+        "if (!is.null(min_counts)) prepare_args$minCounts <- min_counts",
+        "resolve_correction_input <- function(x, what)",
+        "ascat.correctLogR(ascat.bc, GCcontentfile = gc_file",
+        'img.prefix = paste0(prefix, ".after_correction_gc_rt.")',
+        'img.prefix = paste0(prefix, ".after_correction_gc.")',
     ):
         if needle not in r_text:
             bad("assets/ascat_run.R: missing " + needle)
     if 'genomeVersion  = "hg38"' in r_text or 'genomeVersion      = "hg38"' in r_text:
         bad("assets/ascat_run.R: genomeVersion is still hard-coded to hg38")
+    if 'min_base_qual  = 20' in r_text or 'min_map_qual   = 35' in r_text or 'minCounts      = 10' in r_text:
+        bad("assets/ascat_run.R: ASCAT thresholds are still hard-coded")
+    if r_text.count("seed = 42") < 2:
+        bad("assets/ascat_run.R: upstream seed 42 is not set on prepareHTS and aspcf")
+    if r_text.count("gamma = 1") < 4:
+        bad("assets/ascat_run.R: upstream gamma = 1 is not set on all runAscat branches")
     if 'if (chrom_names != "NULL") extra$chrom_names <- chrom_names' in r_text:
         bad("assets/ascat_run.R: chrom_names is still assigned but dropped")
     if "gender_arg <- gender" not in r_text:
@@ -334,6 +362,52 @@ def run_mutations(wf, r):
         ),
         r,
     )
+    mutate(
+        "ascat shell BED arg dropped from Rscript call",
+        wf.replace(
+            '"$BED_ARG" "$MIN_BASE_QUAL" "$MIN_MAP_QUAL" "$MIN_COUNTS" "$GC" "$RT"',
+            '"NULL" "$MIN_BASE_QUAL" "$MIN_MAP_QUAL" "$MIN_COUNTS" "$GC" "$RT"',
+            1,
+        ),
+        r,
+    )
+    mutate(
+        "ascat shell threshold validation removed",
+        wf.replace(
+            'case "$val" in \'\'|*[!0-9]*) die "$name must be a non-negative integer or empty, got \'$val\'" ;; esac',
+            ':',
+            1,
+        ),
+        r,
+    )
+    mutate(
+        "ascat R BED_file pass-through removed",
+        wf,
+        r.replace("prepare_args$BED_file <- normalizePath(bed_arg)\n", "", 1),
+    )
+    mutate(
+        "ascat R threshold argument pass-through removed",
+        wf,
+        r.replace(
+            "if (!is.null(min_base_qual)) prepare_args$min_base_qual <- min_base_qual\n",
+            "prepare_args$min_base_qual <- 20\n",
+            1,
+        ),
+    )
+    mutate(
+        "ascat R GC/RT correction plot prefix removed",
+        wf,
+        r.replace(
+            'img.prefix = paste0(prefix, ".after_correction_gc_rt.")',
+            'img.prefix = paste0(prefix, ".after_correction.")',
+            1,
+        ),
+    )
+    mutate(
+        "ascat R seed 42 changed",
+        wf,
+        r.replace("seed = 42", "seed = 1"),
+    )
     return failures
 
 
@@ -348,7 +422,7 @@ def main():
         print("FAIL: " + e)
     if errors or mutation_failures:
         sys.exit(1)
-    print("  somatic contract static checks + %d mutation self-tests PASS" % 8)
+    print("  somatic contract static checks + %d mutation self-tests PASS" % 14)
 
 
 if __name__ == "__main__":
