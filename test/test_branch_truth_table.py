@@ -628,36 +628,31 @@ def check_atoms_and_witnesses(rules, config):
 
     def witness(target_atom):
         if target_atom == "wildcard.control":
+            test_pairs = [
+                {"pair_id": "pair1", "experiment": "test",
+                 "control": "test2"},
+                {"pair_id": "pair1", "experiment": "test",
+                 "control": ""},
+            ]
             for rule in rules:
                 if "wildcard.control" not in (rule["when"] or ""):
                     continue
                 others = rule_config_atoms(rule)
                 other_bools = [k for k in others
                                if isinstance(config[k], bool)]
-                # enable every other boolean in the predicate
-                test_pairs = [
-                    {"pair_id": "pair1", "experiment": "test",
-                     "control": "test2"},
-                    {"pair_id": "pair1", "experiment": "test",
-                     "control": ""},
-                ]
-                for target_cfg in [False, True]:
-                    cfg = apply_args(config, [])
-                    for k in other_bools:
-                        cfg[k] = True
-                    cfg[test_pairs[0]["control"] and "pair_id"] = "pair1"
-                    # Only compare scenarios where config is fixed: build
-                    # each pair separately and check the rule's running set.
-                    results = []
-                    for p in test_pairs:
-                        sub = [rule] if not mentions(
-                            rule["trigger"], PAIR_WILDCARDS) else [rule]
-                        m, _ = model_plan(sub, cfg, [p])
-                        running = sorted(n for n, s in m.items()
-                                         if s == "run")
-                        results.append(running)
-                    if results[0] != results[1]:
-                        return rule["name"], test_pairs, others, cfg
+                # Enable every other boolean in the predicate with a fixed
+                # config; the two witness rows differ only in `control`.
+                cfg = apply_args(config, [])
+                for k in other_bools:
+                    cfg[k] = True
+                results = []
+                for pair in test_pairs:
+                    m, _ = model_plan([rule], cfg, [pair])
+                    running = sorted(n for n, s in m.items()
+                                     if s == "run")
+                    results.append(running)
+                if results[0] != results[1]:
+                    return rule["name"], test_pairs, others, cfg
             return None
         target_key = target_atom.split(".", 1)[1]
         rules_with = [
