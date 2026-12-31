@@ -49,7 +49,10 @@ python 3.6.15 + samtools/htslib 1.14 for the openssl-1.1/ncurses ABI;
 DeepVariant uses the Python-3.10-compatible pip build `pyh8b19718_2`;
 FreeBayes/vcflib use the co-solvable htslib 1.21 line required by
 `freebayes=1.3.10=hbefcdb2_0` and `vcflib=1.0.14=h34261f4_0`; VEP uses
-htslib 1.21 build `h5efdd21_0`, co-solvable with its perl-5.32 closure.
+htslib 1.21 build `h5efdd21_0`, co-solvable with its perl-5.32 closure;
+the upstream VEP module env additionally pins `perl-math-cdf=0.1`,
+`gzip=1.14`, and `tar=1.35`, which `envs/vep.yaml` does not pin (documented
+as a VEP environment residual).
 
 Full env pins are audited offline by `test/env_pin_check.py` against the
 committed metadata snapshot `test/env_metadata.json`, including inter-package
@@ -84,3 +87,25 @@ bounds.
   upstream's duration-binned windows; gathers write the same paths as the
   single-job branch.
 - `chromosomes` must match the reference `.fai` contigs when scattering.
+- `prepare_intervals` is always on: it emits the combined target BED
+  (`results/intervals/target.bed`, `.bed.gz`, `.bed.gz.tbi`) from
+  `config.intervals` (must be pre-sorted and grouped by contig; the port has
+  no bedtools sort/split step) or, when empty, one `[0, length)` interval per
+  `config.fasta_fai` contig. Consumers use the combined BED: Strelka/Manta
+  `--callRegions` (bgzip+tabix), DeepVariant `--regions`, LoFreq `-l`,
+  Control-FREEC mpileup `-l`, and joint GenomicsDBImport `--intervals` with
+  `--bypass-feature-reader` (plus `--merge-input-intervals` in WES mode).
+  MergeVcfs passes `--SEQUENCE_DICTIONARY`. DeepVariant does not pass
+  `--par_regions_bed` because upstream 3.12.0 always supplies a null par BED
+  at its only call site.
+- `vep_include_fasta` defaults to false (upstream `params.vep_include_fasta`);
+  when true, every VEP rule stages/validates `config.fasta` + `config.fasta_fai`
+  and passes `--fasta`.
+- CNVkit support is paired tumor-normal only (batch -> export -> genemetrics);
+  upstream germline normal-only, tumor-only, separate `CNVKIT_CALL` /
+  `--filter ci`, CRAM naming, and precomputed reference modes are not ported.
+- snpEff uses `-nodownload -canon -v`, `-Xmx{effective_memory_mb}m` (100% of
+  rule memory vs upstream 80%), no `-dataDir`, and writes
+  `<sample>_snpEff.ann.vcf` / `<sample>_snpEff.csv`; html and genes.txt side
+  outputs and upstream `reports/snpeff/<caller>/<sample>/` layout are not
+  reproduced.

@@ -60,27 +60,36 @@ grep -q 'whole_genome.joint/callset.json' "$TMPD/joint.txt" \
     || fail "joint: GenomicsDB workspace output missing from plan"
 echo "  GenomicsDBImport expands both sample GVCFs and plans workspace output"
 
-echo "==> G1 dry-run: joint GenomicsDB reference-FAI ordering edge"
+echo "==> G1 dry-run: joint GenomicsDB target-interval ordering edge"
 sed 's/^joint_germline = false$/joint_germline = true/; s/^prepare_reference = false$/prepare_reference = true/; s|^fasta_fai = .*|fasta_fai = "results/reference/fai/reference.fasta.fai"|' \
     main.oxoflow > .g1-joint-ref-test-tmp.oxoflow
 "$OXO" dry-run .g1-joint-ref-test-tmp.oxoflow --arg fasta=test/fixtures/reference.fa > "$TMPD/joint-ref.txt" 2>&1
 grep -qE "^  [0-9]+\. samtools_faidx  \[run" "$TMPD/joint-ref.txt" \
     || fail "joint-ref: samtools_faidx not scheduled"
+grep -qE "^  [0-9]+\. prepare_intervals  \[run" "$TMPD/joint-ref.txt" \
+    || fail "joint-ref: prepare_intervals not scheduled"
 grep -qE "^  [0-9]+\. gatk_genomicsdbimport  \[run" "$TMPD/joint-ref.txt" \
     || fail "joint-ref: gatk_genomicsdbimport not scheduled"
-grep -q 'for v in results/reference/fai/reference.fasta.fai results/variant_calling/haplotypecaller/test/test.haplotypecaller.g.vcf.gz results/variant_calling/haplotypecaller/test2/test2.haplotypecaller.g.vcf.gz; do' \
+faidx_line=$(grep -nE "^  [0-9]+\. samtools_faidx  \[run" "$TMPD/joint-ref.txt" | head -1 | cut -d: -f1)
+prep_line=$(grep -nE "^  [0-9]+\. prepare_intervals  \[run" "$TMPD/joint-ref.txt" | head -1 | cut -d: -f1)
+[ "$faidx_line" -lt "$prep_line" ] \
+    || fail "joint-ref: prepare_intervals is not ordered after samtools_faidx"
+grep -q 'for v in results/intervals/target.bed results/variant_calling/haplotypecaller/test/test.haplotypecaller.g.vcf.gz results/variant_calling/haplotypecaller/test2/test2.haplotypecaller.g.vcf.gz; do' \
     "$TMPD/joint-ref.txt" \
-    || fail "joint-ref: GenomicsDB fixed FAI input is not ordered before the expanded GVCFs"
-grep -q 'if \[ "$v" = "results/reference/fai/reference.fasta.fai" \]; then continue; fi' \
+    || fail "joint-ref: GenomicsDB target BED input is not ordered before the expanded GVCFs"
+grep -q 'if \[ "$v" = "$FIXED_INPUT" \]; then continue; fi' \
     "$TMPD/joint-ref.txt" \
-    || fail "joint-ref: GenomicsDB shell does not skip the fixed FAI input when building --variant args"
+    || fail "joint-ref: GenomicsDB shell does not skip the fixed target BED input when building --variant args"
+grep -q -- '--intervals "$FIXED_INPUT" --genomicsdb-shared-posixfs-optimizations true --bypass-feature-reader' \
+    "$TMPD/joint-ref.txt" \
+    || fail "joint-ref: GenomicsDB --intervals/--bypass-feature-reader wiring missing"
 if grep -q 'SCI-AGG-RACE' "$TMPD/joint-ref.txt"; then
     fail "joint-ref: SCI-AGG-RACE ordering warning still present"
 fi
 if grep -qi 'unreachable' "$TMPD/joint-ref.txt"; then
     fail "joint-ref: plan contains unreachable rules"
 fi
-echo "  prepare_reference faidx and GenomicsDB share the declared FAI edge (no race warning)"
+echo "  prepare_reference faidx orders prepare_intervals; GenomicsDB uses target BED (no race warning)"
 
 echo "==> G1 dry-run: joint scatter GenomicsDB interval edge + full joint scatter chain"
 sed 's/^scatter_gatk = false$/scatter_gatk = true/; s/^joint_germline = false$/joint_germline = true/' \

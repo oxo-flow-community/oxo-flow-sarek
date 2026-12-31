@@ -422,6 +422,9 @@ OXO="$OXO" bash test/audit_g1_mutation_test.sh
 echo "==> P1 audit executed branch + old-logic mutation tests (Mutect2 RG SM normal, CNVkit --segment, Control-FREEC ref keys, Varlociraptor preprocess BCF, FreeBayes somatic args, TIDDIT --skip_assembly, snpEff htslib/xz env)"
 bash test/audit_p1_test.sh
 
+echo "==> P2 scientific-audit executed branch + mutation tests (prepare_intervals, Strelka/Manta target/WES/indelCandidates, LoFreq/Control-FREEC -l, DeepVariant --regions, GenomicsDB flags, MergeVcfs dictionary, docs contracts)"
+bash test/audit_p2_test.sh
+
 echo "==> usability contracts, coupled-flag and optional-branch dry-run matrices, bash -n on rendered/source shells"
 OXO="$OXO" python3 test/usability_claims_test.py
 

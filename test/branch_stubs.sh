@@ -60,6 +60,7 @@ defaults = {
     "config.dict": "fixtures/ref.dict",
     "config.force_call_alleles": "fixtures/alleles.vcf.gz",
     "config.wes": "false",
+    "config.call_manta_somatic": "false",
     "config.trim_fastq": "false",
     "config.split_fastq": "50000000",
     "config.length_required": "15",
@@ -69,6 +70,8 @@ defaults = {
     "config.contamination_resource": "fixtures/contamination.vcf.gz",
     "config.contamination_resource_tbi": "fixtures/contamination.vcf.gz.tbi",
     "config.cnvkit_targets": "",
+    "config.intervals": "",
+    "config.vep_include_fasta": "false",
     "config.recal_index_ext": "cram.crai",
     "config.save_output_as_bam": "false",
     "config.joint_interval_name": "whole_genome",
@@ -164,6 +167,9 @@ new_work() {
     printf 'mpileup\n' | gzip -c > "$W/fixtures/normal.mpileup.gz"
     printf 'mpileup\n' | gzip -c > "$W/fixtures/tumor.mpileup.gz"
     printf 'chr1\t1\t100\n' > "$W/fixtures/targets.bed"
+    printf 'chr1\t0\t100\n' > "$W/fixtures/target.bed"
+    printf 'chr1\t0\t100\n' | gzip -c > "$W/fixtures/target.bed.gz"
+    printf 'tbi\n' > "$W/fixtures/target.bed.gz.tbi"
     cp assets/ascat_run.R "$W/assets/ascat_run.R"
 }
 
@@ -186,15 +192,15 @@ for a in "$@"; do
     if [ "$skip" = 1 ]; then skip=0; continue; fi
     case "$a" in
         --java-options) skip=1; continue ;;
-        Mutect2|FilterMutectCalls|LearnReadOrientationModel|GetPileupSummaries|CalculateContamination|GenomicsDBImport|HaplotypeCaller|FilterVariantTranches)
+        Mutect2|FilterMutectCalls|LearnReadOrientationModel|GetPileupSummaries|CalculateContamination|GenomicsDBImport|HaplotypeCaller|FilterVariantTranches|MergeVcfs)
             sub=$a; break ;;
     esac
 done
 
-out=""; f1r2=""; stats=""; orient=""; workspace=""; intervals=""; variant=""; matched=""; seg=""; normal=""; inputs=0; prev=""
+out=""; f1r2=""; stats=""; orient=""; workspace=""; intervals=""; variant=""; matched=""; seg=""; normal=""; seqdict=""; inputs=0; byp=""; merge_intervals=0; prev=""
 for a in "$@"; do
     case "$prev" in
-        -O|--output) out=$a ;;
+        -O|--output|--OUTPUT) out=$a ;;
         --f1r2-tar-gz) f1r2=$a ;;
         --stats) stats=$a ;;
         --orientation-bias-artifact-priors) orient=$a ;;
@@ -203,9 +209,14 @@ for a in "$@"; do
         --variant) variant=$a ;;
         --matched-normal) matched=$a ;;
         --tumor-segmentation) seg=$a ;;
+        --SEQUENCE_DICTIONARY) seqdict=$a ;;
         -normal|--normal-sample) normal=$a ;;
     esac
-    if [ "$prev" = "-I" ] || [ "$prev" = "--input" ] || [ "$prev" = "--variant" ]; then inputs=$((inputs + 1)); fi
+    case "$a" in
+        --bypass-feature-reader) byp=1 ;;
+        --merge-input-intervals) merge_intervals=1 ;;
+    esac
+    if [ "$prev" = "-I" ] || [ "$prev" = "--input" ] || [ "$prev" = "--INPUT" ] || [ "$prev" = "--variant" ]; then inputs=$((inputs + 1)); fi
     prev=$a
 done
 omit=${GATK_OMIT:-}
@@ -254,9 +265,34 @@ case "$sub" in
         ;;
     GenomicsDBImport)
         [ -n "$workspace" ] && [ -n "$intervals" ] && [ "$inputs" -gt 0 ] || exit 2
+        if [ -n "$byp" ] && [ "${GATK_FORBID_GENDB_BYPASS:-0}" = 1 ]; then
+            echo "GenomicsDBImport stub: unexpected --bypass-feature-reader" >&2; exit 3
+        fi
+        if [ "${GATK_REQUIRE_GENDB_BYPASS:-0}" = 1 ] && [ -z "$byp" ]; then
+            echo "GenomicsDBImport stub: --bypass-feature-reader missing" >&2; exit 3
+        fi
+        if [ "${GATK_REQUIRE_GENDB_MERGE:-0}" = 1 ] && [ "$merge_intervals" != 1 ]; then
+            echo "GenomicsDBImport stub: --merge-input-intervals missing for WES" >&2; exit 3
+        fi
+        if [ "${GATK_FORBID_GENDB_MERGE:-0}" = 1 ] && [ "$merge_intervals" = 1 ]; then
+            echo "GenomicsDBImport stub: unexpected --merge-input-intervals for WGS" >&2; exit 3
+        fi
         if [ "$omit" != "workspace" ] && [ "$omit" != "output" ]; then
             mkdir -p "$workspace"
             printf 'callset\n' > "$workspace/callset.json"
+        fi
+        ;;
+    MergeVcfs)
+        [ -n "$out" ] && [ "$inputs" -gt 0 ] || exit 2
+        if [ "${GATK_REQUIRE_DICT:-0}" = 1 ] && [ -z "$seqdict" ]; then
+            echo "MergeVcfs stub: --SEQUENCE_DICTIONARY missing" >&2; exit 3
+        fi
+        if [ -n "$seqdict" ] && [ ! -s "$seqdict" ]; then
+            echo "MergeVcfs stub: --SEQUENCE_DICTIONARY file missing or empty: $seqdict" >&2; exit 3
+        fi
+        if [ "$omit" != "output" ]; then
+            printf 'merged-vcf\n' | gzip -c > "$out"
+            printf 'tbi\n' > "$out.tbi"
         fi
         ;;
     FilterVariantTranches)
@@ -292,7 +328,7 @@ log=${STUB_LOG:-/dev/null}
 last=""
 for a in "$@"; do last=$a; done
 case "$last" in
-    *.vcf.gz)
+    *.vcf.gz|*.bed.gz)
         if [ "${TABIX_OMIT:-0}" != 1 ]; then printf 'tbi\n' > "$last.tbi"; fi
         ;;
 esac
@@ -338,11 +374,22 @@ log=${STUB_LOG:-/dev/null}
 { echo "TOOL:bgzip"; for a in "$@"; do printf 'ARG:%s\n' "$a"; done; } >> "$log"
 [ "${BGZIP_EXIT:-0}" = 0 ] || exit "${BGZIP_EXIT}"
 [ "${BGZIP_OMIT:-0}" = 1 ] && exit 0
+use_stdout=0
 last=""
-for a in "$@"; do last=$a; done
+for a in "$@"; do
+    case "$a" in
+        -c|--stdout) use_stdout=1 ;;
+        -*) ;;
+        *) last=$a ;;
+    esac
+done
 [ -f "$last" ] || exit 2
-gzip -c "$last" > "${last}.gz"
-rm -f "$last"
+if [ "$use_stdout" = 1 ]; then
+    gzip -c "$last"
+else
+    gzip -c "$last" > "${last}.gz"
+    rm -f "$last"
+fi
 MOCK
     chmod +x "$BIN/bgzip"
 
