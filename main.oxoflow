@@ -244,7 +244,8 @@ ascat_min_counts = "10"
 # directory containing exactly one file (upstream ASCAT module). When gc is
 # set, the helper runs ascat.correctLogR (with replictimingfile when rt is
 # also set) and plots the corrected data before aspcf. When neither is set the
-# correction is skipped, as upstream (upstream only warns).
+# correction is skipped, as upstream (upstream warns only when both GC and RT
+# are absent).
 ascat_loci_gc = ""
 ascat_loci_rt = ""
 # Control-FREEC somatic CNV (upstream FREEC_SOMATIC +
@@ -278,13 +279,16 @@ msisensor2_models = "REPLACE_WITH_GRCh38_BUNDLE/Annotation/MSIsensor2/models_hg3
 # (XX -> female, XY -> male; anything else fails closed, mirroring upstream's
 # samplesheet sex requirement for varlociraptor) and
 # config.varlociraptor_contamination (upstream reads a per-tumor-sample
-# samplesheet contamination value; the port supplies one global value because
-# its samplesheet has no contamination column).
+# samplesheet contamination value and errors when a tumor sample omits it;
+# the port supplies one global value because its samplesheet has no
+# contamination column).
 call_varlociraptor = false
 varlociraptor_fdr = 0.05     # upstream params.varlociraptor_fdr
 # Tumor contamination fraction (1 - tumor purity) for the Varlociraptor
 # tumor/tumor-only scenario templates; upstream samplesheet `contamination`
-# column. Default 0.0 matches the previously shipped static scenarios; set to
+# column has no default and the samplesheet errors when it is omitted for a
+# tumor sample. The port's global default 0.0 matches the previously shipped
+# static scenarios and is a deviation from that required upstream field; set
 # the real estimate for production calling. Validated 0..1 in the rule shell.
 varlociraptor_contamination = 0.0
 # CalculateContamination: GetPileupSummaries + CalculateContamination on the
@@ -3159,7 +3163,7 @@ conda = "envs/goleft.yaml"
 # the same normal value via GATK's -normal sample-name alias (equivalent to
 # --normal-sample, matching the RG SM:{config.patient}_{sample}) and
 # --f1r2-tar-gz, plus --stats. The upstream module adds --intervals when an
-# intervals channel is present (modules/nf-core/gatk4/mutect2/main.nf:48,59);
+# intervals channel is present (modules/nf-core/gatk4/mutect2/main.nf:36,57);
 # the port does not pass --intervals, --panel-of-normals or
 # --germline-resource here (PoN/gnomAD are not wired; documented deviations).
 [[rules]]

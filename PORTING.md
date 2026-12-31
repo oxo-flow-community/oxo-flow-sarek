@@ -45,21 +45,28 @@ and crcmod 1.7.
   corrections run after `plotRawData` before `aspcf` with the upstream
   `.after_correction_gc.` / `.after_correction_gc_rt.` plot suffixes and the
   upstream one-file-or-one-file-directory validation. RT without GC is a
-  fail-closed error (upstream warns and ignores RT alone). Seed 42 and gamma 1
-  are upstream constants.
+  fail-closed error in the port; upstream silently ignores RT alone with no
+  warning (its warning fires only when both `ascat_loci_gc` and
+  `ascat_loci_rt` are absent, `subworkflows/local/samplesheet_to_channel/main.nf:379-381`).
+  Seed 42 and gamma 1 are upstream constants.
 - **Read groups**: UMI alignment uses upstream `addReadgroupToMeta` semantics
   (`ID:<sample>`, `PU:consensus`, `SM:<patient>_<sample>`, `LB:<sample>`,
   `DS:<fasta>`, `PL:<seq_platform>`, optional `CN:<seq_center>`) and upstream
-  `bwa mem -K 100000000 -p -C -Y -R ...`; non-UMI rules use ID
-  `<sample>.<lane>`, PU `<lane>`, same SM/LB/DS/PL/CN. The upstream optional
-  `${flowcell}.` ID prefix is not ported because the port has no flowcell
-  config key.
+  `conf/modules/umi.config:38` `bwa mem -K 100000000 -p -C -Y -R ...`;
+  non-UMI rules use upstream `conf/modules/aligner.config:68`
+  `-K 100000000 -Y -R ...` (upstream adds `-B 3` for tumor `meta.status == 1`,
+  not ported), ID `<sample>.<lane>`, PU `<lane>`, same SM/LB/DS/PL/CN. The
+  upstream optional `${flowcell}.` ID prefix is not ported because the port
+  has no flowcell config key.
 - **Varlociraptor scenarios**: the upstream 3.12.0 yte templates ship verbatim
   in `assets/varlociraptor_{germline,somatic,tumor_only}.yaml` and are
   rendered in the rule shell (`?sex_string` from `config.sex` as
   `XX`→female/`XY`→male, invalid values fail closed; tumor-only
   `?contamination` from `config.varlociraptor_contamination`, numeric in
-  [0,1]; unresolved placeholders fail closed). No `yte` CLI is required. The
+  [0,1]; unresolved placeholders fail closed). Upstream `assets/schema_input.json:106-110`
+  has no contamination default and `subworkflows/local/samplesheet_to_channel/main.nf:454-459`
+  errors when a tumor sample omits it, so the port's global 0.0 default is a
+  deviation. No `yte` CLI is required. The
   somatic tumor/normal pair leg is not ported; the somatic template is
   shipped for parity and unused, and no test or rule claims that branch.
 - **Mutect2 comments**: the ext.args attribution now matches upstream
