@@ -10,6 +10,15 @@ cd "$(dirname "$0")/.."
 init_test_env
 
 echo "==> Mutect2 paired + paired_alleles branches"
+# Upstream MUTECT2 passes --normal-sample ${meta.patient}_${meta.normal_id},
+# which must match the BAM read-group SM:${meta.patient}_${meta.sample} set
+# by BWA_MEM. Derive the expected SM from the rendered bwa_mem rule for the
+# normal sample (control=test2, patient=test) instead of hardcoding it alone.
+RG_SM=$(render_rule bwa_mem "sample=test2" "config.patient=test" \
+    "config.bwa_index_dir=fixtures/bwa" "config.seq_platform=ILLUMINA" \
+    "input[0]=fixtures/normal_R1.fastq.gz" "input[1]=fixtures/normal_R2.fastq.gz" \
+    | grep -oE 'SM:[A-Za-z0-9_.-]+' | head -n 1 | cut -d: -f2)
+assert_eq "$RG_SM" "test_test2" "bwa_mem RG SM for normal sample"
 for rule in gatk_mutect2_paired gatk_mutect2_paired_alleles; do
     for mode in success missing_f1r2 tool_fail; do
         new_work "mutect2_${rule}_${mode}"
@@ -31,6 +40,7 @@ for rule in gatk_mutect2_paired gatk_mutect2_paired_alleles; do
         case "$mode" in
             success)
                 run_shell "$W" STUB_LOG="$W/stub.log" \
+                    GATK_EXPECT_NORMAL="$RG_SM" \
                     || { cat "$W/run.stderr" >&2; fail "$rule success run failed"; }
                 for f in test_vs_test2.mutect2.vcf.gz \
                          test_vs_test2.mutect2.vcf.gz.tbi \
@@ -39,6 +49,7 @@ for rule in gatk_mutect2_paired gatk_mutect2_paired_alleles; do
                     assert_nonempty "$T/$f"
                 done
                 assert_not_exists "$T/test_vs_test2.mutect2.baf.tsv"
+                assert_eq "$(next_arg "$W/stub.log" -normal)" "$RG_SM" "$rule: -normal must match BAM RG SM"
                 case "$(next_arg "$W/stub.log" --f1r2-tar-gz)" in
                     *.mutect2.f1r2.tar.gz) ;;
                     *) fail "$rule: --f1r2-tar-gz target wrong" ;;

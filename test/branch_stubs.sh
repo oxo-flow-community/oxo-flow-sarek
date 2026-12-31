@@ -51,6 +51,7 @@ defaults = {
     "experiment": "test",
     "control": "test2",
     "sample": "test",
+    "config.patient": "test",
     "config.out_dir": "results",
     "config.alignment_ext": "cram",
     "config.genome": "GRCh38",
@@ -102,6 +103,7 @@ defaults = {
     "config.cf_window": "",
     "config.cf_mincov": "0",
     "config.cf_minqual": "0",
+    "config.varlociraptor_fdr": "0.05",
 }
 defaults.update(over)
 for k, v in defaults.items():
@@ -159,6 +161,9 @@ new_work() {
     printf 'ratio\n' > "$W/fixtures/ratio.txt"
     printf 'mpileup\n' > "$W/fixtures/normal.mpileup"
     printf 'mpileup\n' > "$W/fixtures/tumor.mpileup"
+    printf 'mpileup\n' | gzip -c > "$W/fixtures/normal.mpileup.gz"
+    printf 'mpileup\n' | gzip -c > "$W/fixtures/tumor.mpileup.gz"
+    printf 'chr1\t1\t100\n' > "$W/fixtures/targets.bed"
     cp assets/ascat_run.R "$W/assets/ascat_run.R"
 }
 
@@ -186,7 +191,7 @@ for a in "$@"; do
     esac
 done
 
-out=""; f1r2=""; stats=""; orient=""; workspace=""; intervals=""; variant=""; matched=""; seg=""; inputs=0; prev=""
+out=""; f1r2=""; stats=""; orient=""; workspace=""; intervals=""; variant=""; matched=""; seg=""; normal=""; inputs=0; prev=""
 for a in "$@"; do
     case "$prev" in
         -O|--output) out=$a ;;
@@ -198,6 +203,7 @@ for a in "$@"; do
         --variant) variant=$a ;;
         --matched-normal) matched=$a ;;
         --tumor-segmentation) seg=$a ;;
+        -normal|--normal-sample) normal=$a ;;
     esac
     if [ "$prev" = "-I" ] || [ "$prev" = "--input" ] || [ "$prev" = "--variant" ]; then inputs=$((inputs + 1)); fi
     prev=$a
@@ -207,6 +213,12 @@ case "$sub" in
     Mutect2)
         if [ -z "$f1r2" ]; then
             echo "Mutect2 stub: --f1r2-tar-gz missing" >&2; exit 2
+        fi
+        if [ "${GATK_EXPECT_NO_NORMAL:-0}" = 1 ] && [ -n "$normal" ]; then
+            echo "Mutect2 stub: unexpected -normal/--normal-sample in tumor-only mode: $normal" >&2; exit 3
+        fi
+        if [ -n "${GATK_EXPECT_NORMAL:-}" ] && [ "$normal" != "$GATK_EXPECT_NORMAL" ]; then
+            echo "Mutect2 stub: paired normal sample mismatch: got '$normal', expected '$GATK_EXPECT_NORMAL' (must match BAM RG SM)" >&2; exit 3
         fi
         [ -n "$out" ] && [ -n "$stats" ] || exit 2
         [ "$omit" = "vcf" ] || printf 'vcf\n' | gzip -c > "$out"
@@ -334,6 +346,66 @@ rm -f "$last"
 MOCK
     chmod +x "$BIN/bgzip"
 
+    cat > "$BIN/freebayes" <<'MOCK'
+#!/usr/bin/env bash
+set -euo pipefail
+log=${STUB_LOG:-/dev/null}
+{ echo "TOOL:freebayes"; for a in "$@"; do printf 'ARG:%s\n' "$a"; done; } >> "$log"
+fasta=""; af=""; mq=""; mre=""; mac=""
+pooled=0; gq=0; rglm=0; abp=0
+pos=(); args=("$@"); i=0
+while [ "$i" -lt "${#args[@]}" ]; do
+    a=${args[$i]}
+    case "$a" in
+        -f|--fasta)
+            i=$((i + 1)); [ "$i" -lt "${#args[@]}" ] || { echo "freebayes stub: dangling $a" >&2; exit 2; }
+            fasta=${args[$i]} ;;
+        --min-alternate-fraction)
+            i=$((i + 1)); [ "$i" -lt "${#args[@]}" ] || { echo "freebayes stub: dangling $a" >&2; exit 2; }
+            af=${args[$i]} ;;
+        --min-mapping-quality)
+            i=$((i + 1)); [ "$i" -lt "${#args[@]}" ] || { echo "freebayes stub: dangling $a" >&2; exit 2; }
+            mq=${args[$i]} ;;
+        --min-repeat-entropy)
+            i=$((i + 1)); [ "$i" -lt "${#args[@]}" ] || { echo "freebayes stub: dangling $a" >&2; exit 2; }
+            mre=${args[$i]} ;;
+        --min-alternate-count)
+            i=$((i + 1)); [ "$i" -lt "${#args[@]}" ] || { echo "freebayes stub: dangling $a" >&2; exit 2; }
+            mac=${args[$i]} ;;
+        --pooled-continuous) pooled=1 ;;
+        --genotype-qualities) gq=1 ;;
+        --report-genotype-likelihood-max) rglm=1 ;;
+        --allele-balance-priors-off) abp=1 ;;
+        -*)
+            echo "freebayes stub: unsupported option $a" >&2; exit 2 ;;
+        *)
+            pos+=("$a") ;;
+    esac
+    i=$((i + 1))
+done
+[ -n "$fasta" ] && [ -f "$fasta" ] || { echo "freebayes stub: missing -f reference FASTA: $fasta" >&2; exit 2; }
+[ "${#pos[@]}" -ge 1 ] || { echo "freebayes stub: no input BAM given" >&2; exit 2; }
+for b in "${pos[@]}"; do
+    [ -f "$b" ] || { echo "freebayes stub: input BAM not found: $b" >&2; exit 2; }
+done
+if [ "${#pos[@]}" = 1 ]; then
+    if [ "$af" != "0.1" ] || [ "$mq" != "1" ] || [ "$pooled" != 0 ] || [ "$gq" != 0 ] || [ "$rglm" != 0 ] || [ "$abp" != 0 ] || [ -n "$mre" ] || [ -n "$mac" ]; then
+        echo "freebayes stub: single-sample (germline/tumor-only) args mismatch: expected --min-alternate-fraction 0.1 --min-mapping-quality 1 (upstream FREEBAYES defaults), got af='$af' mq='$mq' pooled=$pooled gq=$gq rglm=$rglm abp=$abp mre='$mre' mac='$mac'" >&2
+        exit 3
+    fi
+elif [ "${#pos[@]}" = 2 ]; then
+    if [ "$pooled" != 1 ] || [ "$gq" != 1 ] || [ "$rglm" != 1 ] || [ "$abp" != 1 ] || [ "$af" != "0.01" ] || [ "$mre" != "1" ] || [ "$mac" != "2" ] || [ -n "$mq" ]; then
+        echo "freebayes stub: paired somatic args mismatch: expected upstream conf/modules/freebayes.config:76-84 somatic override (--pooled-continuous --genotype-qualities --report-genotype-likelihood-max --allele-balance-priors-off --min-alternate-fraction 0.01 --min-repeat-entropy 1 --min-alternate-count 2), got af='$af' mq='$mq' pooled=$pooled gq=$gq rglm=$rglm abp=$abp mre='$mre' mac='$mac'" >&2
+        exit 3
+    fi
+else
+    echo "freebayes stub: unexpected input count ${#pos[@]}" >&2; exit 2
+fi
+[ "${FREEBAYES_EXIT:-0}" = 0 ] || exit "${FREEBAYES_EXIT}"
+printf '##fileformat=VCFv4.2\n#CHROM\tPOS\tID\tREF\tALT\tQUAL\tFILTER\tINFO\n'
+MOCK
+    chmod +x "$BIN/freebayes"
+
     cat > "$BIN/Rscript" <<'MOCK'
 #!/usr/bin/env bash
 set -euo pipefail
@@ -412,6 +484,36 @@ for a in "$@"; do
 done
 [ -n "$conf" ] && [ -f "$conf" ] || exit 2
 if [ -n "${FREEC_CONFIG_COPY:-}" ]; then cp "$conf" "$FREEC_CONFIG_COPY"; fi
+cfg_get() {
+    awk -v sec="$1" -v key="$2" '
+        /^\[[^]]*\]$/ { s=substr($0,2,length($0)-2); next }
+        s==sec {
+            p=index($0,"=")
+            if (p>0) {
+                k=substr($0,1,p-1); v=substr($0,p+1)
+                gsub(/^[ \t]+|[ \t]+$/,"",k); gsub(/^[ \t]+|[ \t]+$/,"",v)
+                if (k==key) { print v; exit }
+            }
+        }' "$conf"
+}
+cfg_require_file() {
+    local section=$1 key=$2 v
+    grep -qxF "[$section]" "$conf" || { echo "freec stub: config missing [$section] section" >&2; return 3; }
+    v=$(cfg_get "$section" "$key")
+    [ -n "$v" ] || { echo "freec stub: config missing $section:$key (required by FREEC_SOMATIC)" >&2; return 3; }
+    [ -f "$v" ] || { echo "freec stub: config $section:$key path does not exist: $v" >&2; return 3; }
+}
+cfg_require_file general chrLenFile || exit 3
+cfg_require_file control mateFile || exit 3
+cfg_require_file sample mateFile || exit 3
+cfg_require_file BAF fastaFile || exit 3
+cfg_require_file BAF SNPfile || exit 3
+grep -qxF "[target]" "$conf" || { echo "freec stub: config missing [target] section" >&2; exit 3; }
+if [ "${FREEC_EXPECT_CAPTURE:-}" = 1 ]; then
+    cfg_require_file target captureRegions || exit 3
+elif [ "${FREEC_EXPECT_CAPTURE:-}" = 0 ]; then
+    [ -z "$(cfg_get target captureRegions)" ] || { echo "freec stub: WGS config unexpectedly sets captureRegions" >&2; exit 3; }
+fi
 [ "${FREEC_EXIT:-0}" = 0 ] || exit "${FREEC_EXIT}"
 mkdir -p output
 omit=${FREEC_OMIT:-}

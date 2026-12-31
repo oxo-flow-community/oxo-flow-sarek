@@ -2869,6 +2869,21 @@
       "name": "vcftools",
       "subdir": "linux-64",
       "version": "0.1.17"
+    },
+    "xz=5.8.5=h82af818_0": {
+      "build": "h82af818_0",
+      "channel": "conda-forge",
+      "depends": [
+        "__glibc >=2.17,<3.0.a0",
+        "libgcc >=15",
+        "liblzma 5.8.5 h7cc23a3_0",
+        "liblzma-devel 5.8.5 h7cc23a3_0",
+        "xz-gpl-tools 5.8.5 h82af818_0",
+        "xz-tools 5.8.5 h7cc23a3_0"
+      ],
+      "name": "xz",
+      "subdir": "linux-64",
+      "version": "5.8.5"
     }
   },
   "solver_packages": {
@@ -8821,5 +8836,5 @@
       "version": "1.5.6"
     }
   },
-  "source": "packages: Anaconda API package file metadata (bioconda + conda-forge, linux-64/noarch) for direct pins; solver_packages: conda channel repodata solver-visible metadata (including upstream repodata patches); closures: linux-64 dry-run solve witnesses; collected 2026-12-20"
+  "source": "packages: Anaconda API package file metadata (bioconda + conda-forge, linux-64/noarch) for direct pins; solver_packages: conda channel repodata solver-visible metadata (including upstream repodata patches); closures: linux-64 dry-run solve witnesses; collected 2026-12-20; 2026-12-31: packages[\"xz=5.8.5=h82af818_0\"] copied from solver_packages (conda-forge linux-64 repodata metadata) because the Anaconda API was unreachable when pinning htslib+xz for envs/snpeff.yaml"
 }

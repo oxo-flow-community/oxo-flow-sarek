@@ -83,11 +83,19 @@ check_freec_targets() {
 run_freec_success() {
     local name=$1 wes=$2
     new_work "cf_freec_${name}"
-    render_rule controlfreec_freec "config.wes=$wes" \
-        "input[0]=fixtures/normal.mpileup.gz" \
-        "input[1]=fixtures/tumor.mpileup.gz" > "$W/rule.sh"
+    if [ "$wes" = true ]; then
+        render_rule controlfreec_freec "config.wes=true" \
+            "config.cnvkit_targets=fixtures/targets.bed" \
+            "input[0]=fixtures/normal.mpileup.gz" \
+            "input[1]=fixtures/tumor.mpileup.gz" > "$W/rule.sh"
+    else
+        render_rule controlfreec_freec "config.wes=false" \
+            "input[0]=fixtures/normal.mpileup.gz" \
+            "input[1]=fixtures/tumor.mpileup.gz" > "$W/rule.sh"
+    fi
     run_shell "$W" STUB_LOG="$W/stub.log" \
         FREEC_CONFIG_COPY="$W/config.captured.txt" \
+        FREEC_EXPECT_CAPTURE="$([ "$wes" = true ] && echo 1 || echo 0)" \
         || { cat "$W/run.stderr" >&2; fail "controlfreec_freec $name failed"; }
     check_freec_targets "$name"
     local cfg="$W/config.captured.txt"
@@ -99,6 +107,7 @@ run_freec_success() {
     assert_line "bedgraphoutput = TRUE" "$cfg"
     assert_line "breakPointThreshold = $bp" "$cfg"
     assert_line "breakPointType = $bpt" "$cfg"
+    assert_re '^chrLenFile = .*/ref/reference\.fasta\.fai$' "$cfg"
     assert_line "coefficientOfVariation = 0.05" "$cfg"
     assert_line "forceGCcontentNormalization = $fgc" "$cfg"
     assert_line "minimalSubclonePresence = $msp" "$cfg"
@@ -111,10 +120,18 @@ run_freec_success() {
     assert_line "[control]" "$cfg"
     assert_line "[sample]" "$cfg"
     assert_line "[BAF]" "$cfg"
+    assert_line "[target]" "$cfg"
     assert_line "inputFormat = pileup" "$cfg"
     assert_line "mateOrientation = FR" "$cfg"
     assert_re '^mateFile = .*normal\.mpileup\.gz$' "$cfg"
     assert_re '^mateFile = .*tumor\.mpileup\.gz$' "$cfg"
+    assert_re '^fastaFile = .*/ref/reference\.fasta$' "$cfg"
+    assert_re '^SNPfile = .*/ref/dbsnp\.vcf\.gz$' "$cfg"
+    if [ "$wes" = true ]; then
+        assert_re '^captureRegions = .*/fixtures/targets\.bed$' "$cfg"
+    else
+        assert_not_contains "captureRegions =" "$cfg"
+    fi
     assert_re '^contamination = *$' "$cfg"
     assert_re '^contaminationAdjustment = *$' "$cfg"
     assert_re '^window = *$' "$cfg"
@@ -141,6 +158,7 @@ render_rule controlfreec_freec "config.wes=false" \
     "config.sex=XY" > "$W/rule.sh"
 run_shell "$W" STUB_LOG="$W/stub.log" \
     FREEC_CONFIG_COPY="$W/config.captured.txt" \
+    FREEC_EXPECT_CAPTURE=0 \
     || { cat "$W/run.stderr" >&2; fail "controlfreec_freec custom failed"; }
 check_freec_targets custom
 cfg="$W/config.captured.txt"
@@ -152,6 +170,68 @@ assert_line "minimalCoveragePerPosition = 5" "$cfg"
 assert_line "minimalQualityPerPosition = 20" "$cfg"
 assert_line "ploidy = 4" "$cfg"
 assert_line "sex = XY" "$cfg"
+assert_re '^chrLenFile = .*/ref/reference\.fasta\.fai$' "$cfg"
+assert_re '^fastaFile = .*/ref/reference\.fasta$' "$cfg"
+assert_re '^SNPfile = .*/ref/dbsnp\.vcf\.gz$' "$cfg"
+assert_not_contains "captureRegions =" "$cfg"
+
+echo "==> Control-FREEC required reference inputs fail closed"
+check_freec_missing_ref() {
+    local name=$1
+    shift
+    local needle=$1
+    shift
+    new_work "cf_freec_missing_${name}"
+    render_rule controlfreec_freec "config.wes=false" \
+        "input[0]=fixtures/normal.mpileup.gz" \
+        "input[1]=fixtures/tumor.mpileup.gz" "$@" > "$W/rule.sh"
+    T="$W/results/variant_calling/controlfreec/test_vs_test2"
+    : > "$W/stub.log"
+    if run_shell "$W" STUB_LOG="$W/stub.log" FREEC_CONFIG_COPY="$W/config.captured.txt"; then
+        fail "controlfreec_freec $name: missing reference input was masked"
+    fi
+    assert_contains "$needle" "$W/run.stderr"
+    assert_not_contains "TOOL:freec" "$W/stub.log"
+    assert_not_exists "$T/test_vs_test2.info.txt"
+    assert_not_exists "$T/test_vs_test2.ratio.txt"
+    assert_not_exists "$T/test_vs_test2.BAF.txt"
+    assert_not_exists "$T/test_vs_test2.CNVs"
+    assert_scratch_clean
+}
+check_freec_missing_ref fasta "reference FASTA not found" "config.fasta=fixtures/missing.fa"
+check_freec_missing_ref fasta_fai "reference FASTA index not found" "config.fasta_fai=fixtures/missing.fa.fai"
+check_freec_missing_ref dbsnp "dbSNP VCF not found" "config.dbsnp=fixtures/missing.vcf.gz"
+check_freec_missing_ref dbsnp_tbi "dbSNP VCF index not found" "config.dbsnp_tbi=fixtures/missing.vcf.gz.tbi"
+
+new_work cf_freec_wes_no_targets
+render_rule controlfreec_freec "config.wes=true" \
+    "config.cnvkit_targets=" \
+    "input[0]=fixtures/normal.mpileup.gz" \
+    "input[1]=fixtures/tumor.mpileup.gz" > "$W/rule.sh"
+: > "$W/stub.log"
+if run_shell "$W" STUB_LOG="$W/stub.log" FREEC_CONFIG_COPY="$W/config.captured.txt"; then
+    fail "controlfreec_freec WES without target BED was masked"
+fi
+assert_contains "Control-FREEC WES requires a target BED" "$W/run.stderr"
+assert_not_contains "TOOL:freec" "$W/stub.log"
+assert_not_exists "$W/results/variant_calling/controlfreec/test_vs_test2/test_vs_test2.info.txt"
+assert_scratch_clean
+
+new_work cf_freec_wes_empty_targets
+: > "$W/fixtures/empty_targets.bed"
+render_rule controlfreec_freec "config.wes=true" \
+    "config.cnvkit_targets=fixtures/empty_targets.bed" \
+    "input[0]=fixtures/normal.mpileup.gz" \
+    "input[1]=fixtures/tumor.mpileup.gz" > "$W/rule.sh"
+: > "$W/stub.log"
+if run_shell "$W" STUB_LOG="$W/stub.log" FREEC_CONFIG_COPY="$W/config.captured.txt"; then
+    fail "controlfreec_freec WES with empty target BED was masked"
+fi
+assert_contains "Control-FREEC WES target BED not found or empty" "$W/run.stderr"
+assert_not_contains "TOOL:freec" "$W/stub.log"
+assert_not_exists "$W/results/variant_calling/controlfreec/test_vs_test2/test_vs_test2.info.txt"
+assert_scratch_clean
+echo "  Control-FREEC reference fail-closed: 6 branch cases PASS"
 
 for mode in tool_fail omit_info omit_ratio omit_baf omit_cnvs; do
     new_work "cf_freec_${mode}"

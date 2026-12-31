@@ -189,7 +189,7 @@ printf 'fa\n' > "$W/fixtures/ref.fa"
 printf 'fa\n' > "$W/fixtures/ref.fa.fai"
 printf 'dict\n' > "$W/fixtures/ref.dict"
 render_rule tiddit_sv_somatic "input[0]=fixtures/tumor.cram" "input[1]=fixtures/normal.cram" > "$W/tiddit.sh"
-(cd "$W" && env TMPDIR="$SCRATCHROOT" PATH="$BIN:$PATH" bash tiddit.sh) > "$W/tiddit.out" 2> "$W/tiddit.err" \
+(cd "$W" && env TMPDIR="$SCRATCHROOT" PATH="$BIN:$PATH" STUB_LOG="$W/tiddit.log" TIDDIT_REQUIRE_SKIP=1 bash tiddit.sh) > "$W/tiddit.out" 2> "$W/tiddit.err" \
     || { cat "$W/tiddit.err" >&2; fail "tiddit_sv_somatic failed"; }
 T="$W/results/variant_calling/tiddit/test_vs_test2"
 for f in test_vs_test2.tiddit.normal.vcf test_vs_test2.tiddit.normal.ploidies.tab \
@@ -197,6 +197,10 @@ for f in test_vs_test2.tiddit.normal.vcf test_vs_test2.tiddit.normal.ploidies.ta
     assert_nonempty "$T/$f"
 done
 assert_not_exists "$T/test.tiddit.normal.vcf"
+assert_eq "$(grep -c '^ARG:--skip_assembly$' "$W/tiddit.log")" "2" "tiddit_sv_somatic: --skip_assembly on both legs"
+assert_eq "$(grep -c '^TOOL:tiddit$' "$W/tiddit.log")" "2" "tiddit_sv_somatic: two TIDDIT calls"
+assert_contains "ARG:fixtures/normal.cram" "$W/tiddit.log"
+assert_contains "ARG:fixtures/tumor.cram" "$W/tiddit.log"
 render_rule svdb_merge_tiddit \
     "input[0]=results/variant_calling/tiddit/test_vs_test2/test_vs_test2.tiddit.normal.vcf" \
     "input[1]=results/variant_calling/tiddit/test_vs_test2/test_vs_test2.tiddit.tumor.vcf" > "$W/svdb.sh"
@@ -309,10 +313,15 @@ assert_scratch_clean
 render_rule cnvkit_genemetrics \
     "input[0]=results/variant_calling/cnvkit/test_vs_test2/test_vs_test2.cnr" \
     "input[1]=results/variant_calling/cnvkit/test_vs_test2/test_vs_test2.call.cns" > "$W/gm.sh"
-(cd "$W" && env TMPDIR="$SCRATCHROOT" PATH="$BIN:$PATH" bash gm.sh) > "$W/gm.out" 2> "$W/gm.err" \
+(cd "$W" && env TMPDIR="$SCRATCHROOT" PATH="$BIN:$PATH" STUB_LOG="$W/gm.log" bash gm.sh) > "$W/gm.out" 2> "$W/gm.err" \
     || { cat "$W/gm.err" >&2; fail "cnvkit_genemetrics failed"; }
 assert_nonempty "$T/test_vs_test2.targetcoverage.genemetrics.tsv"
-if (cd "$W" && env TMPDIR="$SCRATCHROOT" PATH="$BIN:$PATH" CNVKIT_OMIT=genemetrics bash gm.sh) > "$W/gm2.out" 2> "$W/gm2.err"; then
+assert_contains "ARG:genemetrics" "$W/gm.log"
+assert_contains "ARG:--segment" "$W/gm.log"
+assert_not_contains "ARG:--segments" "$W/gm.log"
+assert_eq "$(next_arg "$W/gm.log" --segment)" "results/variant_calling/cnvkit/test_vs_test2/test_vs_test2.call.cns" "cnvkit genemetrics --segment target"
+assert_contains "ARG:results/variant_calling/cnvkit/test_vs_test2/test_vs_test2.cnr" "$W/gm.log"
+if (cd "$W" && env TMPDIR="$SCRATCHROOT" PATH="$BIN:$PATH" STUB_LOG="$W/gm.log" CNVKIT_OMIT=genemetrics bash gm.sh) > "$W/gm2.out" 2> "$W/gm2.err"; then
     fail "cnvkit_genemetrics: missing output was masked"
 fi
 assert_contains "did not produce required output" "$W/gm2.err"

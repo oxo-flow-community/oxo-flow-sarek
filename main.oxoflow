@@ -228,7 +228,7 @@ call_msisensor2 = false
 msisensor2_models = "REPLACE_WITH_GRCh38_BUNDLE/Annotation/MSIsensor2/models_hg38.tar.gz"
 # Varlociraptor statistical calling (upstream BAM_VARIANT_CALLING_*_VARLOCIRAPTOR:
 # per sample VCF_VARLOCIRAPTOR_* — estimate alignment-properties, preprocess,
-# `call variants --output P.bcf generic --scenario S --obs alias=vcf`,
+# `call variants --output P.bcf generic --scenario S --obs alias=<preprocess BCF>`,
 # filter-calls control-fdr local-smart, final sort). Bypasses the small-
 # variantcallers normalization/filtering path entirely. The port fans the
 # germline leg over every cohort sample (haplotypecaller candidate VCF) and
@@ -2790,8 +2790,10 @@ conda = "envs/samtools.yaml"
 # ext.prefix '{id}.tiddit.normal', tumor with '{id}.tiddit.tumor' — and
 # upstream meta.id on the pair path is "{tumor}_vs_{normal}" (sarek.nf
 # pair-meta construction), so the file prefixes here are
-# "{experiment}_vs_{control}.tiddit.[normal|tumor]"; bwa index present
-# upstream → no --skip_assembly on the somatic path), then svdb --merge
+# "{experiment}_vs_{control}.tiddit.[normal|tumor]"; upstream passes the
+# empty bwa index channel [[id:'bwa'],[]] for the somatic legs too
+# (sarek.nf:476-485), so TIDDIT_SV ext.args evaluates to '--skip_assembly'
+# exactly as on the germline/tumor-only legs), then svdb --merge
 # over both VCFs (args2 '--output-type z', ext.prefix
 # '{id}.tiddit_sv_merge') → bgzip'd merged VCF.
 [[rules]]
@@ -2806,7 +2808,7 @@ output = [
   "{config.out_dir}/variant_calling/tiddit/{experiment}_vs_{control}/{experiment}_vs_{control}.tiddit.tumor.vcf",
   "{config.out_dir}/variant_calling/tiddit/{experiment}_vs_{control}/{experiment}_vs_{control}.tiddit.tumor.ploidies.tab",
 ]
-description = "Somatic SV calling with TIDDIT, tumor-normal pair (nf-core TIDDIT_SV as TIDDIT_NORMAL+TIDDIT_TUMOR; the pair path passes a bwa index so --skip_assembly is not set, unlike the germline call)"
+description = "Somatic SV calling with TIDDIT, tumor-normal pair (nf-core TIDDIT_SV as TIDDIT_NORMAL+TIDDIT_TUMOR; upstream passes an empty bwa index channel, so both legs run --skip_assembly as on the germline call)"
 when = "config.call_tiddit && wildcard.control != ''"
 log = "logs/tiddit_sv_somatic_{experiment}_vs_{control}.log"
 shell = """
@@ -2827,8 +2829,8 @@ REF_FAI="$SCRATCH/ref/reference.fasta.fai"
 [ -f "{config.dict}" ] || die "reference sequence dictionary not found: {config.dict} (set [config] dict or pass --arg dict=...)"
 ln -sf "$(abspath "{config.dict}")" "$SCRATCH/ref/reference.dict"
 mkdir -p {config.out_dir}/variant_calling/tiddit/{experiment}_vs_{control}
-tiddit --sv --threads {effective_threads} --bam {input[1]} --ref "$REF" -o "$SCRATCH/res/{experiment}_vs_{control}.tiddit.normal"
-tiddit --sv --threads {effective_threads} --bam {input[0]} --ref "$REF" -o "$SCRATCH/res/{experiment}_vs_{control}.tiddit.tumor"
+tiddit --sv --skip_assembly --threads {effective_threads} --bam {input[1]} --ref "$REF" -o "$SCRATCH/res/{experiment}_vs_{control}.tiddit.normal"
+tiddit --sv --skip_assembly --threads {effective_threads} --bam {input[0]} --ref "$REF" -o "$SCRATCH/res/{experiment}_vs_{control}.tiddit.tumor"
 mv "$SCRATCH/res/{experiment}_vs_{control}.tiddit.normal.vcf" "$SCRATCH/res/{experiment}_vs_{control}.tiddit.normal.ploidies.tab" "$SCRATCH/res/{experiment}_vs_{control}.tiddit.tumor.vcf" "$SCRATCH/res/{experiment}_vs_{control}.tiddit.tumor.ploidies.tab" {config.out_dir}/variant_calling/tiddit/{experiment}_vs_{control}/
 """
 
@@ -2975,9 +2977,11 @@ conda = "envs/goleft.yaml"
 # contamination branch uses the pair's own pileups.
 # ===========================================================================
 
-# GATK4 MUTECT2 paired (upstream BAM_VARIANT_CALLING_MUTECT2: --input
-# tumor --input normal -normal <normal sample name>; interval padding
-# skipped upstream without a target BED)
+# GATK4 MUTECT2 paired (upstream BAM_VARIANT_CALLING_MUTECT2:
+# --normal-sample ${meta.patient}_${meta.normal_id} from
+# conf/modules/mutect2.config:22; the port passes the same value via GATK's
+# -normal sample-name alias, matching the BAM RG SM:{config.patient}_{sample};
+# interval padding skipped upstream without a target BED)
 [[rules]]
 name = "gatk_mutect2_paired"
 input = [
@@ -3012,7 +3016,7 @@ ln -sf "$(abspath "{config.fasta_fai}")" "$SCRATCH/ref/reference.fasta.fai"
 REF_FAI="$SCRATCH/ref/reference.fasta.fai"
 [ -f "{config.dict}" ] || die "reference sequence dictionary not found: {config.dict} (set [config] dict or pass --arg dict=...)"
 ln -sf "$(abspath "{config.dict}")" "$SCRATCH/ref/reference.dict"
-gatk --java-options "-Xmx{effective_memory_mb}m -XX:-UsePerfData" Mutect2 -R "$REF" -I {input[0]} -I {input[1]} -normal {control} -O "$SCRATCH/res/{experiment}_vs_{control}.mutect2.vcf.gz" --f1r2-tar-gz "$SCRATCH/res/{experiment}_vs_{control}.mutect2.f1r2.tar.gz" --stats "$SCRATCH/res/{experiment}_vs_{control}.mutect2.stats" --tmp-dir "$SCRATCH/tmp"
+gatk --java-options "-Xmx{effective_memory_mb}m -XX:-UsePerfData" Mutect2 -R "$REF" -I {input[0]} -I {input[1]} -normal {config.patient}_{control} -O "$SCRATCH/res/{experiment}_vs_{control}.mutect2.vcf.gz" --f1r2-tar-gz "$SCRATCH/res/{experiment}_vs_{control}.mutect2.f1r2.tar.gz" --stats "$SCRATCH/res/{experiment}_vs_{control}.mutect2.stats" --tmp-dir "$SCRATCH/tmp"
 for f in "$SCRATCH/res/{experiment}_vs_{control}.mutect2.vcf.gz" "$SCRATCH/res/{experiment}_vs_{control}.mutect2.vcf.gz.tbi" "$SCRATCH/res/{experiment}_vs_{control}.mutect2.f1r2.tar.gz" "$SCRATCH/res/{experiment}_vs_{control}.mutect2.stats"; do
   [ -s "$f" ] || die "Mutect2 did not produce required output: $f"
 done
@@ -3119,7 +3123,7 @@ REF_FAI="$SCRATCH/ref/reference.fasta.fai"
 ln -sf "$(abspath "{config.dict}")" "$SCRATCH/ref/reference.dict"
 cp -L {input[2]} "$SCRATCH/alleles.vcf.gz"
 tabix -p vcf -f "$SCRATCH/alleles.vcf.gz"
-gatk --java-options "-Xmx{effective_memory_mb}m -XX:-UsePerfData" Mutect2 -R "$REF" -I {input[0]} -I {input[1]} -normal {control} -O "$SCRATCH/res/{experiment}_vs_{control}.mutect2.vcf.gz" --f1r2-tar-gz "$SCRATCH/res/{experiment}_vs_{control}.mutect2.f1r2.tar.gz" --stats "$SCRATCH/res/{experiment}_vs_{control}.mutect2.stats" --alleles "$SCRATCH/alleles.vcf.gz" --tmp-dir "$SCRATCH/tmp"
+gatk --java-options "-Xmx{effective_memory_mb}m -XX:-UsePerfData" Mutect2 -R "$REF" -I {input[0]} -I {input[1]} -normal {config.patient}_{control} -O "$SCRATCH/res/{experiment}_vs_{control}.mutect2.vcf.gz" --f1r2-tar-gz "$SCRATCH/res/{experiment}_vs_{control}.mutect2.f1r2.tar.gz" --stats "$SCRATCH/res/{experiment}_vs_{control}.mutect2.stats" --alleles "$SCRATCH/alleles.vcf.gz" --tmp-dir "$SCRATCH/tmp"
 for f in "$SCRATCH/res/{experiment}_vs_{control}.mutect2.vcf.gz" "$SCRATCH/res/{experiment}_vs_{control}.mutect2.vcf.gz.tbi" "$SCRATCH/res/{experiment}_vs_{control}.mutect2.f1r2.tar.gz" "$SCRATCH/res/{experiment}_vs_{control}.mutect2.stats"; do
   [ -s "$f" ] || die "Mutect2 did not produce required output: $f"
 done
@@ -3814,8 +3818,10 @@ conda = "envs/lofreq.yaml"
 # Varlociraptor statistical calling (upstream POST_VARIANTCALLING wires
 # VCF_VARLOCIRAPTOR_{GERMLINE,TUMOR_ONLY,SOMATIC} on the published caller
 # VCFs; per sample: estimate alignment-properties, preprocess variants,
-# `call variants --output P.bcf generic --scenario S --obs alias=vcf`,
-# filter-calls control-fdr (local-smart), final bcftools sort). The port
+# then `call variants --output P.bcf generic --scenario S --obs
+# alias=<preprocess output bcf>` — the preprocessed BCF from the previous
+# step, not the raw candidate VCF — filter-calls control-fdr (local-smart),
+# final bcftools sort). The port
 # fans the germline leg over every cohort sample with the haplotypecaller
 # VCF as the candidate, and the tumor-only leg over empty-control pair rows
 # in config/somatic_pairs.tsv, gated on call_varlociraptor && call_mutect2 so
@@ -3841,7 +3847,7 @@ output = [
   "{config.out_dir}/variant_calling/varlociraptor/{sample}/{sample}.haplotypecaller.germline.varlociraptor.vcf.gz.tbi",
   "{config.out_dir}/variant_calling/varlociraptor/{sample}/{sample}.scenario.varlociraptor.yaml",
 ]
-description = "Varlociraptor statistical germline calling on the haplotypecaller VCF (nf-core VCF_VARLOCIRAPTOR_GERMLINE; estimate alignment-properties, preprocess, call variants generic --obs normal=<candidate>, filter-calls control-fdr --events germline, final sort)"
+description = "Varlociraptor statistical germline calling on the haplotypecaller VCF (nf-core VCF_VARLOCIRAPTOR_GERMLINE; estimate alignment-properties, preprocess, call variants generic --obs normal=<preprocess BCF>, filter-calls control-fdr --events germline, final sort)"
 when = "config.call_varlociraptor"
 log = "logs/varlociraptor_call_germline_{sample}.log"
 shell = """
@@ -3864,7 +3870,7 @@ ln -sf "$(abspath "{config.dict}")" "$SCRATCH/ref/reference.dict"
 mkdir -p {config.out_dir}/variant_calling/varlociraptor/{sample}
 varlociraptor estimate alignment-properties "$REF" --bams {input[0]} > "$SCRATCH/res/{sample}.alignment-properties.json"
 varlociraptor preprocess variants "$REF" --alignment-properties "$SCRATCH/res/{sample}.alignment-properties.json" --bam {input[0]} --candidates {input[2]} --output "$SCRATCH/res/{sample}.haplotypecaller.preprocess.bcf" --atomic-candidate-variants
-varlociraptor call variants --output "$SCRATCH/res/{sample}.haplotypecaller.call.bcf" generic --scenario {input[3]} --obs normal={input[2]}
+varlociraptor call variants --output "$SCRATCH/res/{sample}.haplotypecaller.call.bcf" generic --scenario {input[3]} --obs normal="$SCRATCH/res/{sample}.haplotypecaller.preprocess.bcf"
 bcftools sort --output "$SCRATCH/res/{sample}.haplotypecaller.sorted.vcf.gz" --temp-dir "$SCRATCH/tmp" --output-type z --write-index=tbi "$SCRATCH/res/{sample}.haplotypecaller.call.bcf"
 varlociraptor filter-calls control-fdr --mode local-smart "$SCRATCH/res/{sample}.haplotypecaller.sorted.vcf.gz" --events germline --fdr {config.varlociraptor_fdr} > "$SCRATCH/res/{sample}.haplotypecaller.filtered.bcf"
 bcftools sort --output "$SCRATCH/res/{sample}.haplotypecaller.germline.varlociraptor.vcf.gz" --temp-dir "$SCRATCH/tmp" --output-type z --write-index=tbi "$SCRATCH/res/{sample}.haplotypecaller.filtered.bcf"
@@ -3893,7 +3899,7 @@ output = [
   "{config.out_dir}/variant_calling/varlociraptor/{experiment}/{experiment}.mutect2.tumor_only.varlociraptor.vcf.gz.tbi",
   "{config.out_dir}/variant_calling/varlociraptor/{experiment}/{experiment}.mutect2.scenario.varlociraptor.yaml",
 ]
-description = "Varlociraptor statistical tumor-only calling on the mutect2 tumor-only VCF (nf-core VCF_VARLOCIRAPTOR_TUMOR_ONLY; estimate alignment-properties, preprocess, call variants generic --obs tumor=<candidate>, filter-calls control-fdr --events somatic_tumor_high somatic_tumor_low, final sort)"
+description = "Varlociraptor statistical tumor-only calling on the mutect2 tumor-only VCF (nf-core VCF_VARLOCIRAPTOR_TUMOR_ONLY; estimate alignment-properties, preprocess, call variants generic --obs tumor=<preprocess BCF>, filter-calls control-fdr --events somatic_tumor_high somatic_tumor_low, final sort)"
 when = "config.call_varlociraptor && config.call_mutect2 && wildcard.control == ''"
 log = "logs/varlociraptor_call_tumor_only_{experiment}.log"
 shell = """
@@ -3917,7 +3923,7 @@ mkdir -p {config.out_dir}/variant_calling/varlociraptor/{experiment}
 [ -s "{input[2]}" ] || die "Mutect2 tumor-only candidate VCF not found or empty: {input[2]} (requires call_mutect2=true to produce it)"
 varlociraptor estimate alignment-properties "$REF" --bams {input[0]} > "$SCRATCH/res/{experiment}.mutect2.alignment-properties.json"
 varlociraptor preprocess variants "$REF" --alignment-properties "$SCRATCH/res/{experiment}.mutect2.alignment-properties.json" --bam {input[0]} --candidates {input[2]} --output "$SCRATCH/res/{experiment}.mutect2.preprocess.bcf" --atomic-candidate-variants
-varlociraptor call variants --output "$SCRATCH/res/{experiment}.mutect2.call.bcf" generic --scenario {input[3]} --obs tumor={input[2]}
+varlociraptor call variants --output "$SCRATCH/res/{experiment}.mutect2.call.bcf" generic --scenario {input[3]} --obs tumor="$SCRATCH/res/{experiment}.mutect2.preprocess.bcf"
 bcftools sort --output "$SCRATCH/res/{experiment}.mutect2.sorted.vcf.gz" --temp-dir "$SCRATCH/tmp" --output-type z --write-index=tbi "$SCRATCH/res/{experiment}.mutect2.call.bcf"
 varlociraptor filter-calls control-fdr --mode local-smart "$SCRATCH/res/{experiment}.mutect2.sorted.vcf.gz" --events somatic_tumor_high somatic_tumor_low --fdr {config.varlociraptor_fdr} > "$SCRATCH/res/{experiment}.mutect2.filtered.bcf"
 bcftools sort --output "$SCRATCH/res/{experiment}.mutect2.tumor_only.varlociraptor.vcf.gz" --temp-dir "$SCRATCH/tmp" --output-type z --write-index=tbi "$SCRATCH/res/{experiment}.mutect2.filtered.bcf"
@@ -4222,7 +4228,7 @@ input = [
 output = [
   "{config.out_dir}/variant_calling/cnvkit/{experiment}_vs_{control}/{experiment}_vs_{control}.targetcoverage.genemetrics.tsv",
 ]
-description = "CNVkit gene-level metrics from batch coverage (nf-core CNVKIT_GENEMETRICS; --segments the call.cns)"
+description = "CNVkit gene-level metrics from batch coverage (nf-core CNVKIT_GENEMETRICS; --segment the call.cns)"
 when = "config.call_cnvkit && wildcard.control != ''"
 log = "logs/cnvkit_genemetrics_{experiment}_vs_{control}.log"
 shell = """
@@ -4234,7 +4240,7 @@ export TMPDIR="$SCRATCH/tmp"
 mkdir -p "$SCRATCH/tmp" "$SCRATCH/res" || exit 1
 die() { echo "ERROR: $*" >&2; exit 1; }
 rm -f "{config.out_dir}/variant_calling/cnvkit/{experiment}_vs_{control}/{experiment}_vs_{control}.targetcoverage.genemetrics.tsv"
-cnvkit.py genemetrics {input[0]} --segments {input[1]} --output "$SCRATCH/res/{experiment}_vs_{control}.targetcoverage.genemetrics.tsv"
+cnvkit.py genemetrics {input[0]} --segment {input[1]} --output "$SCRATCH/res/{experiment}_vs_{control}.targetcoverage.genemetrics.tsv"
 [ -s "$SCRATCH/res/{experiment}_vs_{control}.targetcoverage.genemetrics.tsv" ] || die "cnvkit.py genemetrics did not produce required output"
 mv "$SCRATCH/res/{experiment}_vs_{control}.targetcoverage.genemetrics.tsv" {config.out_dir}/variant_calling/cnvkit/{experiment}_vs_{control}/
 """
@@ -4345,12 +4351,16 @@ conda = "envs/ascat.yaml"
 
 # Control-FREEC somatic CNV, control-normalized ratio (upstream
 # BAM_VARIANT_CALLING_SOMATIC_CONTROLFREEC: MPILEUP_NORMAL + MPILEUP_TUMOR
-# samtools mpileup legs bgzip'ed, then FREEC_SOMATIC with a [sample]/[control]
-# mpileup config; outputDir = ${PWD}/${prefix}, CNVs + ratio + BAF published
-# via FREEC_.*). Unset options (chrFiles / mappability / GC profile /
-# makePileup) echo blank lines, which FREEC ignores — matching upstream, where
-# those channels are empty for the default WGS path. sex comes from config.sex
-# (upstream meta.sex); WES/WGS switches derive from the wes flag.
+# samtools mpileup legs bgzip'ed, then FREEC_SOMATIC with a
+# [sample]/[control]/[BAF]/[target] config; CNVs + ratio + BAF published via
+# FREEC_.*). Module-supplied reference keys mirror the upstream FREEC module
+# (modules/nf-core/controlfreec/freec/main.nf:40-153): [general] chrLenFile =
+# FASTA .fai, [BAF] fastaFile = FASTA and SNPfile = dbSNP VCF, [target]
+# captureRegions = target BED for WES (upstream intervals_bed_combined, wired
+# from config.cnvkit_targets; empty/absent for WGS exactly as upstream passes
+# []). Unset optional channels (chrFiles / mappability / GC profile /
+# makePileup) stay unset/blank. sex comes from config.sex (upstream meta.sex);
+# WES/WGS switches derive from the wes flag.
 [[rules]]
 name = "controlfreec_mpileup"
 input = [
@@ -4413,21 +4423,45 @@ output = [
   "{config.out_dir}/variant_calling/controlfreec/{experiment}_vs_{control}/{experiment}_vs_{control}.BAF.txt",
   "{config.out_dir}/variant_calling/controlfreec/{experiment}_vs_{control}/{experiment}_vs_{control}.info.txt",
 ]
-description = "Control-FREEC copy-number calling on the pair mpileups (nf-core FREEC_SOMATIC: generated config.txt with [sample]/[control] mpileup sections + BAF piling; freec -conf config.txt)"
+description = "Control-FREEC copy-number calling on the pair mpileups (nf-core FREEC_SOMATIC: generated config.txt with chrLenFile/fastaFile/SNPfile + [sample]/[control] mpileup sections + [target] captureRegions for WES; freec -conf config.txt)"
 when = "config.call_controlfreec && wildcard.control != ''"
 log = "logs/controlfreec_freec_{experiment}_vs_{control}.log"
 shell = """
 set -euo pipefail
 SCRATCH=$(mktemp -d "${TMPDIR:-/tmp}/sarek.controlfreec_freec.{experiment}_vs_{control}.XXXXXX") || exit 1
 trap 'rm -rf "$SCRATCH"' EXIT
+die() { echo "ERROR: $*" >&2; exit 1; }
+abspath() { if [ -z "$1" ]; then echo "ERROR: empty path passed to abspath" >&2; return 1; fi; case "$1" in /*) printf '%s' "$1" ;; *) printf '%s/%s' "$PWD" "$1" ;; esac; }
+SCRATCH="$(abspath "$SCRATCH")" || exit 1
 export TMPDIR="$SCRATCH/tmp"
 mkdir -p "$SCRATCH/tmp" || exit 1
-die() { echo "ERROR: $*" >&2; exit 1; }
 REPO="$PWD"
 OUT="{config.out_dir}"; case "$OUT" in /*) ;; *) OUT="$REPO/$OUT" ;; esac
 TARGET="$OUT/variant_calling/controlfreec/{experiment}_vs_{control}"
 IN0="{input[0]}"; case "$IN0" in /*) ;; *) IN0="$REPO/$IN0" ;; esac
 IN1="{input[1]}"; case "$IN1" in /*) ;; *) IN1="$REPO/$IN1" ;; esac
+[ -f "{config.fasta}" ] || die "reference FASTA not found: {config.fasta} (set [config] fasta or pass --arg fasta=...)"
+[ -f "{config.fasta_fai}" ] || die "reference FASTA index not found: {config.fasta_fai} (set [config] fasta_fai or pass --arg fasta_fai=...)"
+[ -f "{config.dbsnp}" ] || die "dbSNP VCF not found: {config.dbsnp} (set [config] dbsnp or pass --arg dbsnp=...)"
+[ -f "{config.dbsnp_tbi}" ] || die "dbSNP VCF index not found: {config.dbsnp_tbi} (set [config] dbsnp_tbi or pass --arg dbsnp_tbi=...)"
+FASTA_SRC="$(abspath "{config.fasta}")" || exit 1
+FASTA_FAI_SRC="$(abspath "{config.fasta_fai}")" || exit 1
+DBSNP_SRC="$(abspath "{config.dbsnp}")" || exit 1
+DBSNP_TBI_SRC="$(abspath "{config.dbsnp_tbi}")" || exit 1
+TARGETS_SRC=""
+if [ "{config.wes}" = "true" ]; then
+  [ -n "{config.cnvkit_targets}" ] || die "Control-FREEC WES requires a target BED (config.cnvkit_targets, upstream intervals_bed_combined)"
+  [ -s "{config.cnvkit_targets}" ] || die "Control-FREEC WES target BED not found or empty: {config.cnvkit_targets}"
+  TARGETS_SRC="$(abspath "{config.cnvkit_targets}")" || exit 1
+fi
+mkdir -p "$SCRATCH/ref" || exit 1
+ln -sf "$FASTA_SRC" "$SCRATCH/ref/reference.fasta"
+ln -sf "$FASTA_FAI_SRC" "$SCRATCH/ref/reference.fasta.fai"
+ln -sf "$DBSNP_SRC" "$SCRATCH/ref/dbsnp.vcf.gz"
+ln -sf "$DBSNP_TBI_SRC" "$SCRATCH/ref/dbsnp.vcf.gz.tbi"
+FASTA="$SCRATCH/ref/reference.fasta"
+FASTA_FAI="$SCRATCH/ref/reference.fasta.fai"
+DBSNP="$SCRATCH/ref/dbsnp.vcf.gz"
 cd "$SCRATCH" || exit 1
 mkdir -p "$TARGET" output || exit 1
 rm -f "$TARGET/{experiment}_vs_{control}.info.txt" "$TARGET/{experiment}_vs_{control}.ratio.txt" "$TARGET/{experiment}_vs_{control}.BAF.txt" "$TARGET/{experiment}_vs_{control}.CNVs"
@@ -4436,6 +4470,7 @@ echo "[general]" >> config.txt
 echo "bedgraphoutput = TRUE" >> config.txt
 echo "breakPointThreshold = $([ "{config.wes}" = "true" ] && echo -E 1.2 || echo -E 0.8)" >> config.txt
 echo "breakPointType = $([ "{config.wes}" = "true" ] && echo -E 4 || echo -E 2)" >> config.txt
+echo "chrLenFile = $FASTA_FAI" >> config.txt
 echo "coefficientOfVariation = {config.cf_coeff}" >> config.txt
 echo "contamination = $([ "{config.cf_contamination}" = "0" ] && echo -E "" || echo -E {config.cf_contamination})" >> config.txt
 echo "contaminationAdjustment = $([ "{config.cf_contamination_adjustment}" = "true" ] && echo -E TRUE || echo -E "")" >> config.txt
@@ -4457,8 +4492,16 @@ echo "mateFile = $IN1" >> config.txt
 echo "inputFormat = pileup" >> config.txt
 echo "mateOrientation = FR" >> config.txt
 echo "[BAF]" >> config.txt
+echo "fastaFile = $FASTA" >> config.txt
 echo "minimalCoveragePerPosition = $([ "{config.cf_mincov}" = "0" ] && echo -E "" || echo -E {config.cf_mincov})" >> config.txt
 echo "minimalQualityPerPosition = $([ "{config.cf_minqual}" = "0" ] && echo -E "" || echo -E {config.cf_minqual})" >> config.txt
+echo "SNPfile = $DBSNP" >> config.txt
+echo "[target]" >> config.txt
+if [ "{config.wes}" = "true" ]; then
+  echo "captureRegions = $TARGETS_SRC" >> config.txt
+else
+  echo "" >> config.txt
+fi
 freec -conf config.txt
 find . -name "*_info.txt" -print > "$SCRATCH/find.txt"
 while IFS= read -r f; do mv "$f" {experiment}_vs_{control}.info.txt; done < "$SCRATCH/find.txt"
@@ -4661,12 +4704,16 @@ conda = "envs/manta.yaml"
 # FreeBayes somatic, tumor-normal pair (upstream BAM_VARIANT_CALLING_FREEBAYES
 # on the somatic path: the pair-shaped cram channel passes BOTH recalibrated
 # BAMs to ONE freebayes invocation — module builds input = "${input_1}
-# ${input_2}", normal first, tumor second; ext.args
-# '--min-alternate-fraction 0.1 --min-mapping-quality 1') then
+# ${input_2}", normal first, tumor second; the paired somatic override in
+# conf/modules/freebayes.config:76-84 sets ext.args to
+# '--pooled-continuous --genotype-qualities --report-genotype-likelihood-max
+# --allele-balance-priors-off --min-alternate-fraction 0.01
+# --min-repeat-entropy 1 --min-alternate-count 2') then
 # BCFTOOLS_SORT -> TABIX -> VCFLIB_VCF_FILTER (QUAL > freebayes_filter) ->
 # TABIX. Tumor-only pairs (control empty): upstream runs the same module on
-# the single cram with identical args — that is exactly the port's germline
-# freebayes chain, which already runs for every cohort sample (see README).
+# the single cram with the germline defaults ('--min-alternate-fraction 0.1
+# --min-mapping-quality 1') — that is exactly the port's germline freebayes
+# chain, which already runs for every cohort sample (see README).
 [[rules]]
 name = "freebayes_somatic"
 input = [
@@ -4695,7 +4742,7 @@ REF_FAI="$SCRATCH/ref/reference.fasta.fai"
 [ -f "{config.dict}" ] || die "reference sequence dictionary not found: {config.dict} (set [config] dict or pass --arg dict=...)"
 ln -sf "$(abspath "{config.dict}")" "$SCRATCH/ref/reference.dict"
 mkdir -p {config.out_dir}/variant_calling/freebayessomatic/{experiment}_vs_{control}
-freebayes -f "$REF" --min-alternate-fraction 0.1 --min-mapping-quality 1 {input[1]} {input[0]} > "$SCRATCH/res/{experiment}_vs_{control}.vcf"
+freebayes -f "$REF" --pooled-continuous --genotype-qualities --report-genotype-likelihood-max --allele-balance-priors-off --min-alternate-fraction 0.01 --min-repeat-entropy 1 --min-alternate-count 2 {input[1]} {input[0]} > "$SCRATCH/res/{experiment}_vs_{control}.vcf"
 bgzip "$SCRATCH/res/{experiment}_vs_{control}.vcf"
 mv "$SCRATCH/res/{experiment}_vs_{control}.vcf.gz" {config.out_dir}/variant_calling/freebayessomatic/{experiment}_vs_{control}/
 """
@@ -6893,9 +6940,14 @@ conda = "envs/vep.yaml"
 # HTSLIB_BGZIPTABIX), run on every caller's published VCF exactly like VEP
 # above (sarek.nf vcf_all). The snpEff database is a plain string name under
 # the data dir; the rules gate on snpeff_data_ready and their shells fail
-# fast when snpeff_db is empty. Output naming follows upstream ext.prefix =
-# vcf basename minus '.vcf' + '_snpeff.ann': '<stem>_snpeff.ann.vcf.gz' +
-# .tbi + -csvStats CSV for MultiQC. -csvStats gets the full
+# fast when snpeff_db is empty. snpEff args follow upstream
+# conf/modules/annotate.config:22 ('-nodownload -canon -v', placed between the
+# database and -csvStats as in modules/nf-core/snpeff/snpeff/main.nf).
+# Output naming follows the port's '<stem>_snpeff.ann.vcf.gz' + .tbi +
+# -csvStats CSV convention (same '<stem>.ann' suffix upstream's
+# module emits, but lowercase '_snpeff' instead of upstream ext.prefix's
+# '_snpEff'; all downstream MultiQC globs and declarations use this port
+# name). -csvStats gets the full
 # '<stem>_snpeff.ann.csv' path because snpEff 5.4c writes the argument
 # verbatim (upstream nf-core passes ${prefix}.csv). No -noStats: in snpEff
 # 5.4c it also disables CSV stats, so real runs additionally write the
@@ -6951,7 +7003,7 @@ mkdir -p "{config.out_dir}/annotation/haplotypecaller/{sample}" "{config.out_dir
 clear_declared "$OUT_VCF" "$IN"
 clear_declared "$OUT_TBI" "$IN"
 clear_declared "$OUT_CSV" "$IN"
-snpEff -Xmx{effective_memory_mb}m -XX:-UsePerfData {config.snpeff_db} -csvStats "$SCRATCH/res/{sample}.haplotypecaller.filtered_snpeff.ann.csv" "$IN" > "$SCRATCH/res/{sample}.haplotypecaller.filtered_snpeff.ann.vcf"
+snpEff -Xmx{effective_memory_mb}m -XX:-UsePerfData {config.snpeff_db} -nodownload -canon -v -csvStats "$SCRATCH/res/{sample}.haplotypecaller.filtered_snpeff.ann.csv" "$IN" > "$SCRATCH/res/{sample}.haplotypecaller.filtered_snpeff.ann.vcf"
 [ -s "$SCRATCH/res/{sample}.haplotypecaller.filtered_snpeff.ann.vcf" ] || die "snpeff_snpeff did not produce required output: $SCRATCH/res/{sample}.haplotypecaller.filtered_snpeff.ann.vcf"
 bgzip -c "$SCRATCH/res/{sample}.haplotypecaller.filtered_snpeff.ann.vcf" > "$SCRATCH/res/{sample}.haplotypecaller.filtered_snpeff.ann.vcf.gz"
 [ -s "$SCRATCH/res/{sample}.haplotypecaller.filtered_snpeff.ann.vcf.gz" ] || die "snpeff_snpeff did not produce required output: $SCRATCH/res/{sample}.haplotypecaller.filtered_snpeff.ann.vcf.gz"
@@ -7017,7 +7069,7 @@ mkdir -p "{config.out_dir}/annotation/freebayes/{sample}" "{config.out_dir}/repo
 clear_declared "$OUT_VCF" "$IN"
 clear_declared "$OUT_TBI" "$IN"
 clear_declared "$OUT_CSV" "$IN"
-snpEff -Xmx{effective_memory_mb}m -XX:-UsePerfData {config.snpeff_db} -csvStats "$SCRATCH/res/{sample}.freebayes.filtered_snpeff.ann.csv" "$IN" > "$SCRATCH/res/{sample}.freebayes.filtered_snpeff.ann.vcf"
+snpEff -Xmx{effective_memory_mb}m -XX:-UsePerfData {config.snpeff_db} -nodownload -canon -v -csvStats "$SCRATCH/res/{sample}.freebayes.filtered_snpeff.ann.csv" "$IN" > "$SCRATCH/res/{sample}.freebayes.filtered_snpeff.ann.vcf"
 [ -s "$SCRATCH/res/{sample}.freebayes.filtered_snpeff.ann.vcf" ] || die "snpeff_snpeff_freebayes did not produce required output: $SCRATCH/res/{sample}.freebayes.filtered_snpeff.ann.vcf"
 bgzip -c "$SCRATCH/res/{sample}.freebayes.filtered_snpeff.ann.vcf" > "$SCRATCH/res/{sample}.freebayes.filtered_snpeff.ann.vcf.gz"
 [ -s "$SCRATCH/res/{sample}.freebayes.filtered_snpeff.ann.vcf.gz" ] || die "snpeff_snpeff_freebayes did not produce required output: $SCRATCH/res/{sample}.freebayes.filtered_snpeff.ann.vcf.gz"
@@ -7083,7 +7135,7 @@ mkdir -p "{config.out_dir}/annotation/strelka/{sample}" "{config.out_dir}/report
 clear_declared "$OUT_VCF" "$IN"
 clear_declared "$OUT_TBI" "$IN"
 clear_declared "$OUT_CSV" "$IN"
-snpEff -Xmx{effective_memory_mb}m -XX:-UsePerfData {config.snpeff_db} -csvStats "$SCRATCH/res/{sample}.strelka.variants_snpeff.ann.csv" "$IN" > "$SCRATCH/res/{sample}.strelka.variants_snpeff.ann.vcf"
+snpEff -Xmx{effective_memory_mb}m -XX:-UsePerfData {config.snpeff_db} -nodownload -canon -v -csvStats "$SCRATCH/res/{sample}.strelka.variants_snpeff.ann.csv" "$IN" > "$SCRATCH/res/{sample}.strelka.variants_snpeff.ann.vcf"
 [ -s "$SCRATCH/res/{sample}.strelka.variants_snpeff.ann.vcf" ] || die "snpeff_snpeff_strelka did not produce required output: $SCRATCH/res/{sample}.strelka.variants_snpeff.ann.vcf"
 bgzip -c "$SCRATCH/res/{sample}.strelka.variants_snpeff.ann.vcf" > "$SCRATCH/res/{sample}.strelka.variants_snpeff.ann.vcf.gz"
 [ -s "$SCRATCH/res/{sample}.strelka.variants_snpeff.ann.vcf.gz" ] || die "snpeff_snpeff_strelka did not produce required output: $SCRATCH/res/{sample}.strelka.variants_snpeff.ann.vcf.gz"
@@ -7149,7 +7201,7 @@ mkdir -p "{config.out_dir}/annotation/bcftools/{sample}" "{config.out_dir}/repor
 clear_declared "$OUT_VCF" "$IN"
 clear_declared "$OUT_TBI" "$IN"
 clear_declared "$OUT_CSV" "$IN"
-snpEff -Xmx{effective_memory_mb}m -XX:-UsePerfData {config.snpeff_db} -csvStats "$SCRATCH/res/{sample}.bcftools_snpeff.ann.csv" "$IN" > "$SCRATCH/res/{sample}.bcftools_snpeff.ann.vcf"
+snpEff -Xmx{effective_memory_mb}m -XX:-UsePerfData {config.snpeff_db} -nodownload -canon -v -csvStats "$SCRATCH/res/{sample}.bcftools_snpeff.ann.csv" "$IN" > "$SCRATCH/res/{sample}.bcftools_snpeff.ann.vcf"
 [ -s "$SCRATCH/res/{sample}.bcftools_snpeff.ann.vcf" ] || die "snpeff_snpeff_mpileup did not produce required output: $SCRATCH/res/{sample}.bcftools_snpeff.ann.vcf"
 bgzip -c "$SCRATCH/res/{sample}.bcftools_snpeff.ann.vcf" > "$SCRATCH/res/{sample}.bcftools_snpeff.ann.vcf.gz"
 [ -s "$SCRATCH/res/{sample}.bcftools_snpeff.ann.vcf.gz" ] || die "snpeff_snpeff_mpileup did not produce required output: $SCRATCH/res/{sample}.bcftools_snpeff.ann.vcf.gz"
@@ -7215,7 +7267,7 @@ mkdir -p "{config.out_dir}/annotation/deepvariant/{sample}" "{config.out_dir}/re
 clear_declared "$OUT_VCF" "$IN"
 clear_declared "$OUT_TBI" "$IN"
 clear_declared "$OUT_CSV" "$IN"
-snpEff -Xmx{effective_memory_mb}m -XX:-UsePerfData {config.snpeff_db} -csvStats "$SCRATCH/res/{sample}.deepvariant_snpeff.ann.csv" "$IN" > "$SCRATCH/res/{sample}.deepvariant_snpeff.ann.vcf"
+snpEff -Xmx{effective_memory_mb}m -XX:-UsePerfData {config.snpeff_db} -nodownload -canon -v -csvStats "$SCRATCH/res/{sample}.deepvariant_snpeff.ann.csv" "$IN" > "$SCRATCH/res/{sample}.deepvariant_snpeff.ann.vcf"
 [ -s "$SCRATCH/res/{sample}.deepvariant_snpeff.ann.vcf" ] || die "snpeff_snpeff_deepvariant did not produce required output: $SCRATCH/res/{sample}.deepvariant_snpeff.ann.vcf"
 bgzip -c "$SCRATCH/res/{sample}.deepvariant_snpeff.ann.vcf" > "$SCRATCH/res/{sample}.deepvariant_snpeff.ann.vcf.gz"
 [ -s "$SCRATCH/res/{sample}.deepvariant_snpeff.ann.vcf.gz" ] || die "snpeff_snpeff_deepvariant did not produce required output: $SCRATCH/res/{sample}.deepvariant_snpeff.ann.vcf.gz"
@@ -7281,7 +7333,7 @@ mkdir -p "{config.out_dir}/annotation/manta/{sample}" "{config.out_dir}/reports/
 clear_declared "$OUT_VCF" "$IN"
 clear_declared "$OUT_TBI" "$IN"
 clear_declared "$OUT_CSV" "$IN"
-snpEff -Xmx{effective_memory_mb}m -XX:-UsePerfData {config.snpeff_db} -csvStats "$SCRATCH/res/{sample}.manta.diploid_sv_snpeff.ann.csv" "$IN" > "$SCRATCH/res/{sample}.manta.diploid_sv_snpeff.ann.vcf"
+snpEff -Xmx{effective_memory_mb}m -XX:-UsePerfData {config.snpeff_db} -nodownload -canon -v -csvStats "$SCRATCH/res/{sample}.manta.diploid_sv_snpeff.ann.csv" "$IN" > "$SCRATCH/res/{sample}.manta.diploid_sv_snpeff.ann.vcf"
 [ -s "$SCRATCH/res/{sample}.manta.diploid_sv_snpeff.ann.vcf" ] || die "snpeff_snpeff_manta did not produce required output: $SCRATCH/res/{sample}.manta.diploid_sv_snpeff.ann.vcf"
 bgzip -c "$SCRATCH/res/{sample}.manta.diploid_sv_snpeff.ann.vcf" > "$SCRATCH/res/{sample}.manta.diploid_sv_snpeff.ann.vcf.gz"
 [ -s "$SCRATCH/res/{sample}.manta.diploid_sv_snpeff.ann.vcf.gz" ] || die "snpeff_snpeff_manta did not produce required output: $SCRATCH/res/{sample}.manta.diploid_sv_snpeff.ann.vcf.gz"
@@ -7347,7 +7399,7 @@ mkdir -p "{config.out_dir}/annotation/tiddit/{sample}" "{config.out_dir}/reports
 clear_declared "$OUT_VCF" "$IN"
 clear_declared "$OUT_TBI" "$IN"
 clear_declared "$OUT_CSV" "$IN"
-snpEff -Xmx{effective_memory_mb}m -XX:-UsePerfData {config.snpeff_db} -csvStats "$SCRATCH/res/{sample}.tiddit_snpeff.ann.csv" "$IN" > "$SCRATCH/res/{sample}.tiddit_snpeff.ann.vcf"
+snpEff -Xmx{effective_memory_mb}m -XX:-UsePerfData {config.snpeff_db} -nodownload -canon -v -csvStats "$SCRATCH/res/{sample}.tiddit_snpeff.ann.csv" "$IN" > "$SCRATCH/res/{sample}.tiddit_snpeff.ann.vcf"
 [ -s "$SCRATCH/res/{sample}.tiddit_snpeff.ann.vcf" ] || die "snpeff_snpeff_tiddit did not produce required output: $SCRATCH/res/{sample}.tiddit_snpeff.ann.vcf"
 bgzip -c "$SCRATCH/res/{sample}.tiddit_snpeff.ann.vcf" > "$SCRATCH/res/{sample}.tiddit_snpeff.ann.vcf.gz"
 [ -s "$SCRATCH/res/{sample}.tiddit_snpeff.ann.vcf.gz" ] || die "snpeff_snpeff_tiddit did not produce required output: $SCRATCH/res/{sample}.tiddit_snpeff.ann.vcf.gz"
@@ -7413,7 +7465,7 @@ mkdir -p "{config.out_dir}/annotation/haplotypecaller/joint_variant_calling" "{c
 clear_declared "$OUT_VCF" "$IN"
 clear_declared "$OUT_TBI" "$IN"
 clear_declared "$OUT_CSV" "$IN"
-snpEff -Xmx{effective_memory_mb}m -XX:-UsePerfData {config.snpeff_db} -csvStats "$SCRATCH/res/joint_germline_recalibrated_snpeff.ann.csv" "$IN" > "$SCRATCH/res/joint_germline_recalibrated_snpeff.ann.vcf"
+snpEff -Xmx{effective_memory_mb}m -XX:-UsePerfData {config.snpeff_db} -nodownload -canon -v -csvStats "$SCRATCH/res/joint_germline_recalibrated_snpeff.ann.csv" "$IN" > "$SCRATCH/res/joint_germline_recalibrated_snpeff.ann.vcf"
 [ -s "$SCRATCH/res/joint_germline_recalibrated_snpeff.ann.vcf" ] || die "snpeff_snpeff_joint did not produce required output: $SCRATCH/res/joint_germline_recalibrated_snpeff.ann.vcf"
 bgzip -c "$SCRATCH/res/joint_germline_recalibrated_snpeff.ann.vcf" > "$SCRATCH/res/joint_germline_recalibrated_snpeff.ann.vcf.gz"
 [ -s "$SCRATCH/res/joint_germline_recalibrated_snpeff.ann.vcf.gz" ] || die "snpeff_snpeff_joint did not produce required output: $SCRATCH/res/joint_germline_recalibrated_snpeff.ann.vcf.gz"
@@ -7482,7 +7534,7 @@ mkdir -p "{config.out_dir}/annotation/freebayessomatic/{experiment}_vs_{control}
 clear_declared "$OUT_VCF" "$IN"
 clear_declared "$OUT_TBI" "$IN"
 clear_declared "$OUT_CSV" "$IN"
-snpEff -Xmx{effective_memory_mb}m -XX:-UsePerfData {config.snpeff_db} -csvStats "$SCRATCH/res/{experiment}_vs_{control}.freebayes.filtered_snpeff.ann.csv" "$IN" > "$SCRATCH/res/{experiment}_vs_{control}.freebayes.filtered_snpeff.ann.vcf"
+snpEff -Xmx{effective_memory_mb}m -XX:-UsePerfData {config.snpeff_db} -nodownload -canon -v -csvStats "$SCRATCH/res/{experiment}_vs_{control}.freebayes.filtered_snpeff.ann.csv" "$IN" > "$SCRATCH/res/{experiment}_vs_{control}.freebayes.filtered_snpeff.ann.vcf"
 [ -s "$SCRATCH/res/{experiment}_vs_{control}.freebayes.filtered_snpeff.ann.vcf" ] || die "snpeff_snpeff_freebayes_somatic did not produce required output: $SCRATCH/res/{experiment}_vs_{control}.freebayes.filtered_snpeff.ann.vcf"
 bgzip -c "$SCRATCH/res/{experiment}_vs_{control}.freebayes.filtered_snpeff.ann.vcf" > "$SCRATCH/res/{experiment}_vs_{control}.freebayes.filtered_snpeff.ann.vcf.gz"
 [ -s "$SCRATCH/res/{experiment}_vs_{control}.freebayes.filtered_snpeff.ann.vcf.gz" ] || die "snpeff_snpeff_freebayes_somatic did not produce required output: $SCRATCH/res/{experiment}_vs_{control}.freebayes.filtered_snpeff.ann.vcf.gz"
@@ -7550,7 +7602,7 @@ mkdir -p "{config.out_dir}/annotation/lofreq/{sample}" "{config.out_dir}/reports
 clear_declared "$OUT_VCF" "$IN"
 clear_declared "$OUT_TBI" "$IN"
 clear_declared "$OUT_CSV" "$IN"
-snpEff -Xmx{effective_memory_mb}m -XX:-UsePerfData {config.snpeff_db} -csvStats "$SCRATCH/res/{sample}.lofreq_snpeff.ann.csv" "$IN" > "$SCRATCH/res/{sample}.lofreq_snpeff.ann.vcf"
+snpEff -Xmx{effective_memory_mb}m -XX:-UsePerfData {config.snpeff_db} -nodownload -canon -v -csvStats "$SCRATCH/res/{sample}.lofreq_snpeff.ann.csv" "$IN" > "$SCRATCH/res/{sample}.lofreq_snpeff.ann.vcf"
 [ -s "$SCRATCH/res/{sample}.lofreq_snpeff.ann.vcf" ] || die "snpeff_snpeff_lofreq did not produce required output: $SCRATCH/res/{sample}.lofreq_snpeff.ann.vcf"
 bgzip -c "$SCRATCH/res/{sample}.lofreq_snpeff.ann.vcf" > "$SCRATCH/res/{sample}.lofreq_snpeff.ann.vcf.gz"
 [ -s "$SCRATCH/res/{sample}.lofreq_snpeff.ann.vcf.gz" ] || die "snpeff_snpeff_lofreq did not produce required output: $SCRATCH/res/{sample}.lofreq_snpeff.ann.vcf.gz"

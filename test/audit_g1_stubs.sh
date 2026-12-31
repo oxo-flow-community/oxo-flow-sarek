@@ -172,12 +172,33 @@ if [ "$sub" = batch ]; then
     fi
     [ "$omit" = diagrams ] || { printf 'pdf\n' > "${stem}-diagram.pdf"; printf 'png\n' > "${stem}-scatter.png"; }
 elif [ "$sub" = genemetrics ]; then
-    out=""; args=("$@"); i=0
+    out=""; seg=""; cnr=""; args=("$@"); i=0
     while [ "$i" -lt "${#args[@]}" ]; do
-        if [ "${args[$i]}" = "--output" ]; then i=$((i + 1)); out=${args[$i]}; fi
+        a=${args[$i]}
+        case "$a" in
+            --segment)
+                i=$((i + 1)); [ "$i" -lt "${#args[@]}" ] || { echo "cnvkit genemetrics stub: dangling --segment" >&2; exit 2; }
+                seg=${args[$i]} ;;
+            --segment=*) seg=${a#*=} ;;
+            --output)
+                i=$((i + 1)); [ "$i" -lt "${#args[@]}" ] || { echo "cnvkit genemetrics stub: dangling --output" >&2; exit 2; }
+                out=${args[$i]} ;;
+            --output=*) out=${a#*=} ;;
+            -*)
+                echo "cnvkit genemetrics stub: unsupported option $a (cnvkit uses --segment, not --segments)" >&2
+                exit 2 ;;
+            *)
+                if [ -z "$cnr" ]; then
+                    cnr=$a
+                else
+                    echo "cnvkit genemetrics stub: unexpected positional argument $a" >&2; exit 2
+                fi ;;
+        esac
         i=$((i + 1))
     done
-    [ -n "$out" ] || exit 2
+    [ -n "$cnr" ] && [ -s "$cnr" ] || { echo "cnvkit genemetrics stub: missing/empty input cnr: $cnr" >&2; exit 2; }
+    [ -n "$seg" ] && [ -s "$seg" ] || { echo "cnvkit genemetrics stub: missing/empty --segment file: $seg" >&2; exit 2; }
+    [ -n "$out" ] || { echo "cnvkit genemetrics stub: --output missing" >&2; exit 2; }
     [ "$omit" = genemetrics ] || printf 'gene\tlog2\tcoverage\n' > "$out"
 else
     echo "cnvkit stub: unsupported subcommand $sub" >&2; exit 2
@@ -191,14 +212,40 @@ set -euo pipefail
 log=${STUB_LOG:-/dev/null}
 { echo "TOOL:tiddit"; for a in "$@"; do printf 'ARG:%s\n' "$a"; done; } >> "$log"
 [ "${TIDDIT_EXIT:-0}" = 0 ] || exit "${TIDDIT_EXIT}"
-out=""; args=("$@"); i=0
+out=""; bam=""; ref=""; skip_assembly=0; have_sv=0; threads=""
+args=("$@"); i=0
 while [ "$i" -lt "${#args[@]}" ]; do
-    case "${args[$i]}" in
-        -o) i=$((i + 1)); out=${args[$i]} ;;
+    a=${args[$i]}
+    case "$a" in
+        --sv) have_sv=1; i=$((i + 1)) ;;
+        --skip_assembly) skip_assembly=1; i=$((i + 1)) ;;
+        --threads)
+            i=$((i + 1)); [ "$i" -lt "${#args[@]}" ] || { echo "tiddit stub: dangling --threads" >&2; exit 2; }
+            threads=${args[$i]}; i=$((i + 1)) ;;
+        --bam)
+            i=$((i + 1)); [ "$i" -lt "${#args[@]}" ] || { echo "tiddit stub: dangling --bam" >&2; exit 2; }
+            bam=${args[$i]}; i=$((i + 1)) ;;
+        --ref)
+            i=$((i + 1)); [ "$i" -lt "${#args[@]}" ] || { echo "tiddit stub: dangling --ref" >&2; exit 2; }
+            ref=${args[$i]}; i=$((i + 1)) ;;
+        -o|--output)
+            i=$((i + 1)); [ "$i" -lt "${#args[@]}" ] || { echo "tiddit stub: dangling -o" >&2; exit 2; }
+            out=${args[$i]}; i=$((i + 1)) ;;
+        -*)
+            echo "tiddit stub: unsupported option $a" >&2; exit 2 ;;
+        *)
+            echo "tiddit stub: unexpected positional argument $a" >&2; exit 2 ;;
     esac
-    i=$((i + 1))
 done
-[ -n "$out" ] || exit 2
+[ "$have_sv" = 1 ] || { echo "tiddit stub: --sv missing" >&2; exit 2; }
+[ -n "$threads" ] || { echo "tiddit stub: --threads missing" >&2; exit 2; }
+[ -n "$bam" ] && [ -f "$bam" ] || { echo "tiddit stub: missing --bam input: $bam" >&2; exit 2; }
+[ -n "$ref" ] && [ -f "$ref" ] || { echo "tiddit stub: missing --ref reference: $ref" >&2; exit 2; }
+[ -n "$out" ] || { echo "tiddit stub: -o prefix missing" >&2; exit 2; }
+if [ "${TIDDIT_REQUIRE_SKIP:-0}" = 1 ] && [ "$skip_assembly" != 1 ]; then
+    echo "tiddit stub: --skip_assembly required (upstream passes an empty bwa index for this path)" >&2
+    exit 3
+fi
 [ "${TIDDIT_OMIT:-}" = vcf ] || printf 'vcf\n' > "${out}.vcf"
 [ "${TIDDIT_OMIT:-}" = ploidies ] || printf 'ploidy\n' > "${out}.ploidies.tab"
 MOCK

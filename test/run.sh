@@ -94,8 +94,9 @@ echo "==> debug: expanded commands contain no literal {wildcards}"
 
 echo "==> somatic pairs branch: dry-run with a filled pair sheet + call_tiddit"
 # Upstream nf-core/sarek 3.12.0 BAM_VARIANT_CALLING_SOMATIC_TIDDIT: TIDDIT
-# per pair member ({id}.tiddit.normal / {id}.tiddit.tumor, no --skip_assembly
-# — the pair legs receive the bwa index) + SVDB_MERGE (args2 --output-type z).
+# per pair member ({id}.tiddit.normal / {id}.tiddit.tumor, --skip_assembly on
+# both legs because upstream passes the empty bwa index channel
+# [[id:'bwa'],[]] for somatic pairs as well) + SVDB_MERGE (args2 --output-type z).
 # The port drives it through the [[pairs]] fan-out from
 # config/somatic_pairs.tsv; the shipped sheet is header-only (no row = no
 # somatic instance). This block adds one pair row to the sheet copy, flips
@@ -285,7 +286,7 @@ echo "==> varlociraptor branch: gate matrix (call_mutect2 x pairs x call_varloci
 # Upstream nf-core/sarek 3.12.0 wires varlociraptor via POST_VARIANTCALLING
 # (VCF_VARLOCIRAPTOR_GERMLINE on the published caller VCFs; per sample:
 # estimate alignment-properties, preprocess variants, call variants --output
-# P.bcf generic --scenario S --obs alias=<candidate>, filter-calls
+# P.bcf generic --scenario S --obs alias=<preprocess output BCF>, filter-calls
 # control-fdr local-smart, final bcftools sort). The port fans the germline
 # leg over every cohort sample with the haplotypecaller VCF as the candidate,
 # and the tumor-only leg over empty-control rows in config/somatic_pairs.tsv,
@@ -417,6 +418,9 @@ bash test/audit_g1_branch_test.sh
 
 echo "==> G1 audit executed old-logic mutation tests (strict fake-green, samtools -C, CNVkit WGS/WES, tumor-only orientation/priors, scatter deletion, old env pins)"
 OXO="$OXO" bash test/audit_g1_mutation_test.sh
+
+echo "==> P1 audit executed branch + old-logic mutation tests (Mutect2 RG SM normal, CNVkit --segment, Control-FREEC ref keys, Varlociraptor preprocess BCF, FreeBayes somatic args, TIDDIT --skip_assembly, snpEff htslib/xz env)"
+bash test/audit_p1_test.sh
 
 echo "==> usability contracts, coupled-flag and optional-branch dry-run matrices, bash -n on rendered/source shells"
 OXO="$OXO" python3 test/usability_claims_test.py
