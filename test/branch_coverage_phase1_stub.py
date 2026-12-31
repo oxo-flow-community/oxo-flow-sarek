@@ -30,16 +30,6 @@ def die(msg, code=1):
     sys.exit(code)
 
 
-def tokens(env_name):
-    raw = os.environ.get(env_name, "")
-    return [x.strip() for x in raw.split(",") if x.strip()]
-
-
-def is_omit(key):
-    vals = tokens(os.environ.get("STUB_OMIT_KEY", ""))
-    return False
-
-
 def action_for(prefix, key):
     """Return 'write', 'omit', or 'empty' for an output key."""
     omit = os.environ.get(prefix + "_OMIT", "")
@@ -615,11 +605,25 @@ def snpeff(args):
                 cols.append("SNPEFF_ANN=%s|STUB" % db)
             out_lines.append("\t".join(cols))
     if csv_prefix:
+        # snpEff 5.4c uses the -csvStats path verbatim (no suffix appended) and
+        # derives <base>.genes.txt next to it; the default HTML summary is
+        # written to snpEff_summary.html in the current working directory.
         csv = (
             "STUB:snpEff:csv\tdb=%s\tinput=%s\tvariants=%d\n"
             "SUMMARY\tvariants=%d\n" % (db, os.path.basename(inp), data_count, data_count)
         )
-        write_output(csv_prefix + ".csv", csv, "SNPEFF", "csv")
+        write_output(csv_prefix, csv, "SNPEFF", "csv")
+        csv_base = os.path.basename(csv_prefix)
+        if csv_base.endswith(".csv"):
+            csv_base = csv_base[:-len(".csv")]
+        genes_path = os.path.join(os.path.dirname(csv_prefix),
+                                  csv_base + ".genes.txt")
+        write_output(genes_path,
+                     "STUB:snpEff:genes\tdb=%s\tvariants=%d\n"
+                     % (db, data_count), "SNPEFF", "genes")
+    write_output("snpEff_summary.html",
+                 "<html><body>STUB:snpEff:html\tdb=%s\tvariants=%d</body></html>\n"
+                 % (db, data_count), "SNPEFF", "html")
     vcf = "\n".join(out_lines) + "\n"
     maybe_stdout(vcf, "SNPEFF", "vcf")
 

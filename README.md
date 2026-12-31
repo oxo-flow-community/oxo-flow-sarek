@@ -613,11 +613,14 @@ render and run the actual production shells for 33 hardened rules (6 UMI,
 MarkDuplicates, 11 core stats/BaseRecalibrator/ApplyBQSR/mosdepth/
 HaplotypeCaller/CNNScoreVariants/bcftools/vcftools rules, and all 10 snpEff
 rules) with deterministic stub tools: exact tool argv/flag assertions,
-numeric/content assertions, relative and absolute input paths, stale
-file/directory/symlink shapes, failure and missing/empty output injection,
-input-inside-output guard checks, and per-rule mutation self-tests for
-stale-output clearing, output validation, scratch cleanup trap and input
-guards, plus the snpEff old malformed double-brace guard regression.
+numeric/content assertions, relative and absolute input paths, missing-input
+negative runs for every rule (plus later-input omissions for multi-input
+rules), stale file/directory/symlink shapes, failure and missing/empty output
+injection, input-inside-output guard checks, exact snpEff `-csvStats`
+declared-basename contract checks, and per-rule mutation self-tests for
+stale-output clearing, output validation, scratch cleanup trap, input guards
+and snpEff `-csvStats` suffix removal, plus representative input-presence
+guard mutations and the snpEff old malformed double-brace guard regression.
 `test/usability_claims_test.py` guards the coupled
 config combinations (dry-run matrix for `split_parts`/`mapped_bam`,
 `save_output_as_bam`/`alignment_ext`/`recal_index_ext`, and
@@ -688,7 +691,12 @@ pins oxo-flow v0.38.0 with SHA-256 verification.
   `gatk_cnnscorevariants`, `bcftools_stats`, `vcftools_tstv_count`,
   `vcftools_tstv_qual`, `vcftools_filter_summary`), and all 10 snpEff rules
   (deterministic stubs with failure/guard/stale/rerun/mutation checks; not
-  substitutes for live tool runs). Shells covered by
+  substitutes for live tool runs). The snpEff rules follow upstream nf-core
+  by passing `-csvStats` a path ending in `.csv` and leaving stats enabled (no
+  `-noStats`, which in snpEff 5.4c disables CSV stats too); real snpEff
+  therefore also writes an undeclared default `snpEff_summary.html` in the
+  rule cwd and `<base>.genes.txt` in scratch. Only the CSV is declared for
+  MultiQC, and the stub models those real side outputs. Shells covered by
   dry-run and `bash -n` only (not stub-executed) include FreeBayes
   germline/somatic and its sort/filter/tabix chain, bcftools mpileup,
   Manta germline/somatic, LoFreq, MSIsensor2, goleft indexcov,

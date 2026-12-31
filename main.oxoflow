@@ -6895,7 +6895,12 @@ conda = "envs/vep.yaml"
 # the data dir; the rules gate on snpeff_data_ready and their shells fail
 # fast when snpeff_db is empty. Output naming follows upstream ext.prefix =
 # vcf basename minus '.vcf' + '_snpeff.ann': '<stem>_snpeff.ann.vcf.gz' +
-# .tbi + -csvStats CSV for MultiQC. SnpSift annmem/vardb and the upstream
+# .tbi + -csvStats CSV for MultiQC. -csvStats gets the full
+# '<stem>_snpeff.ann.csv' path because snpEff 5.4c writes the argument
+# verbatim (upstream nf-core passes ${prefix}.csv). No -noStats: in snpEff
+# 5.4c it also disables CSV stats, so real runs additionally write the
+# undeclared default snpEff_summary.html in the rule cwd and
+# '<base>.genes.txt' in scratch. SnpSift annmem/vardb and the upstream
 # merge / bcftools annotate (bcfann) options are not ported.
 # ---------------------------------------------------------------------------
 [[rules]]
@@ -6946,7 +6951,7 @@ mkdir -p "{config.out_dir}/annotation/haplotypecaller/{sample}" "{config.out_dir
 clear_declared "$OUT_VCF" "$IN"
 clear_declared "$OUT_TBI" "$IN"
 clear_declared "$OUT_CSV" "$IN"
-snpEff -Xmx{effective_memory_mb}m -XX:-UsePerfData {config.snpeff_db} -csvStats "$SCRATCH/res/{sample}.haplotypecaller.filtered_snpeff.ann" "$IN" > "$SCRATCH/res/{sample}.haplotypecaller.filtered_snpeff.ann.vcf"
+snpEff -Xmx{effective_memory_mb}m -XX:-UsePerfData {config.snpeff_db} -csvStats "$SCRATCH/res/{sample}.haplotypecaller.filtered_snpeff.ann.csv" "$IN" > "$SCRATCH/res/{sample}.haplotypecaller.filtered_snpeff.ann.vcf"
 [ -s "$SCRATCH/res/{sample}.haplotypecaller.filtered_snpeff.ann.vcf" ] || die "snpeff_snpeff did not produce required output: $SCRATCH/res/{sample}.haplotypecaller.filtered_snpeff.ann.vcf"
 bgzip -c "$SCRATCH/res/{sample}.haplotypecaller.filtered_snpeff.ann.vcf" > "$SCRATCH/res/{sample}.haplotypecaller.filtered_snpeff.ann.vcf.gz"
 [ -s "$SCRATCH/res/{sample}.haplotypecaller.filtered_snpeff.ann.vcf.gz" ] || die "snpeff_snpeff did not produce required output: $SCRATCH/res/{sample}.haplotypecaller.filtered_snpeff.ann.vcf.gz"
@@ -7012,7 +7017,7 @@ mkdir -p "{config.out_dir}/annotation/freebayes/{sample}" "{config.out_dir}/repo
 clear_declared "$OUT_VCF" "$IN"
 clear_declared "$OUT_TBI" "$IN"
 clear_declared "$OUT_CSV" "$IN"
-snpEff -Xmx{effective_memory_mb}m -XX:-UsePerfData {config.snpeff_db} -csvStats "$SCRATCH/res/{sample}.freebayes.filtered_snpeff.ann" "$IN" > "$SCRATCH/res/{sample}.freebayes.filtered_snpeff.ann.vcf"
+snpEff -Xmx{effective_memory_mb}m -XX:-UsePerfData {config.snpeff_db} -csvStats "$SCRATCH/res/{sample}.freebayes.filtered_snpeff.ann.csv" "$IN" > "$SCRATCH/res/{sample}.freebayes.filtered_snpeff.ann.vcf"
 [ -s "$SCRATCH/res/{sample}.freebayes.filtered_snpeff.ann.vcf" ] || die "snpeff_snpeff_freebayes did not produce required output: $SCRATCH/res/{sample}.freebayes.filtered_snpeff.ann.vcf"
 bgzip -c "$SCRATCH/res/{sample}.freebayes.filtered_snpeff.ann.vcf" > "$SCRATCH/res/{sample}.freebayes.filtered_snpeff.ann.vcf.gz"
 [ -s "$SCRATCH/res/{sample}.freebayes.filtered_snpeff.ann.vcf.gz" ] || die "snpeff_snpeff_freebayes did not produce required output: $SCRATCH/res/{sample}.freebayes.filtered_snpeff.ann.vcf.gz"
@@ -7078,7 +7083,7 @@ mkdir -p "{config.out_dir}/annotation/strelka/{sample}" "{config.out_dir}/report
 clear_declared "$OUT_VCF" "$IN"
 clear_declared "$OUT_TBI" "$IN"
 clear_declared "$OUT_CSV" "$IN"
-snpEff -Xmx{effective_memory_mb}m -XX:-UsePerfData {config.snpeff_db} -csvStats "$SCRATCH/res/{sample}.strelka.variants_snpeff.ann" "$IN" > "$SCRATCH/res/{sample}.strelka.variants_snpeff.ann.vcf"
+snpEff -Xmx{effective_memory_mb}m -XX:-UsePerfData {config.snpeff_db} -csvStats "$SCRATCH/res/{sample}.strelka.variants_snpeff.ann.csv" "$IN" > "$SCRATCH/res/{sample}.strelka.variants_snpeff.ann.vcf"
 [ -s "$SCRATCH/res/{sample}.strelka.variants_snpeff.ann.vcf" ] || die "snpeff_snpeff_strelka did not produce required output: $SCRATCH/res/{sample}.strelka.variants_snpeff.ann.vcf"
 bgzip -c "$SCRATCH/res/{sample}.strelka.variants_snpeff.ann.vcf" > "$SCRATCH/res/{sample}.strelka.variants_snpeff.ann.vcf.gz"
 [ -s "$SCRATCH/res/{sample}.strelka.variants_snpeff.ann.vcf.gz" ] || die "snpeff_snpeff_strelka did not produce required output: $SCRATCH/res/{sample}.strelka.variants_snpeff.ann.vcf.gz"
@@ -7144,7 +7149,7 @@ mkdir -p "{config.out_dir}/annotation/bcftools/{sample}" "{config.out_dir}/repor
 clear_declared "$OUT_VCF" "$IN"
 clear_declared "$OUT_TBI" "$IN"
 clear_declared "$OUT_CSV" "$IN"
-snpEff -Xmx{effective_memory_mb}m -XX:-UsePerfData {config.snpeff_db} -csvStats "$SCRATCH/res/{sample}.bcftools_snpeff.ann" "$IN" > "$SCRATCH/res/{sample}.bcftools_snpeff.ann.vcf"
+snpEff -Xmx{effective_memory_mb}m -XX:-UsePerfData {config.snpeff_db} -csvStats "$SCRATCH/res/{sample}.bcftools_snpeff.ann.csv" "$IN" > "$SCRATCH/res/{sample}.bcftools_snpeff.ann.vcf"
 [ -s "$SCRATCH/res/{sample}.bcftools_snpeff.ann.vcf" ] || die "snpeff_snpeff_mpileup did not produce required output: $SCRATCH/res/{sample}.bcftools_snpeff.ann.vcf"
 bgzip -c "$SCRATCH/res/{sample}.bcftools_snpeff.ann.vcf" > "$SCRATCH/res/{sample}.bcftools_snpeff.ann.vcf.gz"
 [ -s "$SCRATCH/res/{sample}.bcftools_snpeff.ann.vcf.gz" ] || die "snpeff_snpeff_mpileup did not produce required output: $SCRATCH/res/{sample}.bcftools_snpeff.ann.vcf.gz"
@@ -7210,7 +7215,7 @@ mkdir -p "{config.out_dir}/annotation/deepvariant/{sample}" "{config.out_dir}/re
 clear_declared "$OUT_VCF" "$IN"
 clear_declared "$OUT_TBI" "$IN"
 clear_declared "$OUT_CSV" "$IN"
-snpEff -Xmx{effective_memory_mb}m -XX:-UsePerfData {config.snpeff_db} -csvStats "$SCRATCH/res/{sample}.deepvariant_snpeff.ann" "$IN" > "$SCRATCH/res/{sample}.deepvariant_snpeff.ann.vcf"
+snpEff -Xmx{effective_memory_mb}m -XX:-UsePerfData {config.snpeff_db} -csvStats "$SCRATCH/res/{sample}.deepvariant_snpeff.ann.csv" "$IN" > "$SCRATCH/res/{sample}.deepvariant_snpeff.ann.vcf"
 [ -s "$SCRATCH/res/{sample}.deepvariant_snpeff.ann.vcf" ] || die "snpeff_snpeff_deepvariant did not produce required output: $SCRATCH/res/{sample}.deepvariant_snpeff.ann.vcf"
 bgzip -c "$SCRATCH/res/{sample}.deepvariant_snpeff.ann.vcf" > "$SCRATCH/res/{sample}.deepvariant_snpeff.ann.vcf.gz"
 [ -s "$SCRATCH/res/{sample}.deepvariant_snpeff.ann.vcf.gz" ] || die "snpeff_snpeff_deepvariant did not produce required output: $SCRATCH/res/{sample}.deepvariant_snpeff.ann.vcf.gz"
@@ -7276,7 +7281,7 @@ mkdir -p "{config.out_dir}/annotation/manta/{sample}" "{config.out_dir}/reports/
 clear_declared "$OUT_VCF" "$IN"
 clear_declared "$OUT_TBI" "$IN"
 clear_declared "$OUT_CSV" "$IN"
-snpEff -Xmx{effective_memory_mb}m -XX:-UsePerfData {config.snpeff_db} -csvStats "$SCRATCH/res/{sample}.manta.diploid_sv_snpeff.ann" "$IN" > "$SCRATCH/res/{sample}.manta.diploid_sv_snpeff.ann.vcf"
+snpEff -Xmx{effective_memory_mb}m -XX:-UsePerfData {config.snpeff_db} -csvStats "$SCRATCH/res/{sample}.manta.diploid_sv_snpeff.ann.csv" "$IN" > "$SCRATCH/res/{sample}.manta.diploid_sv_snpeff.ann.vcf"
 [ -s "$SCRATCH/res/{sample}.manta.diploid_sv_snpeff.ann.vcf" ] || die "snpeff_snpeff_manta did not produce required output: $SCRATCH/res/{sample}.manta.diploid_sv_snpeff.ann.vcf"
 bgzip -c "$SCRATCH/res/{sample}.manta.diploid_sv_snpeff.ann.vcf" > "$SCRATCH/res/{sample}.manta.diploid_sv_snpeff.ann.vcf.gz"
 [ -s "$SCRATCH/res/{sample}.manta.diploid_sv_snpeff.ann.vcf.gz" ] || die "snpeff_snpeff_manta did not produce required output: $SCRATCH/res/{sample}.manta.diploid_sv_snpeff.ann.vcf.gz"
@@ -7342,7 +7347,7 @@ mkdir -p "{config.out_dir}/annotation/tiddit/{sample}" "{config.out_dir}/reports
 clear_declared "$OUT_VCF" "$IN"
 clear_declared "$OUT_TBI" "$IN"
 clear_declared "$OUT_CSV" "$IN"
-snpEff -Xmx{effective_memory_mb}m -XX:-UsePerfData {config.snpeff_db} -csvStats "$SCRATCH/res/{sample}.tiddit_snpeff.ann" "$IN" > "$SCRATCH/res/{sample}.tiddit_snpeff.ann.vcf"
+snpEff -Xmx{effective_memory_mb}m -XX:-UsePerfData {config.snpeff_db} -csvStats "$SCRATCH/res/{sample}.tiddit_snpeff.ann.csv" "$IN" > "$SCRATCH/res/{sample}.tiddit_snpeff.ann.vcf"
 [ -s "$SCRATCH/res/{sample}.tiddit_snpeff.ann.vcf" ] || die "snpeff_snpeff_tiddit did not produce required output: $SCRATCH/res/{sample}.tiddit_snpeff.ann.vcf"
 bgzip -c "$SCRATCH/res/{sample}.tiddit_snpeff.ann.vcf" > "$SCRATCH/res/{sample}.tiddit_snpeff.ann.vcf.gz"
 [ -s "$SCRATCH/res/{sample}.tiddit_snpeff.ann.vcf.gz" ] || die "snpeff_snpeff_tiddit did not produce required output: $SCRATCH/res/{sample}.tiddit_snpeff.ann.vcf.gz"
@@ -7408,7 +7413,7 @@ mkdir -p "{config.out_dir}/annotation/haplotypecaller/joint_variant_calling" "{c
 clear_declared "$OUT_VCF" "$IN"
 clear_declared "$OUT_TBI" "$IN"
 clear_declared "$OUT_CSV" "$IN"
-snpEff -Xmx{effective_memory_mb}m -XX:-UsePerfData {config.snpeff_db} -csvStats "$SCRATCH/res/joint_germline_recalibrated_snpeff.ann" "$IN" > "$SCRATCH/res/joint_germline_recalibrated_snpeff.ann.vcf"
+snpEff -Xmx{effective_memory_mb}m -XX:-UsePerfData {config.snpeff_db} -csvStats "$SCRATCH/res/joint_germline_recalibrated_snpeff.ann.csv" "$IN" > "$SCRATCH/res/joint_germline_recalibrated_snpeff.ann.vcf"
 [ -s "$SCRATCH/res/joint_germline_recalibrated_snpeff.ann.vcf" ] || die "snpeff_snpeff_joint did not produce required output: $SCRATCH/res/joint_germline_recalibrated_snpeff.ann.vcf"
 bgzip -c "$SCRATCH/res/joint_germline_recalibrated_snpeff.ann.vcf" > "$SCRATCH/res/joint_germline_recalibrated_snpeff.ann.vcf.gz"
 [ -s "$SCRATCH/res/joint_germline_recalibrated_snpeff.ann.vcf.gz" ] || die "snpeff_snpeff_joint did not produce required output: $SCRATCH/res/joint_germline_recalibrated_snpeff.ann.vcf.gz"
@@ -7477,7 +7482,7 @@ mkdir -p "{config.out_dir}/annotation/freebayessomatic/{experiment}_vs_{control}
 clear_declared "$OUT_VCF" "$IN"
 clear_declared "$OUT_TBI" "$IN"
 clear_declared "$OUT_CSV" "$IN"
-snpEff -Xmx{effective_memory_mb}m -XX:-UsePerfData {config.snpeff_db} -csvStats "$SCRATCH/res/{experiment}_vs_{control}.freebayes.filtered_snpeff.ann" "$IN" > "$SCRATCH/res/{experiment}_vs_{control}.freebayes.filtered_snpeff.ann.vcf"
+snpEff -Xmx{effective_memory_mb}m -XX:-UsePerfData {config.snpeff_db} -csvStats "$SCRATCH/res/{experiment}_vs_{control}.freebayes.filtered_snpeff.ann.csv" "$IN" > "$SCRATCH/res/{experiment}_vs_{control}.freebayes.filtered_snpeff.ann.vcf"
 [ -s "$SCRATCH/res/{experiment}_vs_{control}.freebayes.filtered_snpeff.ann.vcf" ] || die "snpeff_snpeff_freebayes_somatic did not produce required output: $SCRATCH/res/{experiment}_vs_{control}.freebayes.filtered_snpeff.ann.vcf"
 bgzip -c "$SCRATCH/res/{experiment}_vs_{control}.freebayes.filtered_snpeff.ann.vcf" > "$SCRATCH/res/{experiment}_vs_{control}.freebayes.filtered_snpeff.ann.vcf.gz"
 [ -s "$SCRATCH/res/{experiment}_vs_{control}.freebayes.filtered_snpeff.ann.vcf.gz" ] || die "snpeff_snpeff_freebayes_somatic did not produce required output: $SCRATCH/res/{experiment}_vs_{control}.freebayes.filtered_snpeff.ann.vcf.gz"
@@ -7545,7 +7550,7 @@ mkdir -p "{config.out_dir}/annotation/lofreq/{sample}" "{config.out_dir}/reports
 clear_declared "$OUT_VCF" "$IN"
 clear_declared "$OUT_TBI" "$IN"
 clear_declared "$OUT_CSV" "$IN"
-snpEff -Xmx{effective_memory_mb}m -XX:-UsePerfData {config.snpeff_db} -csvStats "$SCRATCH/res/{sample}.lofreq_snpeff.ann" "$IN" > "$SCRATCH/res/{sample}.lofreq_snpeff.ann.vcf"
+snpEff -Xmx{effective_memory_mb}m -XX:-UsePerfData {config.snpeff_db} -csvStats "$SCRATCH/res/{sample}.lofreq_snpeff.ann.csv" "$IN" > "$SCRATCH/res/{sample}.lofreq_snpeff.ann.vcf"
 [ -s "$SCRATCH/res/{sample}.lofreq_snpeff.ann.vcf" ] || die "snpeff_snpeff_lofreq did not produce required output: $SCRATCH/res/{sample}.lofreq_snpeff.ann.vcf"
 bgzip -c "$SCRATCH/res/{sample}.lofreq_snpeff.ann.vcf" > "$SCRATCH/res/{sample}.lofreq_snpeff.ann.vcf.gz"
 [ -s "$SCRATCH/res/{sample}.lofreq_snpeff.ann.vcf.gz" ] || die "snpeff_snpeff_lofreq did not produce required output: $SCRATCH/res/{sample}.lofreq_snpeff.ann.vcf.gz"

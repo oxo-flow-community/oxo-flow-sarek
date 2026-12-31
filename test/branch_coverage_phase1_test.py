@@ -9,6 +9,8 @@ selected rule/instance the matrix covers:
   - success with absolute input and reference paths
   - tool failure injection: nonzero exit, stale declared outputs cleared,
     scratch cleaned
+  - missing-input guard: each hardened shell fails closed before any tool
+    call and publishes no output; multi-input rules also omit the later input
   - missing-output injection: fail-closed diagnostic, no published output
   - empty-output validation (or legitimate-empty acceptance + scratch-cleanup
     mutation for existence-only fastq outputs)
@@ -18,9 +20,11 @@ selected rule/instance the matrix covers:
     nested inside a directory-shaped declared output
   - mutation self-tests: removing the stale-clearing calls (every rule),
     removing the output-validation guards (all rules except existence-only
-    fastq), removing the cleanup trap (existence-only rule), removing the
-    input-guard lines (representative), and restoring the old malformed
-    snpEff double-brace guard (all 10 snpEff rules)
+    fastq), removing the cleanup trap (every rule), removing the input-guard
+    lines (representative), removing the input-presence guard lines
+    (representative), restoring the old malformed snpEff double-brace guard
+    (all 10 snpEff rules), and dropping the .csv suffix from the snpEff
+    -csvStats argument (all 10 snpEff rules)
 
 The stubs are test doubles, not scientific implementations.  The live
 workflow remains the source of scientific truth; these tests prove branch
@@ -648,7 +652,8 @@ class Harness(object):
 
     def run(self, rule, label, cfg_overrides=None, abs_inputs=False,
             extra_env=None, mutate=None, precreate=None, guard=None,
-            input_override=None, shell_override=None):
+            input_override=None, shell_override=None, missing_input=False,
+            missing_input_index=None):
         self.tests += 1
         r = self.rules[rule]
         w = self.fresh_workdir(rule, label)
@@ -670,7 +675,14 @@ class Harness(object):
             input_paths = [
                 p if os.path.isabs(p) else os.path.join(w, p) for p in input_paths
             ]
-        for p in input_paths:
+        omit_inputs = set()
+        if missing_input:
+            omit_inputs.update(range(len(input_paths)))
+        if missing_input_index is not None:
+            omit_inputs.add(int(missing_input_index))
+        for idx, p in enumerate(input_paths):
+            if idx in omit_inputs:
+                continue
             full = p if os.path.isabs(p) else os.path.join(w, p)
             write_bytes(full, make_input_content(p))
         sentinel = None
@@ -739,6 +751,31 @@ def apply_mutation(shell, kind):
                 continue
             out.append(l)
         return "".join(out)
+    if kind == "input_presence_guard":
+        out = []
+        removed = 0
+        for l in lines:
+            if "not found" in l and 'die "' in l and "input" in l:
+                removed += 1
+                continue
+            out.append(l)
+        if removed == 0:
+            raise AssertionError("input_presence_guard mutation did not find input guard lines")
+        return "".join(out)
+    if kind == "snpeff_csv_suffix":
+        out = []
+        replaced = 0
+        for l in lines:
+            if "-csvStats " in l:
+                new_l = l.replace('snpeff.ann.csv" "$IN"', 'snpeff.ann" "$IN"')
+                if new_l != l:
+                    replaced += 1
+                out.append(new_l)
+            else:
+                out.append(l)
+        if replaced != 1:
+            raise AssertionError("snpeff_csv_suffix mutation did not find -csvStats line")
+        return "".join(out)
     if kind == "old_snpeff_guard":
         out = []
         replaced = 0
@@ -778,12 +815,10 @@ def verify_calls(rule, res):
     calls = parse_calls(res["log"])
     specs = ARG_SPECS.get(rule)
     if specs is None and rule.startswith("snpeff_"):
-        out0 = res["outputs"][0]
-        stem = os.path.basename(out0)[:-len(".vcf.gz")]
         in0 = res["inputs"][0]
         specs = [("snpEff", [], [
             "-Xmx1024m", "-XX:-UsePerfData", "GRCh38.99", "-csvStats",
-            "~" + stem, in0], None, None)]
+            in0], None, None)]
     check(specs is not None, "no ARG_SPECS for " + rule)
     for tool, match, needles, counts, keras in specs:
         matching = [c for c in calls if c["tool"] == tool]
@@ -813,6 +848,26 @@ def verify_calls(rule, res):
         if rule == "bwa_mem2" or rule == "bwa_mem2_split":
             check(not [c for c in calls if c["tool"] == "bwa"],
                   "%s must invoke bwa-mem2 only" % rule)
+    if rule in SNPEFF_RULES:
+        csv_base = os.path.basename(res["outputs"][2])
+        scalls = [c for c in calls if c["tool"] == "snpEff"]
+        check(len(scalls) == 1, "%s: expected exactly one snpEff call, got %d"
+              % (rule, len(scalls)))
+        sargv = scalls[0]["argv"]
+        check("-csvStats" in sargv, "%s: snpEff call missing -csvStats: %r"
+              % (rule, sargv))
+        idx = sargv.index("-csvStats")
+        check(idx + 1 < len(sargv), "%s: -csvStats has no argument: %r"
+              % (rule, sargv))
+        csv_arg = sargv[idx + 1]
+        check(os.path.isabs(csv_arg),
+              "%s: -csvStats argument is not absolute: %r" % (rule, csv_arg))
+        rel = os.path.relpath(csv_arg, res["scratch"])
+        parts = rel.split(os.sep)
+        check(not rel.startswith("..") and len(parts) == 3
+              and parts[1:] == ["res", csv_base],
+              "%s: -csvStats must equal $SCRATCH/res/%s (verbatim declared "
+              "CSV basename), got %r" % (rule, csv_base, csv_arg))
     return calls
 
 
@@ -849,6 +904,15 @@ def verify_content(rule, res, allow_empty=False):
               "%s: sentinel outside output was removed" % rule)
         check(read_visible(res["sentinel"]).strip() == "SENTINEL_UNTOUCHED",
               "%s: sentinel outside output was modified" % rule)
+    if rule in SNPEFF_RULES:
+        # snpEff 5.4c also writes the default HTML stats file into the rule
+        # cwd (pre-existing undeclared side output; -noStats would disable the
+        # CSV summary too). The stub models that real behavior.
+        html = os.path.join(res["workdir"], "snpEff_summary.html")
+        check(os.path.isfile(html),
+              "%s: stub snpEff HTML summary missing at %s" % (rule, html))
+        check("STUB:snpEff:html" in read_visible(html),
+              "%s: snpEff HTML summary lacks stub provenance" % rule)
 
 
 def snpeff_content_specs(rule, res):
@@ -901,6 +965,16 @@ def main():
             check("clear_declared()" in shell, rule + ": missing clear_declared helper")
             if rule in SNPEFF_RULES:
                 check("{{" not in shell, rule + ": double-brace guard remains")
+                cfg = dict(DEFAULTS)
+                cfg.update(RULE_CFG.get(rule, {}))
+                rendered = render_shell(
+                    rule, shell, cfg,
+                    ["__input_%d__" % i for i in range(len(rules[rule]["input"]))])
+                csv_base = os.path.basename(render_path(rules[rule]["output"][2], cfg))
+                expected_csv_arg = '-csvStats "$SCRATCH/res/%s"' % csv_base
+                check(expected_csv_arg in rendered,
+                      "%s: snpEff -csvStats argument must be %r"
+                      % (rule, expected_csv_arg))
             # 1. success (relative)
             r = h.run(rule, "success")
             check(r["rc"] == 0, "%s success rc=%d stderr=%s" % (rule, r["rc"], r["stderr"]))
@@ -913,6 +987,29 @@ def main():
             verify_content(rule, ra)
             assert_abs_args(rule, ra)
             assert_scratch_clean(ra, "abs")
+            # 3. missing-input guards (all inputs absent, plus later input for
+            # multi-input rules)
+            rmi = h.run(rule, "missing_input", missing_input=True)
+            check(rmi["rc"] != 0, "%s missing-input guard unexpectedly succeeded" % rule)
+            check("not found" in rmi["stderr"] and "ERROR:" in rmi["stderr"],
+                  "%s missing-input guard diagnostic missing; stderr=%s"
+                  % (rule, rmi["stderr"]))
+            check(not parse_calls(rmi["log"]),
+                  "%s invoked a tool despite missing input" % rule)
+            assert_outputs_absent(rmi, "missing_input")
+            assert_scratch_clean(rmi, "missing_input")
+            if len(rmi["inputs"]) > 1:
+                rmi2 = h.run(rule, "missing_later_input",
+                             missing_input_index=len(rmi["inputs"]) - 1)
+                check(rmi2["rc"] != 0,
+                      "%s later missing-input guard unexpectedly succeeded" % rule)
+                check("not found" in rmi2["stderr"] and "ERROR:" in rmi2["stderr"],
+                      "%s later missing-input guard diagnostic missing; stderr=%s"
+                      % (rule, rmi2["stderr"]))
+                check(not parse_calls(rmi2["log"]),
+                      "%s invoked a tool despite missing later input" % rule)
+                assert_outputs_absent(rmi2, "missing_later_input")
+                assert_scratch_clean(rmi2, "missing_later_input")
             # 3. tool failure with stale outputs cleared
             rf = h.run(rule, "fail", extra_env=FAIL_ENV[rule], precreate="stale_files")
             check(rf["rc"] != 0, "%s failure injection unexpectedly succeeded" % rule)
@@ -1118,15 +1215,39 @@ def main():
             assert_scratch_clean(rold, "old_guard")
             h.mutations += 1
             h.mutated_rules.add(rule)
+            # drop the .csv suffix from -csvStats: the stub writes the path
+            # verbatim (like snpEff 5.4c), so the shell must fail closed
+            rcsv = h.run(rule, "mut_csv_suffix", mutate="snpeff_csv_suffix")
+            check(rcsv["rc"] != 0,
+                  "%s snpEff -csvStats .csv suffix mutation was not caught" % rule)
+            check("did not produce required output" in rcsv["stderr"],
+                  "%s csv-suffix mutation diagnostic missing; stderr=%s"
+                  % (rule, rcsv["stderr"]))
+            check(".csv" in rcsv["stderr"],
+                  "%s csv-suffix mutation diagnostic lacks .csv path; stderr=%s"
+                  % (rule, rcsv["stderr"]))
+            assert_outputs_absent(rcsv, "mut_csv_suffix")
+            assert_scratch_clean(rcsv, "mut_csv_suffix")
+            h.mutations += 1
+            h.mutated_rules.add(rule)
 
-        # 11. input-guard mutation (removing the guard lines makes the guard test catch it)
-        rmg = h.run("fgbio_fastqtobam", "mut_input_guard", guard="eq",
-                    mutate="input_guard")
-        check(rmg["rc"] != 0, "input-guard mutation unexpectedly succeeded")
-        check("refusing to clear input path" not in rmg["stderr"],
-              "input-guard mutation still emitted the removed guard diagnostic")
-        h.mutations += 1
-        h.mutated_rules.add("fgbio_fastqtobam")
+        # 11. input-presence guard mutations (representative rules): without
+        # the existence checks the shell reaches the stub, which fails on the
+        # missing input, but the guard diagnostic is gone.
+        for rule in ("fgbio_fastqtobam", "gatk_haplotypecaller", "snpeff_snpeff"):
+            rmi = h.run(rule, "mut_input_presence_guard", missing_input=True,
+                        mutate="input_presence_guard")
+            check(rmi["rc"] != 0,
+                  "%s input-presence guard mutation unexpectedly succeeded" % rule)
+            check("not found" not in rmi["stderr"],
+                  "%s input-presence guard mutation still emitted the removed guard diagnostic" % rule)
+            check("STUB ERROR" in rmi["stderr"],
+                  "%s input-presence guard mutation did not reach the stub; stderr=%s"
+                  % (rule, rmi["stderr"]))
+            assert_outputs_absent(rmi, "mut_input_presence_guard")
+            assert_scratch_clean(rmi, "mut_input_presence_guard")
+            h.mutations += 1
+            h.mutated_rules.add(rule)
 
         print("  phase-1 branch coverage PASS: %d rules, %d executed runs, %d mutation self-tests"
               % (len(SELECTED), h.tests, h.mutations))
