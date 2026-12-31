@@ -18,6 +18,11 @@ extract_rule_shell() {
     ' main.oxoflow
 }
 
+record_executed() {
+    [ -n "${SAREK_EXECUTED_MANIFEST:-}" ] || return 0
+    printf '%s\t%s\n' "$1" "${SAREK_EXECUTED_MODULE:-staging_test.sh}" >> "$SAREK_EXECUTED_MANIFEST"
+}
+
 TMP=$(mktemp -d "${TMPDIR:-/tmp}/sarek-staging-test.XXXXXX")
 cleanup() { rm -rf "$TMP"; }
 trap cleanup EXIT
@@ -57,6 +62,7 @@ extract_rule_shell fastqc | sed \
     -e 's/{config.lane}/L1/g' \
     -e 's/{config.out_dir}/results/g' > "$W/rule.sh"
 ( cd "$W" && TMPDIR="$TMP/scratchroot" PATH="$TMP/bin:$PATH" bash rule.sh )
+record_executed fastqc
 for f in test-L1_1_fastqc.html test-L1_1_fastqc.zip \
          test-L1_2_fastqc.html test-L1_2_fastqc.zip; do
     [ -s "$W/results/reports/fastqc/test-L1/$f" ] \
@@ -107,6 +113,7 @@ extract_rule_shell fastp | sed \
     -e 's/{config.split_fastq}/50000000/g' \
     -e 's/{config.length_required}/15/g' > "$W/rule.sh"
 ( cd "$W" && TMPDIR="$TMP/scratchroot" PATH="$TMP/bin:$PATH" bash rule.sh )
+record_executed fastp
 for f in 0001.test-L1_R1.fastp.fastq.gz 0001.test-L1_R2.fastp.fastq.gz; do
     [ -s "$W/results/preprocessing/fastp/test/$f" ] \
         || { echo "FAIL: fastp mock did not produce declared $f"; exit 1; }
@@ -172,6 +179,7 @@ extract_rule_shell ascat_somatic | sed \
     -e 's|{experiment}|test|g' \
     -e 's|{control}|test2|g' > "$W/rule.sh"
 ( cd "$W" && TMPDIR="$TMP/scratchroot" PATH="$TMP/bin:$PATH" bash rule.sh )
+record_executed ascat_somatic
 for f in segments.txt cnvs.txt purityploidy.txt metrics.txt; do
     [ -s "$W/results/variant_calling/ascat/test_vs_test2/test_vs_test2.$f" ] \
         || { echo "FAIL: ascat mock did not produce declared test_vs_test2.$f"; exit 1; }
@@ -218,6 +226,7 @@ extract_rule_shell controlfreec_assesssignificance | sed \
     -e 's|{experiment}|test|g' \
     -e 's|{control}|test2|g' > "$W/rule.sh"
 ( cd "$W" && TMPDIR="$TMP/scratchroot" PATH="$TMP/bin:$PATH" bash rule.sh )
+record_executed controlfreec_assesssignificance
 [ -s "$W/results/variant_calling/controlfreec/test_vs_test2/test_vs_test2.p.value.txt" ] \
     || { echo "FAIL: assess_significance mock did not produce declared p.value.txt"; exit 1; }
 if [ -e "$W/results/variant_calling/controlfreec/test_vs_test2/test_vs_test2.CNVs.p.value.txt" ]; then

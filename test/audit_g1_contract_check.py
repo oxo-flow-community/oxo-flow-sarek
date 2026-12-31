@@ -357,7 +357,8 @@ def check_workflow(wf_text):
                 skip_needle,
                 'GVCF_ARGS+=(--variant "$v")',
                 "GVCF_COUNT",
-                'rm -rf "$JOINT_DIR"',
+                'find "$JOINT_DIR" -depth -mindepth 1 -delete',
+                'rmdir -- "$JOINT_DIR"',
                 '[ -s "$JOINT_DIR/callset.json" ]',
                 "GenomicsDBImport"):
             if needle not in sh:
@@ -423,7 +424,8 @@ def check_workflow(wf_text):
             'CONFIG=$(abspath "assets/multiqc_config.yml")',
             '[ -f "$CONFIG" ]',
             '--config "$CONFIG"',
-            'rm -rf "$OUT/multiqc_report.html" "$OUT/multiqc_data" "$OUT/multiqc_plots"',
+            'for p in "$OUT/multiqc_report.html" "$OUT/multiqc_data" "$OUT/multiqc_plots"; do',
+            'find "$p" -depth -mindepth 1 -delete',
             '[ -s "$OUT/multiqc_report.html" ]'):
         if needle not in qsh:
             bad("multiqc: missing absolute config/report guard: " + needle)

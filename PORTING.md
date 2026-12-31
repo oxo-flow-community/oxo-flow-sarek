@@ -47,15 +47,15 @@ and crcmod 1.7.
   upstream one-file-or-one-file-directory validation. RT without GC is a
   fail-closed error in the port; upstream silently ignores RT alone with no
   warning (its warning fires only when both `ascat_loci_gc` and
-  `ascat_loci_rt` are absent, `subworkflows/local/samplesheet_to_channel/main.nf:379-381`).
+  `ascat_loci_rt` are absent, `subworkflows/local/samplesheet_to_channel/main.nf:380-382`).
   Seed 42 and gamma 1 are upstream constants.
 - **Read groups**: UMI alignment uses upstream `addReadgroupToMeta` semantics
   (`ID:<sample>`, `PU:consensus`, `SM:<patient>_<sample>`, `LB:<sample>`,
   `DS:<fasta>`, `PL:<seq_platform>`, optional `CN:<seq_center>`) and upstream
   `conf/modules/umi.config:38` `bwa mem -K 100000000 -p -C -Y -R ...`;
   non-UMI rules use upstream `conf/modules/aligner.config:68`
-  `-K 100000000 -Y -R ...` (upstream adds `-B 3` for tumor `meta.status == 1`,
-  not ported), ID `<sample>.<lane>`, PU `<lane>`, same SM/LB/DS/PL/CN. The
+  `-K 100000000 -Y -R ...` (upstream adds `-B 3`, a lower mismatch penalty
+  than BWA-MEM's default 4, for tumor `meta.status == 1`, not ported), ID `<sample>.<lane>`, PU `<lane>`, same SM/LB/DS/PL/CN. The
   upstream optional `${flowcell}.` ID prefix is not ported because the port
   has no flowcell config key.
 - **Varlociraptor scenarios**: the upstream 3.12.0 yte templates ship verbatim
@@ -64,13 +64,13 @@ and crcmod 1.7.
   `XX`→female/`XY`→male, invalid values fail closed; tumor-only
   `?contamination` from `config.varlociraptor_contamination`, numeric in
   [0,1]; unresolved placeholders fail closed). Upstream `assets/schema_input.json:106-110`
-  has no contamination default and `subworkflows/local/samplesheet_to_channel/main.nf:454-459`
+  has no contamination default and `subworkflows/local/samplesheet_to_channel/main.nf:458-459`
   errors when a tumor sample omits it, so the port's global 0.0 default is a
   deviation. No `yte` CLI is required. The
   somatic tumor/normal pair leg is not ported; the somatic template is
   shipped for parity and unused, and no test or rule claims that branch.
 - **Mutect2 comments**: the ext.args attribution now matches upstream
-  `conf/modules/mutect2.config:18-24` (`--dont-use-soft-clipped-bases true`
+  `conf/modules/mutect2.config:19-23` (`--dont-use-soft-clipped-bases true`
   only when `ignore_soft_clipped_bases` is enabled — default false; always
   `--f1r2-tar-gz`; `--normal-sample` only for pairs). The port passes the
   `-normal` alias, `--f1r2-tar-gz` and `--stats`, and does not pass

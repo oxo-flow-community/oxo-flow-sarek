@@ -359,6 +359,19 @@ def prepare_exec_dir(tmp, name):
     return exec_dir, bin_dir, home, scratch
 
 
+MODULE = "varlociraptor_gate_test.py"
+
+
+def record_execution(rule):
+    """Append to the suite execution manifest only after a rendered rule
+    shell actually ran and passed its output assertions."""
+    manifest = os.environ.get("SAREK_EXECUTED_MANIFEST")
+    if not manifest:
+        return
+    with open(manifest, "a", encoding="utf-8") as fh:
+        fh.write("%s\t%s\n" % (rule, MODULE))
+
+
 def run_rendered(exec_dir, bin_dir, home, scratch, log_path, cmd):
     env = os.environ.copy()
     env["PATH"] = bin_dir + os.pathsep + env.get("PATH", "")
@@ -467,6 +480,7 @@ def check_executed_shell(base, tmp):
              % sorted(os.listdir(scratch)))
     print("  executed valid tumor-only shell: declared outputs emitted, "
           "preprocess BCF feeds call --obs tumor, scratch clean")
+    record_execution("varlociraptor_call_tumor_only")
 
     for variant in ("missing", "empty"):
         exec_dir, bin_dir, home, scratch = prepare_exec_dir(tmp, variant)
@@ -559,6 +573,7 @@ def check_executed_germline_shell(base, tmp):
              % sorted(os.listdir(scratch)))
     print("  executed valid germline shell: declared outputs emitted, "
           "preprocess BCF feeds call --obs normal, scratch clean")
+    record_execution("varlociraptor_call_germline")
 
 
 def main():

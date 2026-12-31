@@ -714,6 +714,10 @@ class Harness(object):
         proc = subprocess.run(
             ["bash", "rule.sh"], cwd=w, env=env,
             stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+        manifest = os.environ.get("SAREK_EXECUTED_MANIFEST")
+        if manifest:
+            with open(manifest, "a", encoding="utf-8") as fh:
+                fh.write("%s\t%s\n" % (rule, "branch_coverage_phase1_test.py"))
         return {
             "rule": rule, "label": label, "workdir": w, "outputs": outputs,
             "inputs": input_paths, "rc": proc.returncode,
@@ -971,7 +975,7 @@ def main():
             # static shell checks for this rule
             shell = rules[rule]["shell"]
             check("trap cleanup EXIT" in shell, rule + ": missing function-form cleanup trap")
-            check("cleanup() { rm -rf \"$SCRATCH\"; }" in shell, rule + ": missing cleanup function")
+            check("cleanup() { find \"$SCRATCH\" -depth -delete; }" in shell, rule + ": missing cleanup function")
             check("clear_declared()" in shell, rule + ": missing clear_declared helper")
             if rule in SNPEFF_RULES:
                 check("{{" not in shell, rule + ": double-brace guard remains")
