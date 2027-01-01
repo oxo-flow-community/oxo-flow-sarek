@@ -610,13 +610,13 @@ REALWRAP
         > "$W/run.stdout" 2> "$W/run.stderr" \
         || { cat "$W/run.stderr" >&2; fail "P1-7 real bgzip/tabix snpEff shell failed"; }
     T="$W/results/annotation/haplotypecaller/test"
-    assert_nonempty "$T/test.haplotypecaller.filtered_snpeff.ann.vcf.gz"
-    assert_nonempty "$T/test.haplotypecaller.filtered_snpeff.ann.vcf.gz.tbi"
-    assert_nonempty "$W/results/reports/SnpEff/haplotypecaller/test/test.haplotypecaller.filtered_snpeff.ann.csv"
-    gzip -t "$T/test.haplotypecaller.filtered_snpeff.ann.vcf.gz" \
+    assert_nonempty "$T/test.haplotypecaller.filtered_snpEff.ann.vcf.gz"
+    assert_nonempty "$T/test.haplotypecaller.filtered_snpEff.ann.vcf.gz.tbi"
+    assert_nonempty "$W/results/reports/snpeff/haplotypecaller/test/test.haplotypecaller.filtered_snpEff.csv"
+    gzip -t "$T/test.haplotypecaller.filtered_snpEff.ann.vcf.gz" \
         || fail "P1-7 real bgzip output is not valid gzip"
     assert_contains "CALL	snpEff" "$W/snpeff.log"
-    assert_contains '"argv": ["-Xmx' "$W/snpeff.log"
+    assert_contains '"argv": ["-Xmx819m"' "$W/snpeff.log"
     assert_contains '"-nodownload", "-canon", "-v"' "$W/snpeff.log"
     assert_scratch_clean
     echo "  real htslib bgzip/tabix execution PASS (gzip -t + .tbi emitted; optional host branch not counted in canonical manifest)"

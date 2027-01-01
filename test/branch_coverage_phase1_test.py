@@ -773,7 +773,7 @@ def apply_mutation(shell, kind):
         replaced = 0
         for l in lines:
             if "-csvStats " in l:
-                new_l = l.replace('snpeff.ann.csv" "$IN"', 'snpeff.ann" "$IN"')
+                new_l = l.replace('_snpEff.csv" "$IN"', '_snpEff" "$IN"')
                 if new_l != l:
                     replaced += 1
                 out.append(new_l)
@@ -831,7 +831,7 @@ def verify_calls(rule, res):
     if specs is None and rule.startswith("snpeff_"):
         in0 = res["inputs"][0]
         specs = [("snpEff", [], [
-            "-Xmx1024m", "-XX:-UsePerfData", "GRCh38.99", "-csvStats",
+            "-Xmx819m", "-XX:-UsePerfData", "GRCh38.99", "-csvStats",
             in0], None, None)]
     check(specs is not None, "no ARG_SPECS for " + rule)
     for tool, match, needles, counts, keras in specs:
@@ -989,6 +989,24 @@ def main():
                 check(expected_csv_arg in rendered,
                       "%s: snpEff -csvStats argument must be %r"
                       % (rule, expected_csv_arg))
+                check("-Xmx$(( {effective_memory_mb} * 80 / 100 ))m -XX:-UsePerfData" in shell,
+                      "%s: snpEff -Xmx must be 80%% of effective memory "
+                      "(upstream task.memory * 0.8)" % rule)
+                snpeff_outputs = [render_path(p, cfg) for p in rules[rule]["output"]]
+                check(snpeff_outputs[0].endswith("_snpEff.ann.vcf.gz"),
+                      "%s: annotated VCF must be <stem>_snpEff.ann.vcf.gz, got %r"
+                      % (rule, snpeff_outputs[0]))
+                check(snpeff_outputs[1].endswith("_snpEff.ann.vcf.gz.tbi"),
+                      "%s: annotated VCF index must be <stem>_snpEff.ann.vcf.gz.tbi, got %r"
+                      % (rule, snpeff_outputs[1]))
+                check(snpeff_outputs[2].endswith("_snpEff.csv"),
+                      "%s: CSV must be <stem>_snpEff.csv, got %r"
+                      % (rule, snpeff_outputs[2]))
+                check("/reports/snpeff/" in "/" + snpeff_outputs[2],
+                      "%s: CSV must publish under reports/snpeff/, got %r"
+                      % (rule, snpeff_outputs[2]))
+                check("_snpeff.ann" not in shell and "_snpeff.ann" not in " ".join(snpeff_outputs),
+                      "%s: legacy lowercase _snpeff.ann naming remains" % rule)
             # 1. success (relative)
             r = h.run(rule, "success")
             check(r["rc"] == 0, "%s success rc=%d stderr=%s" % (rule, r["rc"], r["stderr"]))

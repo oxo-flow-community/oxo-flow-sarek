@@ -147,8 +147,9 @@ bounds.
 - CNVkit support is paired tumor-normal only (batch -> export -> genemetrics);
   upstream germline normal-only, tumor-only, separate `CNVKIT_CALL` /
   `--filter ci`, CRAM naming, and precomputed reference modes are not ported.
-- snpEff uses `-nodownload -canon -v`, `-Xmx{effective_memory_mb}m` (100% of
-  rule memory vs upstream 80%), no `-dataDir`, and writes
-  `<sample>_snpEff.ann.vcf` / `<sample>_snpEff.csv`; html and genes.txt side
-  outputs and upstream `reports/snpeff/<caller>/<sample>/` layout are not
-  reproduced.
+- snpEff uses upstream `-nodownload -canon -v` args and `-Xmx` at 80% of
+  rule memory (upstream `task.memory.mega * 0.8`), writes upstream-named
+  `<stem>_snpEff.ann.vcf.gz` + `.tbi` and `<stem>_snpEff.csv`, and publishes
+  CSV reports under `reports/snpeff/<caller>/<sample>/`; no `-dataDir`,
+  html/genes.txt side outputs are not declared, and caller directories use
+  the port's caller names instead of upstream `meta.variantcaller`/`meta.id`.
