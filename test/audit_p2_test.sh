@@ -882,10 +882,62 @@ for needle in (
     "target intervals",
     "CNVkit",
     "snpEff",
+    "_snpEff.ann.vcf.gz",
+    "reports/snpeff/",
 ):
     if needle not in readme:
         sys.exit("FAIL: README fidelity/deviations missing %r" % needle)
+
+def snpeff_errors(text):
+    errs = []
+    starts = [m.start() for m in re.finditer(r"(?m)^\[\[rules\]\]\n", text)]
+    seen = 0
+    for idx, st in enumerate(starts):
+        end = starts[idx + 1] if idx + 1 < len(starts) else len(text)
+        chunk = text[st:end]
+        m = re.search(r'(?m)^name = "([^"]+)"', chunk)
+        if not m or not m.group(1).startswith("snpeff_"):
+            continue
+        name = m.group(1)
+        seen += 1
+        om = re.search(r"(?ms)^output = \[(.*?)^\]", chunk)
+        sm = re.search(r'(?ms)^shell = """\n(.*?)\n"""', chunk)
+        if not om or not sm:
+            errs.append("%s: missing output/shell block" % name)
+            continue
+        outs = [x.strip().strip(',').strip('"') for x in om.group(1).strip().splitlines() if x.strip()]
+        shell = sm.group(1)
+        if len(outs) != 3:
+            errs.append("%s: expected 3 declared outputs, got %r" % (name, outs))
+            continue
+        if not outs[0].endswith("_snpEff.ann.vcf.gz"):
+            errs.append("%s: output VCF naming is not upstream <stem>_snpEff.ann.vcf.gz: %s" % (name, outs[0]))
+        if not outs[1].endswith("_snpEff.ann.vcf.gz.tbi"):
+            errs.append("%s: output TBI naming is not upstream <stem>_snpEff.ann.vcf.gz.tbi: %s" % (name, outs[1]))
+        if not outs[2].endswith("_snpEff.csv") or "/reports/snpeff/" not in outs[2]:
+            errs.append("%s: CSV output is not <stem>_snpEff.csv under reports/snpeff/: %s" % (name, outs[2]))
+        csv_base = outs[2].rsplit("/", 1)[-1]
+        if ('-csvStats "$SCRATCH/res/%s"' % csv_base) not in shell:
+            errs.append("%s: -csvStats does not use declared CSV basename %s" % (name, csv_base))
+        if "-Xmx$(( {effective_memory_mb} * 80 / 100 ))m -XX:-UsePerfData" not in shell:
+            errs.append("%s: -Xmx is not 80%% of effective memory" % name)
+        if "_snpeff.ann" in shell or any("_snpeff.ann" in x for x in outs):
+            errs.append("%s: legacy lowercase _snpeff.ann naming remains" % name)
+    if seen != 10:
+        errs.append("expected 10 snpEff rules, found %d" % seen)
+    return errs
+
+errors = snpeff_errors(wf)
+if errors:
+    sys.exit("FAIL: snpEff upstream naming/Xmx contract: " + "; ".join(errors))
+bad_name = wf.replace('filtered_snpEff.ann.vcf.gz"', 'filtered_snpeff.ann.vcf.gz"', 1)
+if not snpeff_errors(bad_name):
+    sys.exit("FAIL: snpEff naming mutation was not caught")
+bad_xmx = wf.replace("-Xmx$(( {effective_memory_mb} * 80 / 100 ))m", "-Xmx{effective_memory_mb}m", 1)
+if not snpeff_errors(bad_xmx):
+    sys.exit("FAIL: snpEff -Xmx 80% mutation was not caught")
 print("  README 111-key config table/outputs/fidelity contracts PASS")
+print("  snpEff upstream naming (10 rules) + 80% Xmx static contract + 2 mutations PASS")
 PY
 
 echo "audit P2 branch and mutation tests PASS"
