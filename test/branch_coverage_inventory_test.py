@@ -14,7 +14,8 @@ on drift (rule set, when predicates, atoms, config defaults, classifications,
 pair metadata, counts, hardening pattern counts, metadata scope). It also runs
 mutation self-tests proving those drift assertions fail on edits, and — when
 SAREK_EXECUTED_MANIFEST is set by test/run.sh — cross-checks the committed
-evidence against the actual manifest from this test run.
+evidence against the actual manifest from this test run (exact per-rule run
+counts, total runs and module sets).
 """
 import collections
 import copy
@@ -53,6 +54,148 @@ def check(cond, msg):
 def read(path):
     with open(path, encoding="utf-8") as fh:
         return fh.read()
+
+
+def parse_manifest_lines(lines):
+    """Parse `rule<TAB>module` manifest lines into per-rule Counters."""
+    actual = collections.defaultdict(collections.Counter)
+    errors = []
+    total = 0
+    for lineno, line in enumerate(lines, 1):
+        line = line.rstrip("\n")
+        if not line:
+            continue
+        parts = line.split("\t")
+        if len(parts) != 2 or not parts[0] or not parts[1]:
+            errors.append("malformed manifest line %d: %r" % (lineno, line))
+            continue
+        rule, module = parts
+        actual[rule][module] += 1
+        total += 1
+    return actual, total, errors
+
+
+def manifest_evidence_errors(actual, inv):
+    """Return errors comparing an actual manifest to committed evidence.
+
+    Enforces exact rule membership, per-rule run counts and module sets,
+    total runs (execution_evidence.total_runs and
+    summary.test_manifest_runs), and distinct module totals
+    (summary.test_manifest_modules).
+    """
+    errors = []
+    ev = inv.get("execution_evidence") or {}
+    ev_rules = ev.get("rules") or {}
+    committed_rules = set(ev_rules)
+    actual_rules = {rule for rule, counter in actual.items()
+                    if any(isinstance(c, int) and not isinstance(c, bool)
+                           and c > 0 for c in counter.values())}
+    missing = sorted(committed_rules - actual_rules)
+    extra = sorted(actual_rules - committed_rules)
+    if missing or extra:
+        errors.append(
+            "manifest rule set differs from inventory: missing=%s extra=%s"
+            % (missing[:10], extra[:10]))
+    total = 0
+    actual_modules = set()
+    for rule in sorted(actual_rules):
+        for module, count in actual[rule].items():
+            if (not isinstance(count, int) or isinstance(count, bool)
+                    or count < 0):
+                errors.append("manifest invalid count %s/%s=%r"
+                              % (rule, module, count))
+                continue
+            total += count
+            if count:
+                actual_modules.add(module)
+    committed_union = set()
+    for rule in sorted(actual_rules & committed_rules):
+        entry = ev_rules[rule] or {}
+        committed_mods_raw = entry.get("modules")
+        if (not isinstance(committed_mods_raw, list)
+                or not committed_mods_raw
+                or not all(isinstance(m, str) and m
+                           for m in committed_mods_raw)):
+            errors.append("rule %s evidence modules invalid" % rule)
+            continue
+        if len(committed_mods_raw) != len(set(committed_mods_raw)):
+            errors.append("rule %s evidence modules contain duplicates"
+                          % rule)
+        committed_mods = set(committed_mods_raw)
+        actual_mods = {m for m, c in actual[rule].items()
+                       if isinstance(c, int) and not isinstance(c, bool)
+                       and c > 0}
+        if actual_mods != committed_mods:
+            errors.append(
+                "rule %s manifest modules differ from inventory: "
+                "missing=%s extra=%s"
+                % (rule, sorted(committed_mods - actual_mods),
+                   sorted(actual_mods - committed_mods)))
+        committed_runs = entry.get("runs")
+        actual_runs = sum(c for c in actual[rule].values()
+                          if isinstance(c, int) and not isinstance(c, bool)
+                          and c > 0)
+        if (not isinstance(committed_runs, int)
+                or isinstance(committed_runs, bool)
+                or committed_runs < 1):
+            errors.append("rule %s evidence runs invalid: %r"
+                          % (rule, committed_runs))
+        elif committed_runs != actual_runs:
+            errors.append(
+                "rule %s manifest runs differ from inventory: "
+                "actual=%d inventory=%d"
+                % (rule, actual_runs, committed_runs))
+    for entry in ev_rules.values():
+        mods = (entry or {}).get("modules")
+        if isinstance(mods, list):
+            committed_union.update(m for m in mods
+                                   if isinstance(m, str) and m)
+    if actual_modules != committed_union:
+        errors.append(
+            "manifest module set differs from inventory union: "
+            "missing=%s extra=%s"
+            % (sorted(committed_union - actual_modules),
+               sorted(actual_modules - committed_union)))
+    ev_total = ev.get("total_runs")
+    ev_total_valid = (isinstance(ev_total, int)
+                      and not isinstance(ev_total, bool))
+    if not ev_total_valid:
+        errors.append("execution_evidence.total_runs missing/invalid: %r"
+                      % (ev_total,))
+    elif ev_total != total:
+        errors.append(
+            "manifest total runs %d differs from execution_evidence"
+            ".total_runs %d" % (total, ev_total))
+    summary = inv.get("summary") or {}
+    s_runs = summary.get("test_manifest_runs")
+    s_runs_valid = isinstance(s_runs, int) and not isinstance(s_runs, bool)
+    if not s_runs_valid:
+        errors.append("summary.test_manifest_runs missing/invalid: %r"
+                      % (s_runs,))
+    elif s_runs != total:
+        errors.append(
+            "manifest total runs %d differs from summary.test_manifest_runs "
+            "%d" % (total, s_runs))
+    s_modules = summary.get("test_manifest_modules")
+    s_modules_valid = (isinstance(s_modules, int)
+                       and not isinstance(s_modules, bool))
+    if not s_modules_valid:
+        errors.append("summary.test_manifest_modules missing/invalid: %r"
+                      % (s_modules,))
+    elif s_modules != len(actual_modules):
+        errors.append(
+            "manifest distinct module count %d differs from summary"
+            ".test_manifest_modules %d"
+            % (len(actual_modules), s_modules))
+    if ev_total_valid and s_runs_valid and s_runs != ev_total:
+        errors.append(
+            "summary.test_manifest_runs %d differs from execution_evidence"
+            ".total_runs %d" % (s_runs, ev_total))
+    if s_modules_valid and s_modules != len(committed_union):
+        errors.append(
+            "summary.test_manifest_modules %d differs from inventory "
+            "module union %d" % (s_modules, len(committed_union)))
+    return errors
 
 
 def atom_list(when):
@@ -242,6 +385,44 @@ def check_inventory(inv, text):
                             if r.get("executed_by_tests")):
         errors.append("execution_evidence rule set differs from "
                       "per-rule executed_by_tests")
+    # Internal evidence totals/module counts must agree with the per-rule
+    # evidence and summary (checked even when no manifest is supplied).
+    if isinstance(ev_rules, dict) and ev_rules:
+        runs_vals = []
+        mod_union = set()
+        for name, entry in ev_rules.items():
+            if not isinstance(entry, dict):
+                errors.append("execution_evidence entry invalid: %s" % name)
+                continue
+            runs = entry.get("runs")
+            if (isinstance(runs, int) and not isinstance(runs, bool)
+                    and runs >= 1):
+                runs_vals.append(runs)
+            else:
+                errors.append("execution_evidence runs invalid for %s"
+                              % name)
+            mods = entry.get("modules")
+            if isinstance(mods, list):
+                mod_union.update(m for m in mods
+                                 if isinstance(m, str) and m)
+        ev_total = ev.get("total_runs")
+        ev_total_valid = (isinstance(ev_total, int)
+                          and not isinstance(ev_total, bool))
+        if not ev_total_valid:
+            errors.append("execution_evidence.total_runs missing/invalid")
+        elif ev_total != sum(runs_vals):
+            errors.append("execution_evidence.total_runs %r != sum of rule "
+                          "runs %d" % (ev_total, sum(runs_vals)))
+        inv_summary = inv.get("summary") or {}
+        s_runs = inv_summary.get("test_manifest_runs")
+        if s_runs != ev_total:
+            errors.append("summary.test_manifest_runs %r != "
+                          "execution_evidence.total_runs %r"
+                          % (s_runs, ev_total))
+        s_modules = inv_summary.get("test_manifest_modules")
+        if s_modules != len(mod_union):
+            errors.append("summary.test_manifest_modules %r != inventory "
+                          "module union %d" % (s_modules, len(mod_union)))
     inv_atoms = inv.get("when_atoms") or {}
     for key, value in derived["when_atoms"].items():
         if inv_atoms.get(key) != value:
@@ -282,46 +463,27 @@ def check_metadata(inv, text):
     return errors
 
 
-def check_manifest(inv):
-    manifest = os.environ.get("SAREK_EXECUTED_MANIFEST")
+def check_manifest(inv, manifest_path=None):
+    manifest = (manifest_path if manifest_path is not None
+                else os.environ.get("SAREK_EXECUTED_MANIFEST"))
     if not manifest:
         return None
     if not os.path.exists(manifest):
         fail("SAREK_EXECUTED_MANIFEST set but file missing: " + manifest)
-    actual = collections.defaultdict(collections.Counter)
-    total = 0
     with open(manifest, encoding="utf-8") as fh:
-        for lineno, line in enumerate(fh, 1):
-            line = line.rstrip("\n")
-            if not line:
-                continue
-            parts = line.split("\t")
-            if len(parts) != 2 or not parts[0] or not parts[1]:
-                fail("malformed manifest line %d: %r" % (lineno, line))
-            rule, module = parts
-            actual[rule][module] += 1
-            total += 1
-    committed_rules = set(inv.get("execution_evidence", {}).get("rules", {}))
-    actual_rules = set(actual)
-    missing = sorted(committed_rules - actual_rules)
-    extra = sorted(actual_rules - committed_rules)
-    if missing or extra:
-        fail("manifest rule set differs from inventory: missing=%s extra=%s"
-             % (missing[:10], extra[:10]))
-    inv_ev = inv["execution_evidence"]["rules"]
-    for rule in sorted(actual_rules):
-        actual_mods = set(actual[rule])
-        committed_mods = set(inv_ev[rule]["modules"])
-        unknown = sorted(actual_mods - committed_mods)
-        if unknown:
-            fail("manifest module(s) %s for rule %s are not recorded in "
-                 "inventory" % (unknown, rule))
-        if not (actual_mods & committed_mods):
-            fail("manifest executed rule %s but no recorded module ran"
-                 % rule)
-    return {"tests": len(set(actual_rules)),
+        actual, total, errors = parse_manifest_lines(fh)
+    if errors:
+        fail(errors[0])
+    errors = manifest_evidence_errors(actual, inv)
+    if errors:
+        fail("manifest cross-check failed:\n  " + "\n  ".join(errors[:40]))
+    active_rules = {rule for rule, counter in actual.items()
+                    if any(c > 0 for c in counter.values())}
+    actual_modules = {m for counter in actual.values()
+                      for m, c in counter.items() if c > 0}
+    return {"tests": len(active_rules),
             "runs": total,
-            "modules": len(set(m for c in actual.values() for m in c))}
+            "modules": len(actual_modules)}
 
 
 def mutation_self_tests(inv, text):
@@ -417,6 +579,98 @@ def mutation_self_tests(inv, text):
         "{config.out_dir}/preprocessing/fastp/{sample}/{chunk}.", 1)
     check(text2 != text, "workflow output_pattern mutation target missing")
     expect_error("workflow output_pattern wildcard change", inv, text2)
+
+    # Manifest evidence cross-check mutations: prove exact per-rule run
+    # counts, totals and module sets are enforced, not just rule/module
+    # membership. Build a synthetic manifest matching the committed evidence
+    # (each recorded module once, remaining runs on the first module).
+    lines = []
+    ev_rules = (inv.get("execution_evidence") or {}).get("rules", {})
+    for rule in sorted(ev_rules):
+        entry = ev_rules[rule]
+        mods = entry.get("modules") or []
+        runs = entry.get("runs") or 0
+        for module in mods:
+            lines.append("%s\t%s" % (rule, module))
+        for _ in range(max(0, runs - len(mods))):
+            lines.append("%s\t%s" % (rule, mods[0]))
+    actual, actual_total, parse_errs = parse_manifest_lines(lines)
+    check(not parse_errs, "synthetic manifest parse error: %s"
+          % parse_errs[:1])
+    check(actual_total == (inv.get("execution_evidence") or {})
+          .get("total_runs"),
+          "synthetic manifest total drift: %d" % actual_total)
+    base_errs = manifest_evidence_errors(actual, inv)
+    check(not base_errs,
+          "synthetic manifest baseline does not validate: %s"
+          % base_errs[:3])
+
+    def expect_manifest_error(label, actual2, inv2):
+        errs = manifest_evidence_errors(actual2, inv2)
+        check(bool(errs), "manifest mutation NOT detected: " + label)
+        mutations.append(label)
+
+    def clone_actual():
+        return collections.defaultdict(
+            collections.Counter,
+            {rule: collections.Counter(counter)
+             for rule, counter in actual.items()})
+
+    run_rule = sorted(actual)[0]
+    for rule in sorted(actual):
+        if sum(actual[rule].values()) > len(actual[rule]):
+            run_rule = rule
+            break
+    multi_rule = None
+    for rule in sorted(actual):
+        if len([m for m in actual[rule] if actual[rule][m]]) > 1:
+            multi_rule = rule
+            break
+    check(multi_rule is not None,
+          "no multi-module rule available for manifest module mutation")
+
+    # Manifest per-rule run count altered (one executed line dropped).
+    actual2 = clone_actual()
+    mod = sorted(m for m in actual2[run_rule] if actual2[run_rule][m])[0]
+    actual2[run_rule][mod] -= 1
+    expect_manifest_error("manifest per-rule run count change",
+                          actual2, inv)
+
+    # Manifest module set altered (one line attributed to another module;
+    # the per-rule run total is unchanged).
+    actual2 = clone_actual()
+    mod_from = sorted(m for m in actual2[multi_rule]
+                      if actual2[multi_rule][m])[0]
+    actual2[multi_rule][mod_from] -= 1
+    actual2[multi_rule]["bogus_module.py"] += 1
+    expect_manifest_error("manifest per-rule module set change",
+                          actual2, inv)
+
+    # Inventory-side evidence mutations caught by the manifest cross-check.
+    inv2 = copy.deepcopy(inv)
+    inv2["execution_evidence"]["rules"][run_rule]["runs"] += 1
+    expect_manifest_error("inventory per-rule evidence runs change",
+                          actual, inv2)
+
+    inv2 = copy.deepcopy(inv)
+    inv2["execution_evidence"]["total_runs"] += 1
+    expect_manifest_error("inventory execution_evidence.total_runs change",
+                          actual, inv2)
+
+    inv2 = copy.deepcopy(inv)
+    inv2["summary"]["test_manifest_runs"] += 1
+    expect_manifest_error("inventory summary.test_manifest_runs change",
+                          actual, inv2)
+
+    inv2 = copy.deepcopy(inv)
+    inv2["execution_evidence"]["rules"][run_rule]["modules"] = ["bogus.py"]
+    expect_manifest_error("inventory per-rule evidence module change",
+                          actual, inv2)
+
+    inv2 = copy.deepcopy(inv)
+    inv2["summary"]["test_manifest_modules"] -= 1
+    expect_manifest_error("inventory summary.test_manifest_modules change",
+                          actual, inv2)
 
     return len(mutations)
 
